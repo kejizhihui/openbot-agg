@@ -1,0 +1,9 @@
+ARG BASE_TAG=openbot-base:py311-r1
+FROM ${BASE_TAG}
+LABEL org.openbot.mode=prod
+USER root
+COPY . /app/
+RUN cd /app && sha256sum -c SOURCE.sha256
+RUN chown -R 999:999 /app
+USER 999:999
+WORKDIR /app

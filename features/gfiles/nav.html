@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenBot 控制台 · 导航</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%232AABEE'/%3E%3Ctext x='12' y='16' font-size='11' fill='%23fff' text-anchor='middle' font-family='monospace'%3EO%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0e1526; --panel:#16203a; --panel2:#1b2746; --line:#25335a;
+    --txt:#e7ecf7; --muted:#93a3c8; --dim:#6b7ba3;
+    --blue:#2AABEE; --blue2:#58c6f5; --grn:#3ecf8e; --yel:#f5c25a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:36px 20px 60px}
+
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+  .logo{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#2AABEE,#1b6fd8);display:grid;place-items:center;font:700 15px var(--mono);color:#fff;flex:none}
+  .ttl h1{font-size:25px;font-weight:800;letter-spacing:.3px}
+  .ttl p{color:var(--muted);font-size:13px;margin-top:3px}
+  .ver{margin-left:auto;font:600 12px var(--mono);color:var(--blue2);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+
+  .sec{margin-top:26px}
+  .sec-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .sec-h .dot{width:9px;height:9px;border-radius:3px;flex:none;background:var(--blue)}
+  .sec-h h2{font-size:15px;font-weight:800}
+  .sec-h .desc{font-size:12.5px;color:var(--dim)}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:10px}
+  .card{display:block;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;color:inherit;transition:.15s;position:relative}
+  .card:hover{border-color:var(--blue);transform:translateY(-2px);box-shadow:0 8px 22px rgba(42,171,238,.13)}
+  .card .k{font-size:14px;font-weight:700;color:var(--txt);margin-bottom:4px}
+  .card .p{font:600 11.5px var(--mono);color:var(--blue2);word-break:break-all}
+  .card .d{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.55}
+  .card .sz{position:absolute;right:12px;top:12px;font:600 10.5px var(--mono);color:var(--dim)}
+
+  .note{margin-top:26px;background:linear-gradient(90deg,rgba(245,194,90,.10),transparent);border:1px solid rgba(245,194,90,.25);border-radius:10px;padding:12px 16px;font-size:12.5px;color:var(--muted);line-height:1.7}
+  .note b{color:var(--yel)}
+  footer{margin-top:32px;color:var(--dim);font-size:12px;text-align:center}
+  @media(max-width:620px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">OB</div>
+    <div class="ttl">
+      <h1>OpenBot 控制台</h1>
+      <p>所有 Web 页面入口 · 点卡片直接进</p>
+    </div>
+    <div class="ver">beta.2.03</div>
+  </header>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot"></span><h2>业务面板</h2><span class="desc">平时干活用的 6 个</span></div>
+    <div class="grid">
+      <a class="card" href="qwjcxsm">
+        <span class="sz">86.5K</span>
+        <div class="k">群文件查询扫描</div>
+        <div class="p">/qwjcxsm</div>
+        <div class="d">选群 → 扫一遍文件 → 拿清单、复制链接、发起下载。最常用的入口。</div>
+      </a>
+      <a class="card" href="xzrw">
+        <span class="sz">22.5K</span>
+        <div class="k">下载任务</div>
+        <div class="p">/xzrw</div>
+        <div class="d">看队列和进度，暂停 / 继续 / 删除单个任务，清已完成。</div>
+      </a>
+      <a class="card" href="qungl">
+        <span class="sz">29.5K</span>
+        <div class="k">群管理</div>
+        <div class="p">/qungl</div>
+        <div class="d">封禁解封、删成员消息、按文件查重清理（对应命令 /gm）。</div>
+      </a>
+      <a class="card" href="admin">
+        <span class="sz">20.5K</span>
+        <div class="k">权限管理</div>
+        <div class="p">/admin</div>
+        <div class="d">看管理团队、权限矩阵、按名字搜人，管谁能干什么。</div>
+      </a>
+      <a class="card" href="tgzf">
+        <span class="sz">70.1K</span>
+        <div class="k">推广转发</div>
+        <div class="p">/tgzf</div>
+        <div class="d">手动发起推广：选文件、选目标群/频道、看发送记录。</div>
+      </a>
+      <a class="card" href="ztzf">
+        <span class="sz">39.7K</span>
+        <div class="k">监听推广转发</div>
+        <div class="p">/ztzf</div>
+        <div class="d">配自动转发规则（监听哪个群、转到哪），看执行日志。</div>
+      </a>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:var(--grn)"></span><h2>手册</h2><span class="desc">查用法、查代码，三页互通</span></div>
+    <div class="grid">
+      <a class="card" href="cmds">
+        <span class="sz">23.5K</span>
+        <div class="k">命令手册</div>
+        <div class="p">/cmds</div>
+        <div class="d">38 条命令、13 个模块、45 条入口，能搜能筛。</div>
+      </a>
+      <a class="card" href="cmds/dev">
+        <span class="sz">23.6K</span>
+        <div class="k">开发手册</div>
+        <div class="p">/cmds/dev</div>
+        <div class="d">加插件、改代码的规范：目录、help.txt、热安装流程。</div>
+      </a>
+      <a class="card" href="cmds/deploy">
+        <span class="sz">20.7K</span>
+        <div class="k">部署手册</div>
+        <div class="p">/cmds/deploy</div>
+        <div class="d">三容器、8 个挂载、镜像怎么打怎么换怎么退。</div>
+      </a>
+      <a class="card" href="cmds/guide">
+        <span class="sz">19.9K</span>
+        <div class="k">使用教程</div>
+        <div class="p">/cmds/guide</div>
+        <div class="d">Web 面板每个按钮干什么，配截图。</div>
+      </a>
+      <a class="card" href="cmds/ops">
+        <span class="sz">12.4K</span>
+        <div class="k">运维备份</div>
+        <div class="p">/cmds/ops</div>
+        <div class="d">备份、回滚、清理测试残留的操作步骤。</div>
+      </a>
+      <a class="card" href="cmds/code">
+        <span class="sz">23.0K</span>
+        <div class="k">代码结构</div>
+        <div class="p">/cmds/code</div>
+        <div class="d">91 个 py 文件 / 24,215 行，按架构层看骨架。</div>
+      </a>
+      <a class="card" href="cmds/code2">
+        <span class="sz">51.6K</span>
+        <div class="k">代码明细</div>
+        <div class="p">/cmds/code2</div>
+        <div class="d">138 个文件逐条列出，带搜索，查“这段在哪”。</div>
+      </a>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:var(--yel)"></span><h2>接口与入口</h2><span class="desc">给脚本和调试用的，不是给人点的</span></div>
+    <div class="grid">
+      <a class="card" href="cmds/api/commands">
+        <div class="k">命令清单 JSON</div>
+        <div class="p">/cmds/api/commands</div>
+        <div class="d">38 条命令的实时清单，手册页自动同步就读它。</div>
+      </a>
+      <a class="card" href="api/status">
+        <div class="k">运行状态 JSON</div>
+        <div class="p">/api/status</div>
+        <div class="d">探活用，返回一行状态。</div>
+      </a>
+      <a class="card" href="login">
+        <div class="k">访问口令页</div>
+        <div class="p">/login</div>
+        <div class="d">换设备/外网进来要输口令，输一次管 30 天。</div>
+      </a>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>提示：</b>局域网直连 <code style="font-family:var(--mono);color:var(--blue2)">192.168.1.212:7777</b> 不用登录；用手机流量或别的网络进来会先跳口令页。公网入口地址在命令 <code style="font-family:var(--mono);color:var(--blue2)">/clweb</code> 里查。<br>
+    <b>地址规矩：</b>每个页面只保留一个正式地址（就是卡片上写的那个），旧地址（<code style="font-family:var(--mono)">/files.html</code>、<code style="font-family:var(--mono)">/download.html</code>、<code style="font-family:var(--mono)">/promote.html</code>、<code style="font-family:var(--mono)">/auto_promote.html</code>、<code style="font-family:var(--mono)">/admin.html</code>、<code style="font-family:var(--mono)">/commands.html</code>）会自动跳到正式地址。
+  </div>
+
+  <footer>OpenBot · 三容器（bot / clash / tunnel）· 群晖 192.168.1.212 · 本页是导航，群文件查询在 /qwjcxsm</footer>
+</div>
+</body>
+</html>

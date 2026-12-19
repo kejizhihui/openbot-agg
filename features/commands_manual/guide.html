@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenBot 使用教程 · Web 面板</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%232AABEE'/%3E%3Ctext x='12' y='16' font-size='11' fill='%23fff' text-anchor='middle' font-family='monospace'%3E/ %3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0e1526; --panel:#16203a; --panel2:#1b2746; --line:#25335a;
+    --txt:#e7ecf7; --muted:#93a3c8; --dim:#6b7ba3;
+    --blue:#2AABEE; --blue2:#58c6f5; --grn:#3ecf8e; --red:#ff5d7a; --yel:#f5c25a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 20px 80px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+  .logo{width:44px;height:44px;border-radius:11px;background:linear-gradient(135deg,#2AABEE,#1b6fd8);display:grid;place-items:center;font:700 17px var(--mono);color:#fff;flex:none}
+  .ttl h1{font-size:24px;font-weight:800;letter-spacing:.2px}
+  .ttl p{color:var(--muted);font-size:13px;margin-top:2px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 20px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 14px;font-size:12px;color:var(--muted)}
+  .stat b{color:var(--blue2);font:700 15px var(--mono);margin-right:5px}
+  .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+  .nav a{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:13px;padding:8px 14px;border-radius:9px;text-decoration:none;transition:.15s}
+  .nav a:hover{border-color:var(--blue);color:var(--txt)}
+  .nav a.on{background:var(--blue);border-color:var(--blue);color:#08233b;font-weight:700}
+  .sec{margin-top:28px}
+  .sec-h{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .sec-h .dot{width:10px;height:10px;border-radius:3px;flex:none}
+  .sec-h h2{font-size:16px;font-weight:800}
+  .sec-h .desc{font-size:12.5px;color:var(--muted)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:15px 17px;margin-bottom:10px}
+  .card h3{font-size:14px;font-weight:800;color:var(--blue2);margin-bottom:8px}
+  .card p,.card li{font-size:13.5px;color:var(--txt);margin-bottom:6px}
+  .card ul{list-style:none;padding-left:0}
+  .card li{padding-left:16px;position:relative}
+  .card li:before{content:"";position:absolute;left:2px;top:8px;width:6px;height:6px;border-radius:2px;background:var(--blue)}
+  .card li b{color:var(--blue2)}
+  .shot{margin:8px 0 14px}
+  .shot img{width:100%;max-width:760px;border:1px solid var(--line);border-radius:10px;display:block}
+  .shot figcaption{font-size:12px;color:var(--dim);margin-top:5px}
+  code{font:500 12.5px var(--mono);color:var(--yel);background:rgba(245,194,90,.08);border:1px solid rgba(245,194,90,.18);padding:1px 6px;border-radius:5px}
+  .tbl{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 12px}
+  .tbl th{background:var(--panel2);color:var(--muted);text-align:left;padding:9px 12px;border:1px solid var(--line);font-weight:600}
+  .tbl td{padding:9px 12px;border:1px solid var(--line);color:var(--txt)}
+  .tbl td b{color:var(--blue2)}
+  .tbl td .p{font:600 11px var(--mono);color:var(--grn)}
+  .tbl td .p.owner{color:var(--red)}
+  .tbl td .p.gm{color:var(--yel)}
+  .hint{background:linear-gradient(90deg,rgba(245,194,90,.10),transparent);border:1px solid rgba(245,194,90,.25);border-radius:10px;padding:12px 16px;font-size:13px;color:var(--txt);margin-top:26px}
+  .hint b{color:var(--yel)}
+  footer{color:var(--dim);font-size:12px;margin-top:34px;text-align:center}
+  @media(max-width:760px){.wrap{padding:24px 14px 60px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">/</div>
+    <div class="ttl">
+      <h1>OpenBot 使用教程</h1>
+      <p>Web 管理面板 · 扫群 / 下载 / 转发 / 群管理 / 权限 · 真实界面截图</p>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b>7777</b>Web 管理端口</div>
+    <div class="stat"><b>35</b>条命令</div>
+    <div class="stat"><b>6</b>大功能页</div>
+    <div class="stat"><b>三件套</b>bot / tunnel / clash</div>
+  </div>
+
+  <div class="nav">
+    <a href="/cmds">命令手册</a>
+    <a href="/cmds/dev">开发手册</a>
+    <a href="/cmds/deploy">部署手册</a>
+    <a href="/cmds/guide" class="on">使用教程</a>
+    <a href="/cmds/ops">运维备份</a>
+      <a href="/cmds/code">代码总览</a>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#2AABEE"></span><h2>如何打开面板</h2></div>
+    <div class="card">
+      <ul>
+        <li><b>本机直接访问</b>（bot 装在本机）：<code>http://127.0.0.1:7777</code></li>
+        <li><b>局域网访问</b>（bot 在群晖）：<code>http://192.168.1.212:7777</code></li>
+        <li><b>外网访问</b>：配合 tunnel 用公网域名反代，例如 <code>公网地址/7777</code></li>
+      </ul>
+      <p style="margin-top:6px;color:var(--muted)">顶部有四个固定导航：「下载任务 / 群文件查询扫描 / 推广转发 / 自动推广转发」，所有页面共用；部分页面（群管理、管理员）是独立模块。完整安装启动见「部署手册」。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#3ecf8e"></span><h2>群文件查询扫描（首页）</h2><span class="desc">看 bot 在哪些群/频道/私聊里，按群扫描文件、统计、配置监听</span></div>
+    <div class="card">
+      <div class="shot"><img src="/cmds/assets/home.png" alt="首页"><figcaption>首页 / 群文件查询扫描</figcaption></div>
+      <ul>
+        <li><b>① 更新群列表</b>：点顶部「更新群列表」拉取最新群列表；「更新群文件统计」给所有群算一遍文件数量。新加群后先点这两个。</li>
+        <li><b>② 群分类与搜索</b>：顶部统计「全部 / 群聊 / 频道 / 私聊 / 收藏夹」分类；右上角搜索框可按群名或 chat_id 快速找群。</li>
+        <li><b>③ 扫描群文件</b>：点任意群的「扫描」按钮，bot 会扫该群所有文件并入库；「打开」跳转 Telegram 群，「统计」看文件明细。</li>
+        <li><b>④ 监听与转发</b>：「监听下载 / 监听转发」开关：开启后新消息自动下载或自动转发；「转发到收藏夹」「下载文件」是快捷动作。</li>
+      </ul>
+      <p style="color:var(--muted);font-size:12.5px">已加载数（如 438/438）表示群列表已拉齐。点击群名即可进入该群的扫描与文件列表。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#f5c25a"></span><h2>下载任务</h2><span class="desc">粘贴链接下载、按群批量拉取，看进度、筛选、停止、继续</span></div>
+    <div class="card">
+      <div class="shot"><img src="/cmds/assets/xzrw.png" alt="下载任务"><figcaption>下载任务页</figcaption></div>
+      <ul>
+        <li><b>① 链接下载</b>：把 <code>https://t.me/频道/消息ID</code> 链接粘进输入框，点「下载」。支持单条消息 / 相册；<code>?single</code> 可只下单张。</li>
+        <li><b>② 任务进度</b>：任务列表实时刷新（2 秒自动刷新），有「待下载 / 下载中 / 已下载 / 失败 / 已删除」状态和大小进度。</li>
+        <li><b>③ 搜索与筛选</b>：可按「任务号 / 文件名 / 来源群」搜索；状态下拉可筛出某一类任务。</li>
+        <li><b>④ 手动添加下载</b>：下方「手动添加下载」：选一个来源群（可搜索），bot 会扫描该群并按设置批量拉取文件。</li>
+      </ul>
+      <p style="color:var(--muted);font-size:12.5px">「跳过重复文件 ID」默认开启：已下载过的文件（document_id 相同）自动跳过，不重复占空间。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#9aa7ff"></span><h2>推广转发</h2><span class="desc">把 A 群的新文件 / 新消息自动转到 B 群（或收藏夹），做内容搬运和推广</span></div>
+    <div class="card">
+      <div class="shot"><img src="/cmds/assets/promote.png" alt="推广转发"><figcaption>推广转发 · 选择来源群</figcaption></div>
+      <ul>
+        <li><b>① 选来源群</b>：页面顶部「来源群」选你要搬运的群（可搜索群名 / chat_id）；下方列表展示每个群的扫描状态。</li>
+        <li><b>② 自动推广转发</b>：从「推广转发」进入 /ztzf：选来源群后，配置转发目标（目标群 / 收藏夹）和转发开关。</li>
+        <li><b>③ 附带信息</b>：可勾选「附带来源 #标签」「附带文件列表」：转发时自动带上来源标签和文件名清单，方便接收方识别。</li>
+        <li><b>④ 状态查看</b>：任务区显示运行中 / 已停止 / 故障状态，并统计已转发数量；失败自动重试，最后统一补转。</li>
+      </ul>
+      <div class="shot"><img src="/cmds/assets/ztzf.png" alt="自动推广转发"><figcaption>自动推广转发页（/ztzf）· 配置来源群</figcaption></div>
+      <p style="color:var(--yel);font-size:12.5px">转发会占用 Telegram 接口额度，一次别选太多来源群同时转发，避免被限流（FloodWait）。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#58c6f5"></span><h2>群管理（独立模块）</h2><span class="desc">禁言、关键词过滤、防刷屏等自动治理，并记录处理日志</span></div>
+    <div class="card">
+      <div class="shot"><img src="/cmds/assets/qungl.png" alt="群管理"><figcaption>群管理页</figcaption></div>
+      <ul>
+        <li><b>① Bot 所在群</b>：「Bot 所在群」只列 bot 实际在的群；把 bot 拉进新群后点「重新检测」刷新出来。</li>
+        <li><b>② 加入管理</b>：点某个群进入配置（打开配置面板），开启自动治理规则；「已配置的群」显示已开启的群。</li>
+        <li><b>③ 自动管理日志</b>：每个被触发的规则动作（禁言 / 删消息等）都记入日志：时间、群、成员、消息、触发规则、动作、结果。</li>
+        <li><b>④ 日志维护</b>：「刷新」看最新日志，「清空日志」清掉历史记录；分页浏览。</li>
+      </ul>
+      <p style="color:var(--muted);font-size:12.5px">群管理只对 bot 实际所在的群生效，bot 不在的群无法自动治理，也不会显示。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#ff5d7a"></span><h2>管理员（权限）</h2><span class="desc">配置谁能用 bot：超管 / 普通管理员 / 命令权限矩阵</span></div>
+    <div class="card">
+      <div class="shot"><img src="/cmds/assets/admin.png" alt="Admin 权限"><figcaption>Admin 权限管理页</figcaption></div>
+      <ul>
+        <li><b>① 管理员列表</b>：显示所有被授权的人：👑 超级管理员 + 🛡 普通管理员。.env 里配置的会标「.env 配置」，不可删除。</li>
+        <li><b>② 添加管理员</b>：搜索框输入好友姓名（下拉选中）或直接输数字 ID，点「添加超级管理员 / 添加普通管理员」。</li>
+        <li><b>③ 命令权限矩阵</b>：命令控制台：超管默认全开；普通管理员只开勾选的命令；未勾选默认仅超管可用。</li>
+        <li><b>④ 即时生效</b>：勾选 / 修改后点保存，命令执行权限立即生效，不用重启 bot。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#6ee7d0"></span><h2>命令清单（当前 35 条 · 已同步）</h2><span class="desc">权限三档：👑 超管 / 🛡 群管 / 👤 所有人。完整命令+用法+示例见「命令手册」</span></div>
+    <div class="card">
+      <table class="tbl"><tr><th style="width:26%">命令</th><th style="width:40%">说明</th><th>权限</th></tr>
+      <tr><td><code>/start</code></td><td>启动 Bot，显示欢迎与基础指引</td><td>👤 <span class="p">所有人</span></td></tr>
+      <tr><td><code>/help</code></td><td>查看全部命令帮助</td><td>👤 <span class="p">所有人</span></td></tr>
+      <tr><td><code>/ping</code></td><td>测试 Bot 响应速度与存活</td><td>👤 <span class="p">所有人</span></td></tr>
+      <tr><td><code>/id</code></td><td>查看当前聊天 ID 信息</td><td>👤 <span class="p">所有人</span></td></tr>
+      <tr><td><code>/cmds</code></td><td>命令手册 Web 面板（含开发手册入口）</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/dl</code></td><td>新建群/频道下载任务（一次性；类型词 video/photo 跟着链接写）</td><td>🛡 <span class="p gm">群管</span></td></tr>
+      <tr><td><code>/dl me</code></td><td>下载收藏夹全部文件</td><td>🛡 <span class="p gm">群管</span></td></tr>
+      <tr><td><code>/dls</code></td><td>下载任务列表（含转发自动下载引擎状态）</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/dl_stop</code></td><td>停止任务</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/dl_continue</code></td><td>恢复任务（断点续传）</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/dl_no</code></td><td>删除任务</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/dl_clear</code></td><td>清理已完成/已取消任务</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/sc</code></td><td>收藏夹转发（保留 # 标签）</td><td>🛡 <span class="p gm">群管</span></td></tr>
+      <tr><td><code>/gm</code></td><td>群管理配置 / 状态 / 启停 / 权限模式</td><td>🛡 <span class="p gm">群管</span></td></tr>
+      <tr><td><code>/groupinfo</code></td><td>群深度信息</td><td>👤 <span class="p">所有人</span></td></tr>
+      <tr><td><code>/ban</code></td><td>群封禁</td><td>🛡 <span class="p gm">群管</span></td></tr>
+      <tr><td><code>/unban</code></td><td>群解封</td><td>🛡 <span class="p gm">群管</span></td></tr>
+      <tr><td><code>/delall</code></td><td>删除该成员全部历史消息</td><td>🛡 <span class="p gm">群管</span></td></tr>
+      <tr><td><code>/dedup</code></td><td>群内按文件查重清理（删最旧留最新）</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/admins</code></td><td>查看管理团队列表</td><td>👤 <span class="p">所有人</span></td></tr>
+      <tr><td><code>/add_admin</code></td><td>添加普通管理员</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/remove_admin</code></td><td>移除普通管理员</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/czbot</code></td><td>重置 Bot 全部配置（验证码二次确认，发 /cancel 取消）</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/setgroup</code></td><td>设置审稿群(sg)/发布频道(fs)，投稿→审稿→发布</td><td>🛡 <span class="p gm">群管</span></td></tr>
+      <tr><td><code>/ai</code></td><td>豆包 AI 桥接：自然语言控制全部能力</td><td>🛡 <span class="p gm">群管</span></td></tr>
+      <tr><td><code>/aimodel</code></td><td>切换 AI 主模型（立即生效，无需重启）</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/aimodels</code></td><td>列出已配置的 AI 模型及当前主模型</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/reload_plugins</code></td><td>热重载全部插件（无需重启）</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/add_plugin</code></td><td>热装临时插件（60 秒内发 .py）</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/mtlogin</code></td><td>MTProto 账号登录流程</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/clweb</code></td><td>查看公网 Web 地址及访问入口</td><td>🛡 <span class="p gm">群管</span></td></tr>
+    </table></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#f5c25a"></span><h2>常用技巧与速查</h2></div>
+    <div class="card">
+      <table class="tbl"><tr><th style="width:34%">场景</th><th>做法</th></tr>
+      <tr><td><b>下载某条消息</b></td><td>复制 <code>https://t.me/群/消息ID</code>，粘到「下载任务」链接框点下载</td></tr>
+      <tr><td><b>批量搬空一个群</b></td><td>首页选群 → 点「扫描」→ 到「下载任务」→「手动添加下载」选该群批量拉取</td></tr>
+      <tr><td><b>自动搬运 A 到 B</b></td><td>「推广转发」选 A 为来源群 → 配置转发到 B / 收藏夹 → 开启自动转发</td></tr>
+      <tr><td><b>重复文件</b></td><td>默认按 document_id 去重，重复自动跳过，不占空间</td></tr>
+      <tr><td><b>断网 / 重启任务</b></td><td>自动保存进度，断网等待恢复后自动续传，重启后自动续跑</td></tr>
+      <tr><td><b>网页打不开</b></td><td>确认 bot 容器在跑（docker ps）、7777 端口已映射、防火墙放行</td></tr>
+      <tr><td><b>想在外网访问面板</b></td><td>配合 tunnel（三件套）用公网域名反代，例如 公网地址/7777</td></tr>
+    </table></div>
+  </div>
+
+  <div class="hint"><b>提示：</b>完整命令用法与示例见「命令手册」；三件套安装启动与故障排查见「部署手册」；镜像备份 / 代码排查见「运维备份手册」。</div>
+
+  <footer>OpenBot 使用教程 · 界面截图来自真实部署实例 · 命令清单已同步当前 35 命令</footer>
+</div>
+<script>
+(function(){
+  var path = location.pathname;
+  var prefix = (path.indexOf('/7777/') === 0) ? '/7777' : '';
+  if(!prefix){ return; }
+  function fix(sel, attr){
+    document.querySelectorAll(sel).forEach(function(el){
+      var v = el.getAttribute(attr);
+      if(v && v.charAt(0) === '/' && v.indexOf('/7777/') !== 0){ el.setAttribute(attr, prefix + v); }
+    });
+  }
+  fix('a[href^="/cmds"]', 'href');
+  fix('img[src^="/cmds/assets"]', 'src');
+})();
+</script>
+
+<script>
+(function(){
+  var path = location.pathname;
+  var prefix = (path.indexOf('/7777/') === 0) ? '/7777' : '';
+  if(!prefix){ return; }
+  function fix(sel, attr){
+    document.querySelectorAll(sel).forEach(function(el){
+      var v = el.getAttribute(attr);
+      if(v && v.charAt(0) === '/' && v.indexOf('/7777/') !== 0){ el.setAttribute(attr, prefix + v); }
+    });
+  }
+  fix('a[href^="/cmds"]', 'href');
+  fix('img[src^="/cmds/assets"]', 'src');
+})();
+</script>
+
+</body>
+</html>

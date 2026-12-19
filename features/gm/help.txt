@@ -1,0 +1,9 @@
+/gm - 群管理配置（Web 端 http://127.0.0.1:7777/qungl）
+/groupinfo - 群深度信息（群里=当前群；私聊=列出已管理群）
+/ban 用户ID [群ID] - 群封禁（群里=当前群；私聊=全部已管理群或指定群）
+/unban 用户ID [群ID] - 群解封
+/delall 用户ID [群ID] - 删除该成员在群内全部历史消息
+/dedup 群ID或t.me链接 - 群内按文件查重清理（删最旧留最新，分批+休息防风控）
+/gm status - 查看群管理状态
+/gm on|off [群ID] - 启用/停用某群自动管理
+/gm mode all|wl|admin [群ID] - 切换发言权限模式

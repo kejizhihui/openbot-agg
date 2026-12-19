@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenBot 下载任务</title>
+<link rel="stylesheet" href="web_shared.css">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; margin: 0; background: #f5f6fa; color: #2c3e50; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 20px; }
+  #mtStatusBar { display: none; background: #fff0f0; border: 1px solid #e0a0a0; color: #b03030;
+    padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; line-height: 1.6; }
+  #mtStatusBar b { font-weight: 700; }
+  .meta { color: #7f8c8d; font-size: 13px; margin-bottom: 12px; }
+
+  /* ===== 新增①：链接直接下载 ===== */
+  .link-dl { background: #fff; border: 1px solid #e3e8ee; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .link-dl .label { font-weight: 600; color: #2c3e50; white-space: nowrap; }
+  .link-dl input[type=text] { flex: 1; min-width: 320px; padding: 8px 12px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; outline: none; }
+  .link-dl input[type=text]:focus { border-color: #3498db; box-shadow: 0 0 0 2px rgba(52,152,219,.15); }
+  .link-dl .btn-dl { background: #27ae60; color: #fff; border: none; border-radius: 6px; padding: 8px 20px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  .link-dl .btn-dl:hover { background: #219a52; }
+  .link-dl .btn-dl:disabled { background: #bdc3c7; cursor: not-allowed; }
+  .link-dl .aggr { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #57606a; white-space: nowrap; }
+  .link-dl .aggr input { accent-color: #3498db; width: 15px; height: 15px; }
+  .link-dl .hint { font-size: 12px; color: #8b95a1; width: 100%; }
+
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #fff; padding: 12px 14px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
+  .toolbar input, .toolbar select { padding: 7px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; background: #fff; color: #2c3e50; }
+  .toolbar input:focus, .toolbar select:focus { outline: none; border-color: #3498db; }
+  #q { flex: 1; min-width: 160px; }
+  .toolbar label { font-size: 12px; color: #7f8c8d; }
+
+  /* ===== 统计卡片 ===== */
+  .stats-row { display: flex; align-items: stretch; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .stats { display: flex; gap: 10px; flex: 1; flex-wrap: wrap; }
+  .stat { background: #fff; padding: 8px 16px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); display: flex; flex-direction: column; align-items: center; min-width: 84px; }
+  .stat span { font-size: 12px; color: #7f8c8d; }
+  .stat b { font-size: 19px; }
+  .stat.s-skip b { color: #e67e22; }
+
+  /* 任务表格 */
+  .tbl-wrap { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; max-height: calc(100vh - 300px); }
+  .batch-bar { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; flex-wrap: wrap; }
+  .batch-h { font-weight: 600; color: #2c3e50; font-size: 13px; }
+  .batch-sel { font-size: 12px; color: #3498db; font-weight: 600; }
+  td.cbox { width: 32px; text-align: center; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #2c3e50; color: #fff; padding: 10px 12px; text-align: left; font-size: 13px; position: sticky; top: 0; white-space: nowrap; }
+  td { padding: 9px 12px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: middle; }
+  tbody tr:hover { background: #f0f4ff; }
+  .tmono { font-family: Consolas, monospace; font-size: 12px; color: #c0392b; white-space: nowrap; }
+  .src-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag-watch { background: #e8f8ef; color: #1a7f37; border: 1px solid #b7e4c7; border-radius: 4px; padding: 0 6px; font-size: 11px; margin-left: 6px; white-space: nowrap; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
+  .b-wait { background: #95a5a6; color: #fff; }
+  .b-run { background: #3498db; color: #fff; }
+  .b-done { background: #27ae60; color: #fff; }
+  .b-fail { background: #c0392b; color: #fff; }
+  .b-del { background: #bdc3c7; color: #333; }
+  .b-skip { background: #e67e22; color: #fff; }
+  .prog { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+  .prog-track { flex: 1; height: 8px; background: #ecf0f1; border-radius: 4px; overflow: hidden; min-width: 80px; }
+  .prog-bar { height: 100%; border-radius: 4px; transition: width .3s; }
+  .prog-txt { font-size: 12px; color: #555; white-space: nowrap; }
+  .res { color: #7f8c8d; font-size: 12px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .res.done { color: #27ae60; }
+  .res.fail { color: #c0392b; }
+  .op { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .g-btn { display: inline-block; padding: 3px 10px; border-radius: 6px; font-size: 12px; color: #fff; border: none; cursor: pointer; white-space: nowrap; }
+  .g-btn-mini { background: #3498db; } .g-btn-mini:hover { background: #2f6fb2; }
+  .g-btn-stop { background: #e67e22; } .g-btn-stop:hover { background: #d35400; }
+  .g-btn-retry { background: #27ae60; } .g-btn-retry:hover { background: #1e8449; }
+  .g-btn-del { background: #bdc3c7; } .g-btn-del:hover { background: #95a5a6; }
+  .empty { text-align: center; color: #95a5a5; padding: 30px 0; }
+  /* 详情弹窗 */
+  #taskMask { display: none; position: fixed; inset: 0; background: rgba(15,23,42,.45); z-index: 100; align-items: center; justify-content: center; padding: 20px; }
+  #taskMask.on { display: flex; }
+  .tmodal { background: #fff; border-radius: 12px; width: 640px; max-width: 100%; max-height: 86vh; overflow-y: auto; box-shadow: 0 8px 30px rgba(0,0,0,.18); }
+  .tmodal-h { padding: 14px 18px; border-bottom: 1px solid #ecf0f1; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: #fff; }
+  .tmodal-h .t { font-size: 15px; font-weight: 600; }
+  .tmodal-h .x { cursor: pointer; color: #95a5a6; font-size: 18px; padding: 0 6px; }
+  .tmodal-h .x:hover { color: #2c3e50; }
+  .tmodal-b { padding: 14px 18px; }
+  .sect { margin-bottom: 16px; }
+  .sect-t { font-size: 12px; color: #7f8c8d; margin-bottom: 8px; border-left: 3px solid #3498db; padding-left: 8px; font-weight: 600; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px; font-size: 13px; }
+  .kv .k { color: #7f8c8d; }
+  .kv .v { word-break: break-all; }
+  .kv .v.mono { font-family: Consolas, monospace; font-size: 12px; }
+  .dlist { background: #f8fafc; border: 1px solid #e5eaf0; border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #555; max-height: 180px; overflow-y: auto; line-height: 1.9; }
+  .dlist .st { float: right; }
+  .tmodal-f { padding: 12px 18px; border-top: 1px solid #ecf0f1; text-align: right; position: sticky; bottom: 0; background: #fff; }
+  .tmodal-f button { border: none; border-radius: 6px; padding: 6px 16px; font-size: 13px; cursor: pointer; background: #f2f3f4; color: #555; }
+  .hint { color: #7f8c8d; font-size: 12px; }
+  #toastBox { position: fixed; top: 70px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
+  .toast { background: #2c3e50; color: #fff; padding: 9px 16px; border-radius: 8px; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,.2); animation: fadeIn .2s; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<div class="topnav">
+  <span class="brand">OpenBot</span>
+  <a class="ntab active" href="xzrw">📥 下载任务</a>
+  <a class="ntab" href="qwjcxsm">🔍 群文件查询扫描</a>
+  <a class="ntab" href="tgzf">📤 推广转发</a> <a class="ntab" href="ztzf">⚡ 自动推广转发</a>
+</div>
+<div class="wrap">
+<div id="mtStatusBar">⚠️ <b>MTProto 未登录</b>：请先在 Telegram 私聊机器人发送 <b>/mtlogin</b> 完成登录，才能扫描群文件。登录后刷新此页即可。</div>
+
+<!-- ===== 新增①：链接直接下载 ===== -->
+<div class="link-dl">
+  <span class="label">🔗 链接下载</span>
+  <input id="linkInput" type="text" placeholder="粘贴 Telegram 链接，如 https://t.me/cskmm1/5354?single 或 https://t.me/WUtuan8/98563?single">
+  <button class="btn-dl" id="linkDlBtn" onclick="downloadByLink()">⬇️ 下载</button>
+  <span class="hint">支持单条消息/相册链接，自动解析频道/群/私聊；?single 可省略</span>
+</div>
+
+<p class="meta" id="meta">加载中...</p>
+
+<div class="toolbar">
+  <input id="q" type="text" placeholder="🔍 搜索任务号 / 文件名 / 来源群..." oninput="render()">
+  <label>状态</label>
+  <select id="fst" onchange="render()">
+    <option value="">全部</option>
+    <option value="0">⏳ 待下载</option>
+    <option value="1">⬇️ 下载中</option>
+    <option value="2">✅ 已下载</option>
+    <option value="3">❌ 失败</option>
+    <option value="4">⚠️ 已删除</option>
+  </select>
+</div>
+
+<!-- ===== 统计卡片 ===== -->
+<div class="stats-row">
+  <div class="stats" id="stats"></div>
+</div>
+
+<!-- ===== 任务列表（原有） ===== -->
+<div class="batch-bar">
+  <span class="batch-h">批量操作</span>
+  <button class="g-btn g-btn-mini" onclick="batchAction('stop')">⏹ 停止选中</button>
+  <button class="g-btn g-btn-mini" onclick="batchAction('retry')">↻ 重试选中</button>
+  <button class="g-btn g-btn-del" onclick="batchAction('delete')">🗑 删除选中</button>
+  <span class="batch-sel" id="batchSel">已选 0 个</span>
+  <span style="flex:1"></span>
+  <button class="g-btn g-btn-mini" onclick="cleanupTasks()">🧹 清理已结束并释放id</button>
+</div>
+<div class="tbl-wrap">
+<table>
+<thead><tr>
+  <th style="width:32px;"><input type="checkbox" id="checkAll" onchange="checkAllToggle(this)"></th>
+  <th>任务</th><th>状态</th><th>来源</th><th>进度</th><th>结果</th><th style="width:150px;">操作</th>
+</tr></thead>
+<tbody id="tbody"><tr><td colspan="7" class="empty">加载中...</td></tr></tbody>
+</table>
+</div>
+</div>
+
+<div id="toastBox"></div>
+
+<!-- ===== 任务详情弹窗 ===== -->
+<div id="taskMask">
+  <div class="tmodal">
+    <div class="tmodal-h"><span class="t" id="tdTitle">任务详情</span><span class="x" onclick="closeTask()">✕</span></div>
+    <div class="tmodal-b" id="tdBody"></div>
+    <div class="tmodal-f"><button onclick="closeTask()">关闭</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var _f = window.fetch;
+  window.fetch = function(url, opts){
+    var m = location.pathname.match(/^\/(\d+)(?=\/)/);
+    var pre = m ? '/' + m[1] : '';
+    if (typeof url === 'string' && url.indexOf('/api') === 0) url = pre + url;
+    return _f.call(this, url, opts);
+  };
+})();
+</script>
+<script>
+var TASKS = [];
+var STATUS = {
+  0: ["⏳ 待下载", "b-wait"],
+  1: ["⬇️ 下载中", "b-run"],
+  2: ["✅ 已下载", "b-done"],
+  3: ["❌ 失败", "b-fail"],
+  4: ["⚠️ 已删除", "b-del"],
+  5: ["⏭️ 重复跳过", "b-skip"]
+};
+
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function fmtSize(b) {
+  if (!b) return "0 B";
+  var u = ["B", "KB", "MB", "GB", "TB"], i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (b >= 100 ? b.toFixed(0) : b.toFixed(1)) + " " + u[i];
+}
+function toast(msg) {
+  var box = document.getElementById("toastBox");
+  var el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(function () { el.remove(); }, 2600);
+}
+function apiPost(url, body) {
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (d.error) throw new Error(d.error);
+    return d;
+  });
+}
+
+// ===== 新增①：链接直接下载 =====
+function downloadByLink() {
+  var url = document.getElementById("linkInput").value.trim();
+  if (!url) { toast("请输入 Telegram 链接"); return; }
+  var btn = document.getElementById("linkDlBtn");
+  btn.disabled = true;
+  btn.textContent = "下载中...";
+  // 链接本身即一个相册/单条消息，聚合下载无需开关，默认按相册
+  apiPost("/api/download_by_link", { url: url, aggregate: true })
+    .then(function (d) {
+      toast(d.msg || ("✅ 已加入下载队列（任务 #" + (d.jid || d.id || "?") + "）"));
+      document.getElementById("linkInput").value = "";
+      setTimeout(loadTasks, 1500);
+    })
+    .catch(function (e) { toast("❌ " + e.message); })
+    .finally(function () { btn.disabled = false; btn.textContent = "⬇️ 下载"; });
+}
+
+// ===== 任务列表（2 秒轮询） =====
+async function loadTasks() {
+  try {
+    var r = await fetch("/api/data?limit=200");
+    var d = await r.json();
+    if (d.error) { document.getElementById("meta").textContent = "❌ " + d.error; return; }
+    TASKS = d.tasks || [];
+    var gCnt = (d.groups || []).length, dCnt = (d.dialogs || []).length;
+    var total = d.total_tasks || TASKS.length;
+    document.getElementById("meta").textContent =
+      "显示 " + TASKS.length + " / 共 " + total + " 个任务 / " + gCnt + " 个群有任务" +
+      (dCnt ? " / 全部对话 " + dCnt + " 个（2 秒自动刷新）" : "（2 秒自动刷新）");
+    render();
+  } catch (e) {
+    document.getElementById("meta").textContent = "❌ 数据加载失败: " + e;
+  }
+}
+
+function render() {
+  var q = document.getElementById("q").value.trim().toLowerCase();
+  var st = document.getElementById("fst").value;
+  var rows = TASKS.filter(function (t) {
+    if (q && ("#" + t.jid).toLowerCase().indexOf(q) < 0 &&
+        (t.chat_name || "").toLowerCase().indexOf(q) < 0) return false;
+    if (st && String(t.status) !== st) return false;
+    return true;
+  });
+  // 统计卡（含重复跳过）
+  var c = { total: rows.length, wait: 0, running: 0, done: 0, failed: 0, del: 0, skip: 0 };
+  rows.forEach(function (t) {
+    if (t.status === 0) c.wait++; else if (t.status === 1) c.running++;
+    else if (t.status === 2) c.done++; else if (t.status === 3) c.failed++; else c.del++;
+    c.skip += (t.skipped || 0);
+  });
+  document.getElementById("stats").innerHTML =
+    '<div class="stat"><span>任务总数</span><b>' + c.total + '</b></div>' +
+    '<div class="stat"><span>⏳ 待下载</span><b>' + c.wait + '</b></div>' +
+    '<div class="stat"><span>⬇️ 下载中</span><b>' + c.running + '</b></div>' +
+    '<div class="stat"><span>✅ 已下载</span><b>' + c.done + '</b></div>' +
+    '<div class="stat"><span>❌ 失败</span><b>' + c.failed + '</b></div>' +
+    '<div class="stat"><span>⚠️ 已删除</span><b>' + c.del + '</b></div>' +
+    '<div class="stat s-skip"><span>⏭️ 重复跳过</span><b>' + c.skip + '</b></div>';
+
+  var tb = document.getElementById("tbody");
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">📭 没有匹配的任务</td></tr>'; return; }
+  var h = "";
+  rows.forEach(function (t) {
+    var b = STATUS[t.status] || ["❓ 未知", "b-wait"];
+    var fin = (t.done || 0) + (t.failed || 0) + (t.skipped || 0);
+    var pct = t.total ? Math.round(fin / t.total * 100) : 0;
+    var progColor = t.status === 2 ? "#27ae60" : t.status === 3 ? "#e67e22" : "#3498db";
+    var resCls = t.status === 2 ? "done" : (t.status === 3 || t.status === 4) ? "fail" : "";
+    var op = '<button class="g-btn g-btn-mini" onclick="showTask(' + t.jid + ')">📋 详情</button>';
+    if (t.status === 0 || t.status === 1) op += '<button class="g-btn g-btn-stop" onclick="postStop(' + t.jid + ')">⏹ 停止</button>';
+    if (t.status === 3 || t.status === 4) op += '<button class="g-btn g-btn-retry" onclick="postRetry(' + t.jid + ')">↻ 重试</button>';
+    op += '<button class="g-btn g-btn-del" onclick="postDelete(' + t.jid + ')">🗑 删除</button>';
+    h += '<tr>' +
+      '<td class="cbox"><input type="checkbox" data-jid="'+t.jid+'" '+(TASK_SEL.has(t.jid)?'checked':'')+' onchange="toggleSel('+t.jid+',this)"></td>' +
+      '<td class="tmono">#' + t.jid + '</td>' +
+      '<td><span class="badge ' + b[1] + '">' + b[0] + '</span></td>' +
+      '<td class="src-cell" title="' + esc(t.chat_id) + '">' + esc(t.chat_name) +
+        (t.type === "watch" ? ' <span class="tag-watch" title="自动监听：来源群有新内容自动下载">🔁 自动监听中</span>' : '') +
+        (t.source ? ' <span class="hint">[' + esc(t.source) + ']</span>' : '') + '</td>' +
+      '<td><div class="prog"><div class="prog-track"><div class="prog-bar" style="width:' + pct + '%;background:' + progColor + ';"></div></div><span class="prog-txt">' + fin + '/' + t.total + '</span></div></td>' +
+      '<td class="res ' + resCls + '" title="' + esc(t.res) + '">' + esc(t.res) + '</td>' +
+      '<td><div class="op">' + op + '</div></td>' +
+      '</tr>';
+  });
+  tb.innerHTML = h;
+}
+
+// ===== 批量选择与操作 =====
+var TASK_SEL = new Set();
+function checkAllToggle(el) {
+  var on = el.checked;
+  TASKS.forEach(function (t) { if (on) TASK_SEL.add(t.jid); else TASK_SEL.delete(t.jid); });
+  updateSelCount(); render();
+}
+function toggleSel(jid, el) { if (el.checked) TASK_SEL.add(jid); else TASK_SEL.delete(jid); updateSelCount(); }
+function updateSelCount() {
+  var e = document.getElementById("batchSel");
+  if (e) e.textContent = "已选 " + TASK_SEL.size + " 个";
+  var cb = document.getElementById("checkAll");
+  if (cb) cb.checked = TASKS.length > 0 && TASK_SEL.size === TASKS.length;
+}
+async function batchAction(action) {
+  var jids = Array.from(TASK_SEL);
+  if (!jids.length) { toast("请先勾选任务"); return; }
+  var label = action === "stop" ? "停止" : action === "retry" ? "重试" : "删除";
+  if (!confirm("确认批量" + label + " " + jids.length + " 个任务？")) return;
+  try {
+    var d = await apiPost("/api/dl_task/batch", { action: action, jids: jids });
+    toast(d.msg || "✅ 批量操作完成");
+    if (action === "delete") { TASK_SEL.clear(); updateSelCount(); }
+    setTimeout(loadTasks, 1500);
+  } catch (e) { toast("❌ " + e.message); }
+}
+async function cleanupTasks() {
+  if (!confirm("清理所有已完成/已取消的任务并释放 id 序号？（已下载文件保留在磁盘）")) return;
+  try {
+    var d = await apiPost("/api/dl_task/cleanup", {});
+    toast(d.msg || "✅ 清理完成");
+    setTimeout(loadTasks, 1200);
+  } catch (e) { toast("❌ " + e.message); }
+}
+
+// ===== 任务操作 =====
+async function postStop(jid) {
+  if (!confirm("确认停止任务 #" + jid + "？下载中的文件会中断，可稍后重试继续。")) return;
+  try {
+    var d = await apiPost("/api/dl_task/stop", { jid: jid });
+    toast(d.msg || "✅ 已提交停止");
+    setTimeout(loadTasks, 1200);
+  } catch (e) { toast("❌ " + e.message); }
+}
+async function postRetry(jid) {
+  if (!confirm("确认重试任务 #" + jid + "？失败/已删除的文件将重新加入下载队列。")) return;
+  try {
+    var d = await apiPost("/api/dl_task/retry", { jid: jid });
+    toast(d.msg || "✅ 已提交重试");
+    setTimeout(loadTasks, 2000);
+  } catch (e) { toast("❌ " + e.message); }
+}
+async function postDelete(jid) {
+  if (!confirm("确认删除任务 #" + jid + "？会删除任务记录（已下载的文件保留在磁盘）。")) return;
+  try {
+    var d = await apiPost("/api/dl_task/delete", { jid: jid });
+    toast(d.msg || "🗑 已删除");
+    setTimeout(loadTasks, 1200);
+  } catch (e) { toast("❌ " + e.message); }
+}
+
+// ===== 任务详情 =====
+function showTask(jid) {
+  var t = TASKS.find(function (x) { return x.jid === jid; });
+  if (!t) { toast("任务不存在"); return; }
+  document.getElementById("tdTitle").textContent = "任务详情 #" + jid;
+  var files = t.files || [];
+  var dl = files.length ? files.map(function (f, k) {
+    var stB = STATUS[f.st] || ["❓", "b-wait"];
+    // 去重跳过（st=5）→ 重复跳过；源已删除（st=4）→ 已删除（STATUS 已含）
+    var isDup = f.st === 5 || f.skip;
+    var stLabel = isDup ? "⏭️ 重复跳过" : stB[0];
+    var stCls = isDup ? "b-skip" : stB[1];
+    return '<div>' + (k + 1) + '. ' + esc(f.n) + ' <span class="hint">' + fmtSize(f.size) +
+      (f.msg_id ? ' · msg:' + esc(f.msg_id) : '') + '</span><span class="st"><span class="badge ' + stCls + '">' + stLabel + '</span></span></div>';
+  }).join("") : '<div class="hint">（无明细记录）</div>';
+  var b = STATUS[t.status] || ["❓ 未知", "b-wait"];
+  document.getElementById("tdBody").innerHTML =
+    '<div class="sect"><div class="sect-t">任务信息</div><div class="kv">' +
+      '<span class="k">任务号</span><span class="v mono">#' + t.jid + '</span>' +
+      '<span class="k">状态</span><span class="v"><span class="badge ' + b[1] + '">' + b[0] + '</span></span>' +
+      '<span class="k">来源群</span><span class="v">' + esc(t.chat_name) + ' <span class="hint">[' + esc(t.chat_id) + ']</span></span>' +
+      '<span class="k">来源类型</span><span class="v">' + esc(t.source || "—") + '</span>' +
+      '<span class="k">进度</span><span class="v">' + ((t.done || 0) + (t.failed || 0) + (t.skipped || 0)) + ' / ' + t.total + ' 个文件（重复跳过 ' + (t.skipped || 0) + '）</span>' +
+      '<span class="k">结果</span><span class="v">' + esc(t.res) + '</span>' +
+      '<span class="k">最近更新</span><span class="v">' + esc(t.updated_at || "—") + '</span>' +
+    '</div></div>' +
+    '<div class="sect"><div class="sect-t">文件明细（' + files.length + (files.length >= 200 ? '，仅显示前 200 条' : '') + '）</div><div class="dlist">' + dl + '</div></div>';
+  document.getElementById("taskMask").classList.add("on");
+}
+function closeTask() { document.getElementById("taskMask").classList.remove("on"); }
+
+// MTProto 登录状态检查（每 5 秒轮询，登录后自动消失）
+function checkMtStatus() {
+  fetch("/api/status").then(function (r) { return r.json(); }).then(function (d) {
+    document.getElementById("mtStatusBar").style.display =
+      (d && d.mtproto === "not_logged_in") ? "block" : "none";
+  }).catch(function () {});
+}
+checkMtStatus();
+setInterval(checkMtStatus, 5000);
+
+// 初始化
+// [FIX-20261213-D4] 轮询加"可见才拉"，后台标签页不再每 2 秒空拉一次
+function pollVisible(fn, ms) {
+  setInterval(function () { if (document.visibilityState !== "hidden") fn(); }, ms);
+}
+loadTasks();
+pollVisible(loadTasks, 3000);
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") loadTasks();
+});
+</script>
+</body>
+</html>

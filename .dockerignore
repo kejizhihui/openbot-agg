@@ -1,0 +1,71 @@
+# === 敏感文件（绝不进镜像）===
+.env
+.env.*
+!.env.example
+sessions/
+download/
+logs/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.bak
+*.bak*
+Dockerfile.offline
+Dockerfile.fix
+
+# === 开发/版本控制 ===
+.git/
+.gitignore
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+.venv/
+venv/
+node_modules/
+.pytest_cache/
+.mypy_cache/
+
+# === 临时/预览产物 ===
+*.html.preview
+_preview*.html
+_proto*.html
+_*.html
+_*.py
+*.tmp
+.tmp/
+
+# === 本地预览/构建产物 ===
+群文件查看器-页面预览.html
+群文件查询-状态列模板.html
+build_log.txt
+启动容器.bat
+docker-compose.yml
+
+# === 历史备份 + 非镜像收纳 ===
+_backup/
+_非镜像/
+**/*bak*
+# Web 页面随 promote 插件打包（features/promote/promote.html）
+
+# === 运行数据/知识/临时目录（绝不进镜像，运行时靠挂载）===
+data/
+ai_memory/
+feed_box/
+tmp_plugins/
+clash-config/
+shared/
+config/
+
+# === 运行时生成的数据文件（不进镜像，首次运行自动创建）===
+# 2026-12-07 起投稿数据落在 data/submission_data.json（data/ 已整体排除），
+# 这里保留老路径 + 通配兜底，防止谁再把它写回 features/ 或别处被打进镜像
+features/autopost/submission_data.json
+**/submission_data.json
+
+# === 构建文件本身不随镜像分发 ===
+# Dockerfile* 用通配：以前只挡准确名字 Dockerfile，Dockerfile.184/.185/.pre186 这类历史副本被 COPY 一起打进镜像了
+Dockerfile
+Dockerfile*
+.dockerignore
+README.md

@@ -1,0 +1,5 @@
+插件管理命令：
+/add_plugin     - ⚡ 进入“热安装”模式，60s内发送.py文件即可免重启部署新功能
+/reload_plugins - 🔄 强制全量刷新插件目录，同步最新的代码改动
+/help plugins   - 📂 查看已加载插件库及指令映射表（原 /plugins，2026-12-08 起并入 /help）
+/del_plugin     - 🗑️ 卸载自定义插件（仅 features/custom/ 下的用户上传插件）

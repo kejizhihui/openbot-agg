@@ -1,0 +1,46 @@
+# openbot\requirements.txt
+# ============================================================================
+# 【这不是安装指令，是依赖记录】
+#   本文件仅作记录。构建链不执行 pip install：
+#   Dockerfile 只有 `FROM kejizhihui/openbot-bot:${BASE_TAG}` + `COPY . .`，
+#   依赖随基础镜像一路继承；本文件被 COPY 进 /app 后，没有任何进程读取它。
+#   → 改这里不会改变运行环境。要生效只有两条路：
+#     a) 在 Dockerfile 的 `COPY . .` 之前加：
+#        COPY requirements.txt .
+#        RUN pip install --no-cache-dir -r requirements.txt   （需联网走代理）
+#     b) 重做一次基础镜像。
+# ============================================================================
+# 下列版本 = 线上容器 openbot-bot 内 `pip freeze` 实测（2026-12-13，共 30 个包）
+# 完整实装清单（含全部传递依赖）见：我的知识库\OpenBot\依赖实装清单-2026-12-13.txt
+
+# 核心依赖
+python-telegram-bot==22.5
+Telethon==1.45.0
+python-dotenv==1.0.0    # .env 配置读取（core/config_manager）
+
+# 工具类依赖（下面这几个都是"被库内部按需调用"，代码里没有直接 import，删了会静默退化）
+cryptg==0.5.2           # Telethon 的 AES 加速后端，装上才算全速；删掉不报错但变慢
+pyaes==1.6.1            # Telethon 在无 cryptg 时的纯 Python AES 兜底
+PySocks==1.7.1          # Telethon 的 socks 后端（配 SOCKS 代理时用）
+python-socks==3.1.1     # Telethon/httpx 上层 SOCKS 客户端，重建镜像不可丢
+httpx==0.28.1           # Bot API 走代理（core/client_manager）
+
+# Web服务依赖
+fastapi==0.141.1
+starlette==1.7.0        # 直接 import 了 starlette.middleware.base（core/web_server.py），
+                        # 虽是 fastapi 的传递依赖，但既然直接用就要写明，别指望别人带进来
+uvicorn==0.54.0
+
+# 已安装但代码未使用（记录备查，别当依赖用）
+# APScheduler==3.10.1  —— 全项目无 import/无调度器实例；定时任务走 PTB JobQueue。
+#                         它只是历史残留装在镜像里，删不删都不影响运行（改本文件也不生效）。
+
+# 【2026-12-13 决定】以上全部保留，不在镜像里卸载，只在清单上备注。
+#   理由：没被 import 的包零运行开销；卸载要改 Dockerfile（破坏"只 COPY"的干净构建链），
+#   还得重打镜像、切换容器、跑 8 条命令回归，为几 MB 不值得。
+#   特别提醒：cryptg / pyaes / PySocks / python-socks 不能删——它们是 Telethon 内部
+#   按需加载的后端，删了不报错但会静默变慢或代理失效。
+
+# 可选：开发/调试依赖
+# ipython==8.20.0
+# pytest==7.7.4

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenBot 运维备份手册</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%232AABEE'/%3E%3Ctext x='12' y='16' font-size='11' fill='%23fff' text-anchor='middle' font-family='monospace'%3E/ %3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0e1526; --panel:#16203a; --panel2:#1b2746; --line:#25335a;
+    --txt:#e7ecf7; --muted:#93a3c8; --dim:#6b7ba3;
+    --blue:#2AABEE; --blue2:#58c6f5; --grn:#3ecf8e; --red:#ff5d7a; --yel:#f5c25a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 20px 80px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+  .logo{width:44px;height:44px;border-radius:11px;background:linear-gradient(135deg,#2AABEE,#1b6fd8);display:grid;place-items:center;font:700 17px var(--mono);color:#fff;flex:none}
+  .ttl h1{font-size:24px;font-weight:800;letter-spacing:.2px}
+  .ttl p{color:var(--muted);font-size:13px;margin-top:2px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 20px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 14px;font-size:12px;color:var(--muted)}
+  .stat b{color:var(--blue2);font:700 15px var(--mono);margin-right:5px}
+  .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+  .nav a{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:13px;padding:8px 14px;border-radius:9px;text-decoration:none;transition:.15s}
+  .nav a:hover{border-color:var(--blue);color:var(--txt)}
+  .nav a.on{background:var(--blue);border-color:var(--blue);color:#08233b;font-weight:700}
+  .sec{margin-top:28px}
+  .sec-h{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .sec-h .dot{width:10px;height:10px;border-radius:3px;flex:none}
+  .sec-h h2{font-size:16px;font-weight:800}
+  .sec-h .desc{font-size:12.5px;color:var(--muted)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:15px 17px;margin-bottom:10px}
+  .card h3{font-size:14px;font-weight:800;color:var(--blue2);margin-bottom:8px}
+  .card p,.card li{font-size:13.5px;color:var(--txt);margin-bottom:6px}
+  .card ul{list-style:none;padding-left:0}
+  .card li{padding-left:16px;position:relative}
+  .card li:before{content:"";position:absolute;left:2px;top:8px;width:6px;height:6px;border-radius:2px;background:var(--blue)}
+  .card li b{color:var(--blue2)}
+  pre{background:#0a1120;border:1px solid var(--line);border-radius:9px;padding:13px 15px;font:500 12.5px var(--mono);color:#b8e3ff;overflow-x:auto;margin:8px 0 12px;line-height:1.55;white-space:pre}
+  pre .c{color:#5a6b8f}
+  code{font:500 12.5px var(--mono);color:var(--yel);background:rgba(245,194,90,.08);border:1px solid rgba(245,194,90,.18);padding:1px 6px;border-radius:5px}
+  .tbl{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 12px}
+  .tbl th{background:var(--panel2);color:var(--muted);text-align:left;padding:9px 12px;border:1px solid var(--line);font-weight:600}
+  .tbl td{padding:9px 12px;border:1px solid var(--line);color:var(--txt)}
+  .tbl td b{color:var(--blue2)}
+  .tag{font:600 11px var(--mono);padding:2px 8px;border-radius:5px}
+  .tag.hi{color:#ffb9c5;background:rgba(255,93,122,.12);border:1px solid rgba(255,93,122,.3)}
+  .tag.mid{color:#ffe1a8;background:rgba(245,194,90,.12);border:1px solid rgba(245,194,90,.3)}
+  .tag.lo{color:#b7e9cd;background:rgba(62,207,142,.12);border:1px solid rgba(62,207,142,.3)}
+  .hint{background:linear-gradient(90deg,rgba(245,194,90,.10),transparent);border:1px solid rgba(245,194,90,.25);border-radius:10px;padding:12px 16px;font-size:13px;color:var(--txt);margin-top:26px}
+  .hint b{color:var(--yel)}
+  footer{color:var(--dim);font-size:12px;margin-top:34px;text-align:center}
+  @media(max-width:760px){pre{font-size:11.5px}.wrap{padding:24px 14px 60px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">/</div>
+    <div class="ttl">
+      <h1>OpenBot 运维备份手册</h1>
+      <p>镜像备份（save/load）· 文件快照（export）· 代码排查报告</p>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b>save/load</b>完整备份、能重新跑</div>
+    <div class="stat"><b>export</b>只倒文件、跑不起来</div>
+    <div class="stat"><b>77</b>文件排查</div>
+  </div>
+
+  <div class="nav">
+    <a href="/cmds">命令手册</a>
+    <a href="/cmds/dev">开发手册</a>
+    <a href="/cmds/deploy">部署手册</a>
+    <a href="/cmds/guide">使用教程</a>
+    <a href="/cmds/ops" class="on">运维备份</a>
+      <a href="/cmds/code">代码总览</a>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#2AABEE"></span><h2>① docker save —— 备份镜像（安装包）</h2><span class="desc">完整备份整个镜像，可搬到任何机器重新运行</span></div>
+    <div class="card">
+      <pre>docker save -o C:\Users\admin\Desktop\bot镜像.tar kejizhihui/openbot-bot:beta.1.30</pre>
+      <p><b>说明：</b><code>-o</code> 指定输出的 tar 文件路径；后面跟镜像名（可一次存多个：<code>镜像A 镜像B</code>）。</p>
+      <h3 style="margin-top:12px">恢复</h3>
+      <pre>docker load -i C:\Users\admin\Desktop\bot镜像.tar</pre>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#3ecf8e"></span><h2>② docker export —— 导出文件快照</h2><span class="desc">导出容器整个文件系统，仅作查看/拷文件用</span></div>
+    <div class="card">
+      <pre>docker create --name tmp kejizhihui/openbot-bot:beta.1.30
+docker export tmp -o C:\Users\admin\Desktop\bot文件.tar
+docker rm -f tmp</pre>
+      <p><b>说明：</b>第一步 <code>create</code> 只建容器不启动；第二步 <code>export</code> 导出它的整个文件系统；第三步删掉临时容器。</p>
+      <h3 style="margin-top:12px">查看导出的文件</h3>
+      <pre>tar -tf C:\Users\admin\Desktop\bot文件.tar</pre>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#f5c25a"></span><h2>两套对比一句话</h2></div>
+    <div class="card">
+      <table class="tbl"><tr><th style="width:28%">方式</th><th>用途</th><th>能否重跑</th></tr>
+      <tr><td><b>save → load</b></td><td>完整备份镜像，能搬到任意机器重新运行</td><td>✅ 能</td></tr>
+      <tr><td><b>create → export → rm</b></td><td>只倒出文件系统，作查看 / 拷文件</td><td>❌ 跑不起来</td></tr>
+    </table></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#ff5d7a"></span><h2>代码排查报告</h2><span class="desc">排查时间 2026-09-27 · 全部 77 个 Python 文件 · 16 类问题（高 4 / 中 8 / 低 4）</span></div>
+    <div class="card">
+      <p style="color:#ff9d5a;font-size:13px;margin:0 0 12px">当前仍存在：<code>features/devverify/</code> 内部 15 处裸 <code>sqlite3.connect</code>（verify 3 / logic_db 4 / logic_promote 3 / logic_download 2 / bridge 2 / logic_scan 1）。其余历史项多数已修。</p>
+      <details><summary style="cursor:pointer;color:#9aa7ff;font-size:13px;margin-bottom:8px">展开历史表格（2026-09-27 快照，非当前状态）</summary>
+      <table class="tbl"><tr><th style="width:36%">位置</th><th style="width:18%">类别</th><th style="width:12%">级别</th><th>问题 / 修复建议</th></tr>
+      <tr><td><code>features/devverify/web_routes.py:16</code></td><td>跨插件 import</td><td><span class="tag hi">高</span></td><td>直接 import 了 gfiles 的 context（from features.gfiles.context import get_manager），违反「插件互不依赖」铁律。应自己建 context 或经 core 获取。</td></tr>
+      <tr><td><code>features/gfiles/context.py:122</code></td><td>跨插件 import</td><td><span class="tag hi">高</span></td><td>直接 import gm 的 gm_manager，gfiles 不应知道 gm 存在。应搬到 core 或事件总线解耦。</td></tr>
+      <tr><td><code>core/web_bridge.py:751</code></td><td>绕过统一连接</td><td><span class="tag hi">高</span></td><td>直接连 media_cache.db，绕过 core/database.py 统一连接函数，可能有数据库锁问题。应改用 core.media_cache._conn()。</td></tr>
+      <tr><td><code>features/gfiles/logic_download.py:40</code></td><td>绕过统一连接</td><td><span class="tag hi">高</span></td><td>直接连 look.db，绕过统一连接函数。应改用 core.database._look_db_conn()。</td></tr>
+      <tr><td>多处（共 8 处）</td><td>路径硬编码</td><td><span class="tag mid">中</span></td><td>watch_monitor/web_bridge/gfiles_manager/db/logic_files/logic_download/promote_db/gm_db 数据库与下载路径硬编码。应统一从 core.database.DATA_DIR 读取。</td></tr>
+      <tr><td>多处（共 5 处）</td><td>_now() 重复</td><td><span class="tag mid">中</span></td><td>database.py 自身两处重复；gfiles db/group_browse、gm manager/gm_db 各自重复定义。应统一从 core.database 导入。</td></tr>
+      <tr><td><code>core/database.py</code></td><td>set_status/set_system_status 重复</td><td><span class="tag mid">中</span></td><td>两个函数功能类似但写不同库，易混淆。应合并或明确区分。</td></tr>
+      <tr><td><code>features/gfiles/logic_files.py:63</code></td><td>绕过统一连接</td><td><span class="tag mid">中</span></td><td>直接连 media_cache.db。应改用 core.media_cache._conn()。</td></tr>
+      <tr><td><code>features/gfiles/promote_engine.py:37-41</code></td><td>配置硬编码</td><td><span class="tag mid">中</span></td><td>SEND_INTERVAL=3.0、MAX_TASK_SEND=2000 等 5 项硬编码在模块里，应改从 .env 读取。</td></tr>
+      <tr><td><code>main.py:13</code></td><td>cloudflared 路径硬编码</td><td><span class="tag mid">中</span></td><td>cloudflared_path="/home/user/bin/cloudflared"，其它环境会失败。应改 .env 或自动查找。</td></tr>
+      <tr><td><code>core/media_cache.py</code></td><td>死代码</td><td><span class="tag lo">低</span></td><td>update_group_unavailable() 标记 deprecated 但保留。应删除。</td></tr>
+      <tr><td><code>core/database.py</code></td><td>_now() 重复定义</td><td><span class="tag lo">低</span></td><td>第 142 行和第 509 行重复定义 _now()。应删除一个。</td></tr>
+    </table>
+      </details>
+      <p style="color:var(--muted);font-size:12.5px">注：表格内容是 2026-09-27 的历史快照，仅作排查思路参考，勿当作当前状态；看现状请用 <code>/health</code> 或 <code>/devverify</code>。</p></div>
+  </div>
+
+  <div class="hint"><b>提示：</b>日常备份建议用 <code>save → load</code>（完整、可重跑）；临时查文件用 <code>export</code>。部署/构建命令见「部署手册」。</div>
+
+  <footer>OpenBot 运维备份手册 · save/load/export 备份 · 代码排查报告（2026-09-27）</footer>
+</div>
+<script>
+(function(){
+  var path = location.pathname;
+  var prefix = (path.indexOf('/7777/') === 0) ? '/7777' : '';
+  if(!prefix){ return; }
+  function fix(sel, attr){
+    document.querySelectorAll(sel).forEach(function(el){
+      var v = el.getAttribute(attr);
+      if(v && v.charAt(0) === '/' && v.indexOf('/7777/') !== 0){ el.setAttribute(attr, prefix + v); }
+    });
+  }
+  fix('a[href^="/cmds"]', 'href');
+  fix('img[src^="/cmds/assets"]', 'src');
+})();
+</script>
+
+<script>
+(function(){
+  var path = location.pathname;
+  var prefix = (path.indexOf('/7777/') === 0) ? '/7777' : '';
+  if(!prefix){ return; }
+  function fix(sel, attr){
+    document.querySelectorAll(sel).forEach(function(el){
+      var v = el.getAttribute(attr);
+      if(v && v.charAt(0) === '/' && v.indexOf('/7777/') !== 0){ el.setAttribute(attr, prefix + v); }
+    });
+  }
+  fix('a[href^="/cmds"]', 'href');
+  fix('img[src^="/cmds/assets"]', 'src');
+})();
+</script>
+
+</body>
+</html>

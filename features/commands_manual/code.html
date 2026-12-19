@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenBot 代码文件总览</title>
+<style>
+  :root{
+    --bg:#0e1526; --panel:#16203a; --panel2:#1b2746; --line:#25335a;
+    --txt:#e7ecf7; --muted:#93a3c8; --dim:#6b7ba3;
+    --blue:#2AABEE; --blue2:#58c6f5; --grn:#3ecf8e; --red:#ff5d7a; --yel:#f5c25a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:28px 20px 90px}
+
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+  .logo{width:44px;height:44px;border-radius:11px;background:linear-gradient(135deg,#2AABEE,#1b6fd8);display:grid;place-items:center;font:700 17px var(--mono);color:#fff;flex:none}
+  .ttl h1{font-size:24px;font-weight:800}
+  .ttl p{color:var(--muted);font-size:13px;margin-top:2px}
+
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 18px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 14px;font-size:12px;color:var(--muted)}
+  .stat b{color:var(--blue2);font:700 15px var(--mono);margin-right:5px}
+
+  nav{position:sticky;top:0;z-index:20;background:rgba(14,21,38,.92);backdrop-filter:blur(8px);padding:10px 0;margin-bottom:6px;border-bottom:1px solid var(--line)}
+  nav .nav{display:flex;gap:8px;flex-wrap:wrap}
+  nav a{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:13px;padding:7px 13px;border-radius:9px;text-decoration:none}
+  nav a:hover{border-color:var(--blue);color:var(--txt)}
+
+  .bar{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 6px}
+  .search{flex:1;min-width:220px;display:flex;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 14px}
+  .search input{flex:1;background:none;border:0;outline:0;color:var(--txt);font-size:14px;padding:11px 6px}
+  .search input::placeholder{color:var(--dim)}
+
+  .sec{margin-top:30px;scroll-margin-top:70px}
+  .sec-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .sec-h h2{font-size:17px;font-weight:800}
+  .sec-h .desc{font-size:12.5px;color:var(--muted)}
+
+  table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden;font-size:13.5px}
+  thead th{background:var(--panel2);color:var(--muted);font-weight:600;font-size:12.5px;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+  tbody td{padding:9px 12px;border-bottom:1px solid rgba(37,51,90,.55);vertical-align:top}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:rgba(42,171,238,.05)}
+  code{font:600 12.5px var(--mono);color:var(--blue2)}
+  .num{font:600 13px var(--mono);color:var(--yel);white-space:nowrap}
+  .grp{color:var(--muted);font-size:12.5px}
+  .tag{display:inline-block;font:600 10.5px var(--mono);color:var(--dim);border:1px solid var(--line);padding:1px 7px;border-radius:5px;margin-right:4px}
+  .cmd{display:inline-block;font:600 11.5px var(--mono);color:var(--blue2);background:rgba(42,171,238,.1);border:1px solid rgba(42,171,238,.25);padding:1px 7px;border-radius:5px;margin:2px 3px 2px 0}
+
+  .tree{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:16px 18px;font:500 13px/1.9 var(--mono);color:var(--muted);overflow-x:auto}
+  .tree b{color:var(--txt);font-weight:600}
+  .tree i{color:var(--grn);font-style:normal}
+  .tree s{color:var(--dim);text-decoration:none}
+
+  .bars{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:14px 16px}
+  .row{display:grid;grid-template-columns:280px 1fr 70px;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(37,51,90,.5)}
+  .row:last-child{border-bottom:0}
+  .row .nm{font:500 12.8px var(--mono);color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .track{height:8px;background:var(--panel2);border-radius:999px;overflow:hidden}
+  .row .fill{height:100%;background:linear-gradient(90deg,#2AABEE,#58c6f5);border-radius:999px}
+  .row .val{font:600 12px var(--mono);color:var(--blue2);text-align:right}
+
+  .flow{background:linear-gradient(120deg,rgba(42,171,238,.12),transparent 60%);border:1px solid rgba(42,171,238,.3);border-radius:12px;padding:18px 20px;font-size:13.5px;color:var(--txt)}
+  .flow p{margin:6px 0}
+  .flow code{color:var(--yel)}
+
+  .note{background:linear-gradient(90deg,rgba(245,194,90,.10),transparent);border:1px solid rgba(245,194,90,.25);border-radius:10px;padding:12px 16px;font-size:13px;margin-top:18px}
+  .note b{color:var(--yel)}
+
+  .sw{display:flex;gap:6px;margin:12px 0 0;flex-wrap:wrap}
+  .sw a,.sw span{display:inline-block;font-size:12.5px;padding:6px 14px;border:1px solid var(--line);background:#fff;
+    border-radius:8px;color:#222;text-decoration:none;font-weight:600}
+  .sw a:hover{border-color:#2AABEE}
+  .sw span.on{background:linear-gradient(135deg,#2AABEE,#1b6fd8);border-color:#2AABEE;color:#fff;cursor:default}
+  .sw a.on{background:linear-gradient(135deg,#2AABEE,#1b6fd8);border-color:#2AABEE;color:#fff}
+
+  footer{color:var(--dim);font-size:12px;margin-top:36px;text-align:center}
+  .empty{display:none;text-align:center;color:var(--dim);padding:30px;font-size:14px}
+  .empty.show{display:block}
+  @media(max-width:820px){
+    table{display:block;overflow-x:auto}
+    .row{grid-template-columns:1fr 60px;grid-template-areas:"nm val" "track track"}
+    .row .nm{grid-area:nm}.row .val{grid-area:val}.row .track{grid-area:track}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">&lt;/&gt;</div>
+    <div class="ttl">
+      <h1>OpenBot 代码文件总览</h1>
+      <p>app 目录实测统计 · 2026-12-14 · 镜像 beta.2.21</p>
+    </div>
+  </header>
+
+  <div class="sw"><a href="/cmds">← 命令手册</a><span class="on">代码结构</span><a href="/cmds/code2">代码明细 →</a></div>
+
+  <div class="stats">
+    <div class="stat"><b>96</b>个 Python 文件</div>
+    <div class="stat"><b>26,364</b>行代码</div>
+    <div class="stat"><b>1.15</b>MB</div>
+    <div class="stat"><b>14</b>个插件</div>
+    <div class="stat"><b>35</b>条命令入口</div>
+    <div class="stat"><b>7777</b>Web 端口</div>
+  </div>
+
+  <p style="margin:10px 2px 0;color:#8b98a5;font-size:13px;line-height:1.65">
+    口径：本页只数 .py 源码，不含 tmp_plugins 里的挂载插件。要连网页、文档、临时插件一起看，去
+    <a href="/cmds/code2" style="color:#2AABEE;text-decoration:none">代码明细</a>（138 文件 / 92 个 py / 24,695 行）。
+  </p>
+
+  <nav>
+    <div class="nav">
+      <a href="#tree">目录结构</a>
+      <a href="#core">core 引擎</a>
+      <a href="#plug">插件</a>
+      <a href="#hot">热点文件</a>
+      <a href="#web">网页资源</a>
+      <a href="#flow">启动链</a>
+      <a href="/cmds/code2" style="background:linear-gradient(135deg,#2AABEE,#1b6fd8);border-color:#2AABEE;color:#fff;font-weight:700">代码明细 →</a>
+    </div>
+  </nav>
+
+  <div class="bar">
+    <div class="search">
+      <input id="q" type="text" placeholder="搜文件名 / 插件 / 命令…（如 download、/czbot、gm）" autocomplete="off">
+    </div>
+  </div>
+  <div class="empty" id="empty">没有匹配的条目，换个关键词试试。</div>
+
+  <!-- ===== 目录结构 ===== -->
+  <div class="sec" id="tree">
+    <div class="sec-h"><h2>目录结构</h2><span class="desc">代码只有一份，就在 我的知识库\OpenBot\项目文件\bot\app</span></div>
+    <div class="tree">
+      <b>app/</b><br>
+      ├── <b>main.py</b> <s>6 行 · 入口</s><br>
+      ├── <b>bootstrap/</b> <s>3 文件 / 245 行</s><br>
+      │　　├── launcher.py <s>启动装配 + 重置标记执行</s><br>
+      │　　└── web_server.py <s>起 FastAPI</s><br>
+      ├── <b>core/</b> <s>29 文件 / 7,995 行</s><br>
+      │　　├── client_manager.py <s>670</s>　├── command_registry.py <s>344</s><br>
+      │　　├── download_engine.py <s>1,041</s>　├── media_scanner.py <s>667</s><br>
+      │　　├── database.py <s>668</s>　　├── web_bridge.py <s>980</s><br>
+      │　　└── <s>……共 29 个引擎文件</s><br>
+      ├── <b>features/</b> <s>61 文件 / 18,099 行 · 14 插件</s><br>
+      │　　├── gfiles/ <i>6,525 行</i> <s>推广引擎 + 4 网页</s><br>
+      │　　├── devverify/ <i>5,660 行</i> <s>AI 工具链</s><br>
+      │　　├── gm/ <i>1,939 行</i>　├── downloader/ <i>992 行</i><br>
+      │　　└── <s>admin / basic / autopost / task_mgr / help_center / mtproto / plugin_mgr / tunnel / commands_manual / health</s><br>
+      ├── <b>shared/</b> <s>运行时目录（隧道地址等，不进镜像）</s><br>
+      ├── <b>Dockerfile</b> <s>BASE=py311-r1</s>　├── <b>requirements.txt</b> <s>679 B</s><br>
+      └── <b>feed_box / ai_memory / tmp_plugins</b> <s>挂载卷，随数据走不随镜像</s>
+    </div>
+  </div>
+
+  <!-- ===== core ===== -->
+  <div class="sec" id="core">
+    <div class="sec-h"><h2>core 29 个引擎文件</h2><span class="desc">跟业务无关的基础设施，改一处影响全局，动之前先想清楚</span></div>
+    <table data-list>
+      <thead><tr><th style="width:150px">分组</th><th>文件 · 行数</th><th style="width:90px">合计</th></tr></thead>
+      <tbody>
+        <tr><td><span>客户端 / 命令分发</span></td><td><code>client_manager.py</code> <span class="num">670</span> · <code>command_registry.py</code> <span class="num">344</span> · <code>client_ops.py</code> <span class="num">122</span> · <code>client_gate.py</code> <span class="num">111</span></td><td><span class="num">1,247</span></td></tr>
+        <tr><td><span>下载引擎</span></td><td><code>download_engine.py</code> <span class="num">1,041</span> · <code>media_scanner.py</code> <span class="num">667</span> · <code>download_runner.py</code> <span class="num">425</span> · <code>watch_monitor.py</code> <span class="num">287</span> · <code>media_cache.py</code> <span class="num">279</span> · <code>proxy_manager.py</code> <span class="num">250</span> · <code>mtproto_client.py</code> <span class="num">160</span></td><td><span class="num">3,109</span></td></tr>
+        <tr><td><span>Web 层</span></td><td><code>web_bridge.py</code> <span class="num">980</span> · <code>web_server.py</code> <span class="num">112</span></td><td><span class="num">1,092</span></td></tr>
+        <tr><td><span>数据</span></td><td><code>database.py</code> <span class="num">668</span> · <code>reconcile.py</code> <span class="num">135</span> · <code>atomic_io.py</code> <span class="num">54</span></td><td><span class="num">857</span></td></tr>
+        <tr><td><span>权限 / 配置 / 插件</span></td><td><code>plugin_scanner.py</code> <span class="num">423</span> · <code>permission.py</code> <span class="num">268</span> · <code>config_manager.py</code> <span class="num">149</span> · <code>reload_registry.py</code> <span class="num">144</span> · <code>validator.py</code> <span class="num">63</span></td><td><span class="num">1,047</span></td></tr>
+        <tr><td><span>重置 / 运维</span></td><td><code>reset_worker.py</code> <span class="num">145</span> · <code>health_probe.py</code> <span class="num">84</span></td><td><span class="num">229</span></td></tr>
+        <tr><td><span>基础工具</span></td><td><code>logger.py</code> <span class="num">109</span> · <code>utils.py</code> <span class="num">100</span> · <code>context.py</code> <span class="num">72</span> · <code>singleton.py</code> <span class="num">71</span> · <code>task_yield.py</code> <span class="num">58</span> · <code>__init__.py</code> <span class="num">4</span></td><td><span class="num">414</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== 插件 ===== -->
+  <div class="sec" id="plug">
+    <div class="sec-h"><h2>features 14 个插件</h2><span class="desc">插件 = 命令 + 自己的网页，register() 里把路由挂到 7777</span></div>
+    <table data-list>
+      <thead><tr><th style="width:130px">插件</th><th style="width:70px">文件</th><th style="width:80px">行数</th><th>命令入口</th><th style="width:230px">自带网页 / 备注</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag">gfiles</span></td><td><span class="num">16</span></td><td><span class="num">6,525</span></td><td><span class="cmd">/sc</span></td><td><span class="grp">files / download / promote / auto_promote 四页；推广引擎 1,390 行</span></td></tr>
+        <tr><td><span class="tag">devverify</span></td><td><span class="num">18</span></td><td><span class="num">5,660</span></td><td><span class="cmd">/ai</span><span class="cmd">/aimodel</span><span class="cmd">/aimodels</span></td><td><span class="grp">豆包 AI 桥接，ai_tools.py 2,375 行，全库最大</span></td></tr>
+        <tr><td><span class="tag">gm</span></td><td><span class="num">5</span></td><td><span class="num">1,939</span></td><td><span class="cmd">/gm</span><span class="cmd">/groupinfo</span><span class="cmd">/ban</span><span class="cmd">/unban</span><span class="cmd">/delall</span><span class="cmd">/delall_stop</span><span class="cmd">/dedup</span></td><td><span class="grp">gm.html，另含 /gm status|on|off|mode 子用法</span></td></tr>
+        <tr><td><span class="tag">downloader</span></td><td><span class="num">3</span></td><td><span class="num">992</span></td><td><span class="cmd">/dl</span></td><td><span class="grp">mt_downloader.py 738 行；video / photo 作为类型词跟在 /dl 后面</span></td></tr>
+        <tr><td><span class="tag">admin</span></td><td><span class="num">3</span></td><td><span class="num">639</span></td><td><span class="cmd">/admins</span><span class="cmd">/add_admin</span><span class="cmd">/remove_admin</span><span class="cmd">/czbot</span><span class="cmd">/cancel</span></td><td><span class="grp">admin.html 20.4 KB</span></td></tr>
+        <tr><td><span class="tag">autopost</span></td><td><span class="num">1</span></td><td><span class="num">286</span></td><td><span class="cmd">/setgroup</span></td><td><span class="grp">私聊投稿监听仍注释禁用</span></td></tr>
+        <tr><td><span class="tag">task_mgr</span></td><td><span class="num">2</span></td><td><span class="num">269</span></td><td><span class="cmd">/dls</span><span class="cmd">/dl_stop</span><span class="cmd">/dl_continue</span><span class="cmd">/dl_no</span><span class="cmd">/dl_clear</span></td><td><span class="grp">纯命令，无网页</span></td></tr>
+        <tr><td><span class="tag">tunnel</span></td><td><span class="num">1</span></td><td><span class="num">235</span></td><td><span class="cmd">/clweb</span></td><td><span class="grp">公网入口查询 + /clweb cz 重置</span></td></tr>
+        <tr><td><span class="tag">help_center</span></td><td><span class="num">2</span></td><td><span class="num">226</span></td><td><span class="cmd">/help</span></td><td><span class="grp">扫各插件 help.txt，含 /help plugins</span></td></tr>
+        <tr><td><span class="tag">plugin_mgr</span></td><td><span class="num">2</span></td><td><span class="num">331</span></td><td><span class="cmd">/add_plugin</span><span class="cmd">/del_plugin</span><span class="cmd">/reload</span><span class="cmd">/reload_plugins</span></td><td><span class="grp">原 /plugins 已并入 /help plugins</span></td></tr>
+        <tr><td><span class="tag">basic</span></td><td><span class="num">2</span></td><td><span class="num">147</span></td><td><span class="cmd">/start</span><span class="cmd">/ping</span><span class="cmd">/id</span></td><td><span class="grp">（/status、/ceshi 已删：状态看 /health，活活用 /ping）</span></td></tr>
+        <tr><td><span class="tag">health</span></td><td><span class="num">1</span></td><td><span class="num">498</span></td><td><span class="cmd">/health</span></td><td><span class="grp">项目体检，2026-12-14 从 tmp_plugins 转正进镜像</span></td></tr>
+        <tr><td><span class="tag">mtproto</span></td><td><span class="num">2</span></td><td><span class="num">206</span></td><td><span class="cmd">/mtlogin</span></td><td><span class="grp">登录成功后自动预热对话列表</span></td></tr>
+        <tr><td><span class="tag">commands_manual</span></td><td><span class="num">3</span></td><td><span class="num">146</span></td><td><span class="cmd">/cmds</span></td><td><span class="grp">7 本手册页 + 6 张截图</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== 热点 ===== -->
+  <div class="sec" id="hot">
+    <div class="sec-h"><h2>最重的 8 个文件</h2><span class="desc">改动风险集中在这里，动之前先看调用方</span></div>
+    <div class="bars" data-list>
+      <div class="row"><span class="nm">features/devverify/ai_tools.py</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">2,375</span></div>
+      <div class="row"><span class="nm">features/gfiles/promote_engine.py</span><span class="track"><span class="fill" style="width:58.5%"></span></span><span class="val">1,390</span></div>
+      <div class="row"><span class="nm">features/gm/gm_manager.py</span><span class="track"><span class="fill" style="width:51.9%"></span></span><span class="val">1,232</span></div>
+      <div class="row"><span class="nm">core/download_engine.py</span><span class="track"><span class="fill" style="width:43.8%"></span></span><span class="val">1,041</span></div>
+      <div class="row"><span class="nm">core/web_bridge.py</span><span class="track"><span class="fill" style="width:41.3%"></span></span><span class="val">980</span></div>
+      <div class="row"><span class="nm">features/gfiles/promote_db.py</span><span class="track"><span class="fill" style="width:40.6%"></span></span><span class="val">965</span></div>
+      <div class="row"><span class="nm">features/downloader/mt_downloader.py</span><span class="track"><span class="fill" style="width:31.1%"></span></span><span class="val">738</span></div>
+      <div class="row"><span class="nm">core/client_manager.py</span><span class="track"><span class="fill" style="width:28.2%"></span></span><span class="val">670</span></div>
+    </div>
+  </div>
+
+  <!-- ===== 网页 ===== -->
+  <div class="sec" id="web">
+    <div class="sec-h"><h2>随镜像打包的网页</h2><span class="desc">改完必须打版才生效（代码不挂载，只有 8 个数据目录是挂载卷）</span></div>
+    <table data-list>
+      <thead><tr><th style="width:180px">文件</th><th style="width:100px">大小</th><th>路由 / 用途</th></tr></thead>
+      <tbody>
+        <tr><td><code>commands_manual/commands.html</code></td><td><span class="num">22.5 KB</span></td><td><span class="grp">/cmds 命令手册主页，35 条命令（自动同步）</span></td></tr>
+        <tr><td><code>commands_manual/dev.html</code></td><td><span class="num">23.5 KB</span></td><td><span class="grp">/cmds/dev 开发手册</span></td></tr>
+        <tr><td><code>commands_manual/deploy.html</code></td><td><span class="num">20.2 KB</span></td><td><span class="grp">/cmds/deploy 部署手册</span></td></tr>
+        <tr><td><code>commands_manual/guide.html</code></td><td><span class="num">19.2 KB</span></td><td><span class="grp">/cmds/guide 使用教程（引用 assets 截图）</span></td></tr>
+        <tr><td><code>commands_manual/ops.html</code></td><td><span class="num">12.1 KB</span></td><td><span class="grp">/cmds/ops 运维备份</span></td></tr>
+        <tr><td><code>gfiles/files.html</code></td><td><span class="num">85.4 KB</span></td><td><span class="grp">/qwjcxsm 群文件查询查看器</span></td></tr>
+        <tr><td><code>gfiles/promote.html</code></td><td><span class="num">68.9 KB</span></td><td><span class="grp">/tgzf 推广转发</span></td></tr>
+        <tr><td><code>gfiles/auto_promote.html</code></td><td><span class="num">39.1 KB</span></td><td><span class="grp">/ztzf 自动推广转发</span></td></tr>
+        <tr><td><code>gfiles/download.html</code></td><td><span class="num">22.4 KB</span></td><td><span class="grp">/xzrw 下载任务</span></td></tr>
+        <tr><td><code>gm/gm.html</code></td><td><span class="num">29.4 KB</span></td><td><span class="grp">/qungl 群管理</span></td></tr>
+        <tr><td><code>admin/admin.html</code></td><td><span class="num">20.4 KB</span></td><td><span class="grp">/admin 权限管理</span></td></tr>
+        <tr><td><code>commands_manual/assets/*.png</code></td><td><span class="num">6 张 / 207 KB</span></td><td><span class="grp">/cmds/assets/* 手册截图</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== 启动链 ===== -->
+  <div class="sec" id="flow">
+    <div class="sec-h"><h2>启动与请求链路</h2><span class="desc">看懂这条链，80% 的问题能定位到哪个文件</span></div>
+    <div class="flow">
+      <p><code>main.py</code> → <code>bootstrap/launcher.run_bot()</code>：先执行 <code>apply_pending_reset()</code>（把上次 /czbot 的清理做完），再依次起 PTB 轮询、MTProto 客户端、FastAPI（7777）</p>
+      <p>→ <code>core/client_manager</code> 收到 Telegram 消息 → <code>core/command_registry</code> 按命令表分发 → 命中插件 → 插件 <code>register()</code> 时已把自己的路由挂到 <code>core/web_server</code></p>
+      <p>→ 下载/转发/扫描这类长任务走 <code>core/download_engine</code>、<code>core/media_scanner</code>、<code>features/gfiles/promote_engine</code>，进度回写 <code>core/database</code> 的各个 .db</p>
+      <p>→ 网页侧统一由 <code>core/web_bridge</code> 暴露 /api，前端页面在各自 <code>features/*/*.html</code></p>
+    </div>
+    <div class="note"><b>提醒：</b>代码只有一份（本地 <code>我的知识库\OpenBot\项目文件\bot\app</code>），镜像里的 /app 是烤进去的副本；改代码 → 打版 → 部署才生效，<code>/reload_plugins</code> 只能热重载插件文件，不包括 core。</div>
+  </div>
+
+  <footer>OpenBot 代码文件总览 · 2026-12-14 实测统计 · 镜像 beta.2.21</footer>
+</div>
+
+<script>
+(function(){
+  var q=document.getElementById('q'), empty=document.getElementById('empty');
+  var lists=[].slice.call(document.querySelectorAll('[data-list]'));
+  q.addEventListener('input',function(){
+    var kw=q.value.trim().toLowerCase(), shown=0;
+    lists.forEach(function(t){
+      var rows=[].slice.call(t.querySelectorAll(t.tagName==='TABLE'?'tbody tr':'.row'));
+      rows.forEach(function(r){
+        var hit = !kw || r.textContent.toLowerCase().indexOf(kw)>-1;
+        r.style.display = hit ? '' : 'none';
+        if(hit) shown++;
+      });
+    });
+    empty.classList.toggle('show', shown===0);
+  });
+})();
+</script>
+</body>
+</html>

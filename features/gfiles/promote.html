@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenBot 推广转发</title>
+<link rel="stylesheet" href="web_shared.css">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; margin: 0; background: #f5f6fa; color: #2c3e50; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .tabs { display: flex; gap: 8px; margin: 10px 0 12px; }
+  .tab { padding: 8px 20px; border: 1px solid #d5dbe3; border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; color: #2c3e50; }
+  .tab:hover { background: #f0f4ff; }
+  .tab.active { background: #3498db; color: #fff; border-color: #3498db; font-weight: bold; }
+  #mtStatusBar { display: none; background: #fff0f0; border: 1px solid #e0a0a0; color: #b03030; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; line-height: 1.6; }
+  #mtStatusBar.show { display: block; }
+  #mtStatusBar b { font-weight: 700; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #fff; padding: 12px 14px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
+  .toolbar input, .toolbar select { padding: 7px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; background: #fff; color: #2c3e50; }
+  .toolbar input:focus, .toolbar select:focus { outline: none; border-color: #3498db; }
+  .toolbar label { font-size: 12px; color: #7f8c8d; }
+  .toolbar .sep { color: #bdc3c7; font-size: 16px; }
+  .switches { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; }
+  .switch { display: flex; align-items: center; gap: 6px; cursor: pointer; color: #2c3e50; }
+  .switch input { accent-color: #3498db; width: 16px; height: 16px; }
+  .filter-tabs { display: flex; gap: 6px; margin: 10px 0 12px; flex-wrap: wrap; }
+  .filter-tab { padding: 5px 16px; border: 1px solid #d0d7de; border-radius: 20px; background: #fff; color: #57606a; cursor: pointer; font-size: 13px; transition: all 0.15s; user-select: none; }
+  .filter-tab:hover { background: #f6f8fa; border-color: #8c959f; }
+  .filter-tab.active { background: #0969da; color: #fff; border-color: #0969da; font-weight: 600; }
+  .filter-tab .cnt { font-size: 11px; opacity: 0.7; margin-left: 4px; }
+  .search-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; border: 1px solid #e3e8ee; border-radius: 8px 8px 0 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 10px 14px 0; }
+  .search-input { flex: 1; min-width: 240px; padding: 8px 12px; border: 1px solid #d5dbe3; border-radius: 8px; font-size: 13px; }
+  .search-input:focus { outline: none; border-color: #3498db; }
+  .search-count { font-size: 12px; color: #7f8c8d; white-space: nowrap; }
+  .filter-tabs.search-wrap { border-left: 1px solid #e3e8ee; border-right: 1px solid #e3e8ee; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 0; }
+  #ftbody tr.on { background: #eaf4fd; }
+  #ftbody tr.on td:first-child { border-left: 3px solid #3498db; }
+  .promo-box { background: #fff; border: 1px solid #e3e8ee; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 12px 14px; margin-bottom: 12px; }
+  .promo-title { font-size: 14px; font-weight: bold; color: #2c3e50; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+  .promo-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #2c3e50; margin-bottom: 8px; }
+  .promo-row input[type=number] { width: 60px; padding: 6px 8px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; }
+  .promo-row input[type=text] { padding: 6px 8px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; }
+  .promo-row textarea { flex: 1; min-width: 260px; padding: 8px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; font-family: inherit; resize: vertical; }
+  .promo-row textarea:focus, .promo-row input:focus { outline: none; border-color: #3498db; }
+  .promo-mode { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; margin-bottom: 8px; }
+  .promo-mode label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .hint { font-size: 12px; color: #7f8c8d; }
+  .seq { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 10px 0 2px; font-size: 12px; }
+  .seq-item { background: #f0f4ff; border: 1px solid #c5d9ea; border-radius: 6px; padding: 3px 9px; color: #2980b9; }
+  .seq-item.seq-promo { background: #fdf0e2; border-color: #f0cfa2; color: #e67e22; }
+  .seq-arrow { color: #bdc3c7; }
+  .seq-done { background: #eafaf1; border-color: #b9e4cc; color: #27ae60; }
+  .tbl-wrap { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #2c3e50; color: #fff; padding: 10px 12px; text-align: left; font-size: 13px; position: sticky; top: 0; white-space: nowrap; }
+  td { padding: 8px 12px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: middle; }
+  tbody tr:hover { background: #f0f4ff; }
+  tr.inv { background: #fafafa; }
+  .fname { max-width: 340px; word-break: break-all; }
+  .fname.inv { color: #95a5a6; font-style: italic; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+  .b-unique { background: #27ae60; color: #fff; }
+  .b-invalid { background: #95a5a6; color: #fff; }
+  .b-done { background: #27ae60; color: #fff; }
+  .b-run { background: #3498db; color: #fff; }
+  .b-fail { background: #e67e22; color: #fff; }
+  .b-stop { background: #95a5a6; color: #fff; }
+  .b-wait { background: #bdc3c7; color: #333; }
+  .tag-pill { background: #eef2fb; color: #0969da; border: 1px solid #c5d9ea; border-radius: 4px; padding: 0 6px; font-size: 12px; }
+  code { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+  .pager-row { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 8px; background: #fff; border: 1px solid #e3e8ee; border-top: none; border-radius: 0 0 8px 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; flex-wrap: wrap; }
+  .btn-page { background: #3498db; color: #fff; border: none; border-radius: 6px; padding: 6px 16px; cursor: pointer; font-size: 13px; margin: 0 4px; }
+  .btn-page:hover { background: #2980b9; }
+  .btn-page:disabled { background: #bdc3c7; cursor: not-allowed; }
+  .btn-page-mini { background: #fff; color: #3498db; border: 1px solid #c5d9ea; border-radius: 6px; padding: 5px 9px; cursor: pointer; font-size: 13px; }
+  .btn-page-mini:hover { background: #eef5fb; }
+  .page-nums { display: flex; gap: 4px; flex-wrap: wrap; }
+  .page-num { min-width: 28px; padding: 4px 6px; border: 1px solid #d5dbe3; border-radius: 5px; background: #fff; cursor: pointer; font-size: 12px; text-align: center; }
+  .page-num.on { background: #3498db; color: #fff; border-color: #3498db; font-weight: 600; }
+  .page-info { font-size: 13px; color: #555; margin: 0 8px; }
+  .prog { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+  .prog-track { flex: 1; height: 6px; background: #ecf0f1; border-radius: 3px; overflow: hidden; min-width: 70px; }
+  .prog-bar { height: 100%; background: #3498db; border-radius: 3px; }
+  .prog-txt { font-size: 12px; color: #7f8c8d; white-space: nowrap; }
+  .g-btn { display: inline-block; padding: 3px 10px; border-radius: 6px; margin-right: 6px; font-size: 12px; color: #fff; border: none; cursor: pointer; }
+  .g-btn-scan { background: #9b59b6; } .g-btn-scan:hover { background: #8e44ad; }
+  .g-btn-full { background: #e67e22; } .g-btn-full:hover { background: #d35400; }
+  .g-btn-inc { background: #27ae60; } .g-btn-inc:hover { background: #1e8449; }
+  .g-btn-stop { background: #c0392b; } .g-btn-stop:hover { background: #a93226; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #2c3e50; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,.25); z-index: 9999; display: none; max-width: 80vw; }
+  .cfglist { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  .cfgpill { padding: 5px 14px; border-radius: 8px; border: 1px solid #d5dbe3; cursor: pointer; font-size: 12px; background: #fff; color: #2c3e50; }
+  .cfgpill:hover { background: #f0f4ff; }
+  .cfgpill.on { background: #eaf3fc; border-color: #3498db; color: #3498db; font-weight: 600; }
+  .cfgpill .x { margin-left: 6px; color: #c0392b; font-weight: bold; }
+  .empty { text-align: center; color: #95a5a6; padding: 30px 0; }
+  /* 转发附加配置：子区标题 / 分隔线 / 配置选择器区 / 保存配置 */
+  .sub-title { font-size: 13px; font-weight: 600; color: #2c3e50; margin: 12px 0 8px; padding-left: 8px; border-left: 3px solid #3498db; display: flex; align-items: center; gap: 8px; }
+  .sub-title.promo { border-left-color: #e67e22; }
+  .sub-divider { border: none; border-top: 1px dashed #e3e8ee; margin: 10px 0; }
+  .cfglist { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e3e8ee; align-items: center; }
+  .btn-save { background: #27ae60; color: #fff; border: none; border-radius: 6px; padding: 5px 14px; font-size: 12px; cursor: pointer; }
+  .btn-save:hover { background: #1e8449; }
+  /* 群选择面板（来源/目标，分类 tab + 列表点选） */
+  .pickers { display: flex; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+  .pcard { flex: 1 1 460px; background: #fff; border: 1px solid #e3e8ee; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: hidden; }
+  .pcard-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid #eef1f6; }
+  .pcard-title { font-size: 14px; font-weight: bold; color: #2c3e50; }
+  .pcard-sel { font-size: 12px; color: #27ae60; font-weight: 600; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pcard-sel.empty { color: #95a5a6; font-weight: normal; }
+  .pcard-sel .x { color: #c0392b; cursor: pointer; margin-left: 6px; font-weight: bold; }
+  .pcard-search { padding: 8px 14px; }
+  .pcard-search input { width: 100%; padding: 7px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; }
+  .pcard-search input:focus { outline: none; border-color: #3498db; }
+  .pcard-filters { display: flex; gap: 6px; padding: 0 14px 10px; flex-wrap: wrap; }
+  .pf-tab { padding: 4px 14px; border: 1px solid #d0d7de; border-radius: 16px; background: #fff; color: #57606a; cursor: pointer; font-size: 13px; user-select: none; transition: all .15s; }
+  .pf-tab:hover { background: #f0f4ff; border-color: #8c959f; }
+  .pf-tab.active { background: #3498db; color: #fff; border-color: #3498db; font-weight: 600; }
+  .pf-tab .cnt { font-size: 11px; opacity: .75; margin-left: 4px; }
+  .pcard-list { max-height: 250px; overflow-y: auto; border-top: 1px solid #eef1f6; }
+  .pitem { display: flex; align-items: center; gap: 10px; padding: 9px 14px; cursor: pointer; border-bottom: 1px solid #f3f5f9; transition: background .12s; }
+  .pitem:hover { background: #f0f4ff; }
+  .pitem.on { background: #eaf3fc; box-shadow: inset 3px 0 0 #3498db; }
+  .pitem .iname { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pitem .itype { font-size: 11px; color: #7f8c8d; background: #eef1f6; border-radius: 4px; padding: 1px 7px; white-space: nowrap; }
+  .pitem .istat { font-size: 12px; color: #27ae60; white-space: nowrap; }
+  .pitem .istat.no { color: #bdc3c7; }
+  .pitem .iid { font-size: 11px; color: #bdc3c7; white-space: nowrap; }
+  .pcard-empty { text-align: center; color: #95a5a6; padding: 26px 0; font-size: 13px; }
+  .pcard-foot { padding: 7px 14px; font-size: 12px; color: #7f8c8d; border-top: 1px solid #eef1f6; background: #fafbfc; }
+  /* embed 模式（内嵌到群文件查看器 view3）：隐藏自身页面标题与 tab 导航 */
+  body.embed h1, body.embed .tabs { display: none; }
+  body.embed .wrap { padding: 6px 4px 0; }
+.aggr-sw{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#7f8c8d;cursor:pointer;white-space:nowrap;}
+.aggr-sw input{accent-color:#3498db;cursor:pointer;}
+
+
+/* ===== 任务操作按钮 ===== */
+  .g-btn-mini { background: #3498db; } .g-btn-mini:hover { background: #2f6fb2; }
+  .g-btn-recall { background: #c0392b; } .g-btn-recall:hover { background: #a93226; }
+  .g-btn-retry { background: #27ae60; } .g-btn-retry:hover { background: #1e8449; }
+  .g-btn-cont { background: #3498db; } .g-btn-cont:hover { background: #2980b9; }
+  .g-btn-del { background: #bdc3c7; } .g-btn-del:hover { background: #95a5a6; }
+  .op{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+  /* ===== 跳过/失败明细（详情弹窗） ===== */
+  .dl{border:1px solid #ecf0f1;border-radius:8px;overflow:hidden;margin-top:8px;}
+  .dl-item{display:flex;align-items:center;gap:10px;padding:7px 12px;border-top:1px solid #ecf0f1;font-size:12.5px;}
+  .dl-item:first-child{border-top:none;}
+  .dl-item .m{color:#3498db;font-family:Consolas,monospace;flex-shrink:0;min-width:56px;}
+  .dl-item .r{color:#95a5a6;flex:1;word-break:break-all;}
+  .dl-item .r.skip-reason{color:#f39c12;}
+  .dl-item .r.fail-reason{color:#e74c3c;}
+  .btn-retry{margin-left:auto;flex-shrink:0;background:#27ae60;color:#fff;border:none;border-radius:5px;padding:3px 10px;font-size:11.5px;cursor:pointer;}
+  .btn-retry:hover{background:#1e8449;}
+  /* [FIX-20261115-SF] 明细行加文件名/大小/链接 */
+  .dl-item .nm{color:#2c3e50;flex:0 1 auto;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .dl-item .nm.none{color:#bdc3c7;}
+  .dl-item .sz{color:#95a5a6;font-size:11.5px;margin-left:6px;}
+  .dl-item .lk{flex-shrink:0;display:flex;gap:6px;}
+  .dl-item .lk a{color:#2980b9;font-size:11.5px;text-decoration:none;border:1px solid #d6eaf8;border-radius:4px;padding:1px 6px;white-space:nowrap;}
+  .dl-item .lk a:hover{background:#eaf4fd;}
+  .dl-sum{color:#95a5a6;font-size:11.5px;margin-top:6px;}
+  /* ===== 任务详情弹窗 ===== */
+  #taskMask{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100;align-items:center;justify-content:center;padding:20px;}
+  #taskMask.on{display:flex;}
+  .tmodal{background:#fff;border-radius:12px;width:640px;max-width:100%;max-height:86vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.18);}
+  .tmodal-h{padding:14px 18px;border-bottom:1px solid #ecf0f1;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;}
+  .tmodal-h .t{font-size:15px;font-weight:600;}
+  .tmodal-h .x{cursor:pointer;color:#95a5a6;font-size:18px;padding:0 6px;}
+  .tmodal-h .x:hover{color:#2c3e50;}
+  .tmodal-b{padding:14px 18px;}
+  .sect{margin-bottom:16px;}
+  .sect-t{font-size:12px;color:#7f8c8d;margin-bottom:8px;border-left:3px solid #3498db;padding-left:8px;font-weight:600;}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:13px;}
+  .kv .k{color:#7f8c8d;}
+  .kv .v{word-break:break-all;}
+  .kv .v.mono{font-family:Consolas,monospace;font-size:12px;}
+  .msgids{background:#f8fafc;border:1px solid #e5eaf0;border-radius:6px;padding:8px 10px;font-size:12px;color:#555;max-height:90px;overflow-y:auto;line-height:1.7;}
+  .tmodal-f{padding:12px 18px;border-top:1px solid #ecf0f1;text-align:right;position:sticky;bottom:0;background:#fff;}
+  .tmodal-f button{border:none;border-radius:6px;padding:6px 16px;font-size:13px;cursor:pointer;background:#f2f3f4;color:#555;}
+  /* ===== 全选全部 ===== */
+  .sel-row{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#f8fafc;border-bottom:1px solid #e5eaf0;flex-wrap:wrap;}
+  .btn-all{background:#3498db;color:#fff;border:none;border-radius:6px;padding:5px 14px;font-size:12px;cursor:pointer;}
+  .btn-all:hover{background:#2f6fb2;}
+  .btn-all.on{background:#27ae60;}
+  .btn-all:disabled{background:#bdc3c7;cursor:not-allowed;}
+  .sel-info{font-size:12px;color:#7f8c8d;}
+  .btn-dedup{background:#fff;color:#e67e22;border:1px solid #e67e22;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;}
+  .btn-dedup:hover{background:#fdf0e6;}
+  .btn-dedup:disabled{background:#f5f6f7;color:#bdc3c7;border-color:#e0e4e8;cursor:not-allowed;}
+  .sel-info b{color:#3498db;}
+  /* ===== 拍板模板样式：卡片 box / chips / 执行模式 / 动作按钮 ===== */
+  .box { background:#fff; border-radius:10px; padding:16px 18px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .box-title { font-size:15px; font-weight:700; color:#1a2533; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+  .box-title .tag { font-size:11px; color:#fff; background:#3498db; border-radius:4px; padding:2px 6px; font-weight:600; }
+  .box-title .tag.pre { background:#7f8c8d; }
+  .box .sub-title { margin-top:0; }
+  .row { display:flex; align-items:center; gap:10px; padding:5px 0; flex-wrap:wrap; font-size:13px; }
+  .row .hint { font-size:12px; color:#7f8c8d; }
+  .mode { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; }
+  .mode label { display:inline-flex; align-items:center; gap:4px; cursor:pointer; }
+  .mode input { accent-color:#3498db; }
+  .picked { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .chip { background:#ecf5fb; color:#1c6fb0; border:1px solid #bfdcf0; border-radius:6px; padding:3px 10px; font-size:12px; display:inline-flex; align-items:center; gap:6px; }
+  .chip .x { cursor:pointer; color:#e74c3c; font-weight:700; }
+  .pick-btn { background:#3498db; color:#fff; border:none; border-radius:6px; padding:7px 12px; cursor:pointer; font-size:12px; }
+  .pick-btn:hover { background:#2f6fb2; }
+  .exec-mode { display:flex; flex-wrap:wrap; gap:14px; align-items:center; padding:10px 14px; font-size:13px; color:#34495e; background:#f8fbfd; border:1px dashed #bdc3c7; border-radius:8px; margin:6px 0 10px; }
+  .exec-mode .em-title { font-weight:600; color:#2c3e50; }
+  .exec-mode label { display:inline-flex; align-items:center; gap:4px; cursor:pointer; }
+  .exec-mode label input { accent-color:#3498db; }
+  .exec-mode .hint { font-weight:400; color:#95a5a6; }
+  .btn-act { border:none; border-radius:6px; padding:10px 20px; font-size:14px; font-weight:600; cursor:pointer; color:#fff; }
+  .btn-fwd { background:#3498db; } .btn-fwd:hover { background:#2f6fb2; }
+  .btn-dl  { background:#27ae60; } .btn-dl:hover  { background:#1e8449; }
+  .note { font-size:12px; color:#95a5a6; }
+  .g-btn-full { background:#e67e22; }
+</style>
+</head>
+<body>
+<div class="topnav">
+  <span class="brand">OpenBot</span>
+  <a class="ntab" href="xzrw">📥 下载任务</a>
+  <a class="ntab" href="qwjcxsm">🔍 群文件查询扫描</a>
+  <a class="ntab active" href="tgzf">📤 推广转发</a> <a class="ntab" href="ztzf">⚡ 自动推广转发</a>
+</div>
+<div class="wrap">
+
+<div id="mtStatusBar">⚠️ <b>MTProto 未登录</b>：请先在 Telegram 私聊机器人发送 <b>/mtlogin</b> 完成登录，才能执行转发。</div>
+
+<!-- ===== 处理方式切换：文件选择 / 条件选择 ===== -->
+<div class="box">
+  <div class="box-title"><span class="tag pre">前置</span> 处理方式 <span class="note" style="font-weight:400;">勾选一种，下方 ①~⑥ 共用</span></div>
+  <div class="mode" style="align-items:center;padding:2px 0;">
+    <label><input type="radio" name="workMode" value="file" checked onchange="modeToggle()"> 文件选择<span class="hint">（加载内容 → 勾选文件 → 转发）</span></label>
+    <label><input type="radio" name="workMode" value="cond" onchange="modeToggle()"> 条件选择<span class="hint">（去掉搜索和文件列表，按类型直接转发/下载/推广）</span></label>
+  </div>
+</div>
+
+<div class="box">
+  <div class="box-title"><span class="tag pre">前置</span> 来源群 → 目标群 <span class="note" style="font-weight:400;">可多选，点群名切换选中</span></div>
+<div class="pickers">
+  <div class="pcard">
+    <div class="pcard-head">
+      <span class="pcard-title">来源群</span>
+      <span class="pcard-sel empty" id="srcSelInfo">未选择</span>
+    </div>
+    <div class="pcard-search"><input id="srcQ" type="text" placeholder="🔍 搜索群名 / chat_id..." oninput="PICK.src.q=this.value;renderPick('src')"></div>
+    <div class="pcard-filters" id="srcFilters"></div>
+    <div class="pcard-list" id="srcList"></div>
+    <div class="pcard-foot" id="srcFoot">群列表加载中...</div>
+  </div>
+  <div class="pcard">
+    <div class="pcard-head">
+      <span class="pcard-title">→ 目标群</span>
+      <span class="pcard-sel empty" id="dstSelInfo">未选择</span>
+    </div>
+    <div class="pcard-search"><input id="dstQ" type="text" placeholder="🔍 搜索群名 / chat_id..." oninput="PICK.dst.q=this.value;renderPick('dst')"></div>
+    <div class="pcard-filters" id="dstFilters"></div>
+    <div class="pcard-list" id="dstList"></div>
+    <div class="pcard-foot" id="dstFoot">群列表加载中...</div>
+  </div>
+</div>
+</div>
+<div class="toolbar paneFile">
+  <button class="g-btn g-btn-scan" style="padding:7px 16px;font-size:13px;" id="btnPreview">🔍 加载内容</button>
+  <span class="hint" id="pickHint">在上方选择来源群后点「🔍 加载内容」</span>
+</div>
+<div class="box">
+  <div class="box-title"><span class="tag pre">共用</span> 转发附加配置 <span class="note" style="font-weight:400;">文件选择与条件选择共用</span></div>
+
+  <!-- ① 聚合转发（文件/条件共用） -->
+  <div class="sub-title">① 聚合转发</div>
+  <div class="promo-row">
+    <label class="switch"><input type="checkbox" id="swAggr" checked> 聚合转发<span class="hint" style="margin-left:4px;">（同一媒体组/相册合并为一条相册转发，文件选择与条件选择共用）</span></label>
+  </div>
+
+  <!-- ② 无转发权限下载后上传 -->
+  <div class="sub-title">② 无转发权限下载后上传</div>
+  <div class="promo-row">
+    <label class="switch"><input type="checkbox" id="swRelay" checked> 无转发权限下载后上传<span class="hint" style="margin-left:4px;">（来源群禁止转发时，自动改为下载再上传）</span></label>
+  </div>
+
+  <!-- ③ 附带文字 -->
+  <div class="sub-title">③ 附带文字</div>
+  <div class="promo-mode">
+    <label><input type="radio" name="capMode" value="0" checked> 不附带</label>
+    <label><input type="radio" name="capMode" value="1"> 保留原文字</label>
+    <label><input type="radio" name="capMode" value="2"> 自定义文字</label>
+    <label><input type="radio" name="capMode" value="3"> 原样+追加</label>
+  </div>
+  <div class="promo-row">
+    <textarea id="capText" rows="2" placeholder="自定义附带文字（发到目标群时附加在内容上）" style="display:none;"></textarea>
+  </div>
+  <div class="promo-row">
+    <label class="switch"><input type="checkbox" id="swTag" checked> 附带来源 #标签（转发时自动带上消息里的 #标签）</label>
+  </div>
+    <div class=promo-row>
+      <label class=switch><input type=checkbox id=swFilename checked> 附带文件列表（转发时在标签后自动显示所有文件名）</label>
+    </div>
+
+  <div class="sub-title">④ 发送执行者</div>
+  <div class="promo-row">
+    <span style="font-size:13px;color:#2c3e50;">发送执行者</span>
+    <select id="selSendBy" style="padding:5px 8px;border:1px solid #d5dbe3;border-radius:6px;font-size:13px;background:#fff;color:#2c3e50;">
+      <option value="user" selected>用户账号(user)</option>
+      <option value="bot">机器人(bot)</option>
+    </select>
+    <span class="hint" style="margin-left:6px;">拉取固定用user；发送可选user/bot（bot=下载后上传，相册仍用user保持相册样式）</span>
+  </div>
+  <div class="promo-row">
+    <label class="switch"><input type="checkbox" id="swSkipDup" checked> 跳过重复（按文件ID去重，已转过的文件不再重复转发）</label>
+  </div>
+
+  <div class="hint">自定义 = 所有转发内容统一带这段文字；原样+追加 = 内容原文字 + 换行 + 这段文字。调大等待秒数可避免Telegram限流</div>
+
+  <div class="sub-title">⑤ 转发节奏</div>
+  <div class="promo-row">
+    <span>每批</span><input type="number" id="cfgBatch" value="100" min="1" style="width:70px;">
+    <span>条 · 间隔</span><input type="number" id="cfgWait" value="5" min="0" style="width:70px;">
+    <span>秒 · 随机</span><input type="number" id="cfgRand" value="3" min="0" style="width:70px;">
+    <span>秒</span>
+    <span class="hint">间隔=0 连续转发；随机=额外抖动防限流</span>
+  </div>
+  <div class="promo-row">
+    <span>自动休息：每批</span><input type="number" id="cfgBatchMin" value="" min="0" placeholder="300" style="width:70px;">
+    <span>~</span><input type="number" id="cfgBatchMax" value="" min="0" placeholder="800" style="width:70px;">
+    <span>条 → 休</span><input type="number" id="cfgRestMin" value="" min="0" placeholder="8" style="width:70px;">
+    <span>~</span><input type="number" id="cfgRestMax" value="" min="0" placeholder="15" style="width:70px;">
+    <span>分钟</span>
+    <span class="hint" style="margin-left:6px;">留空=用全局默认(300~800条/8~15分钟)；防风控防删群，能转完整群不截断</span>
+  </div>
+
+  <hr class="sub-divider">
+
+  <!-- ⑤ 推广插入 -->
+  <div class="sub-title promo">⑥ 推广插入
+    <label class="switch" style="font-weight:400;"><input type="checkbox" id="swPromo"> 启用推广插入</label>
+  </div>
+  <div id="promoBody">
+    <div class="promo-row">
+      <span>每转发</span>
+      <input type="number" id="promoN" value="5" min="1">
+      <span>条后，插入发送 1 条推广消息</span>
+    </div>
+    <div class="promo-mode">
+      <label><input type="radio" name="promoMode" value="1" checked> 自定义文案</label>
+      <label><input type="radio" name="promoMode" value="0"> 指定内容（群链接 + 消息ID）</label>
+    </div>
+    <div class="promo-row">
+      <textarea id="promoText" rows="2" placeholder="推广文案（发到目标群，支持链接）"></textarea>
+    </div>
+    <div class="promo-row" id="promoPickBox" style="display:none;">
+      <span>群链接 / ID</span>
+      <input type="text" id="promoChat" placeholder="t.me/xxx 或 -100123456789" style="width:220px;">
+      <span>消息 ID</span>
+      <input type="text" id="promoMsg" placeholder="12345" style="width:110px;">
+      <span class="hint">推广内容 = 该群中这条消息（转发时作为推广插入目标群）</span>
+    </div>
+    <div class="seq" id="seqBox"></div>
+  </div>
+  <div id="promoOff" style="display:none;" class="hint">未启用推广插入，全部为直接转发</div>
+
+  <div class="hint" style="margin-top:8px;">💾 配置（来源/目标/筛选/附带文字/推广）保存后自动加载</div>
+
+  <!-- 配置选择器（原在页面最顶，现移到这里）+ 保存配置 -->
+  <div class="cfglist" id="cfglist">
+  </div>
+</div>
+
+<div class="box paneFile">
+<div class="search-row paneFile">
+  <input class="search-input" id="pvQ" placeholder="🔍 搜索本群文件（文件名/文件ID/消息ID/标签/对话ID）" oninput="debounceSearch()">
+  <span class="search-count" id="pvCount">显示 0 / 0 条</span>
+</div>
+<div class="gfx-caps paneFile" style="background:#fff;border-left:1px solid #e3e8ee;border-right:1px solid #e3e8ee;box-shadow:0 1px 3px rgba(0,0,0,.08);" id="fieldCaps"></div>
+<div class="filter-tabs search-wrap paneFile" id="filterTabs">
+  <span class="filter-tab active" data-k="all">全部 <span class="cnt" id="cnt_all">0</span></span>
+  <span class="filter-tab" data-k="photo">🖼️ 图片 <span class="cnt" id="cnt_photo">0</span></span>
+  <span class="filter-tab" data-k="video">🎬 视频 <span class="cnt" id="cnt_video">0</span></span>
+  <span class="filter-tab" data-k="audio">🎵 音乐 <span class="cnt" id="cnt_audio">0</span></span>
+  <span class="filter-tab" data-k="other">📁 其它 <span class="cnt" id="cnt_other">0</span></span>
+  <span class="filter-tab" data-k="invalid">⚠️ 失效 <span class="cnt" id="cnt_invalid">0</span></span>
+</div>
+<div class="sel-row paneFile">
+  <button class="btn-all" id="btnAll" onclick="toggleAll()">☑ 全选全部 0 条</button>
+  <button class="btn-dedup" id="btnDedup" onclick="dedupSel()" disabled>♻ 去除重复</button>
+  <span class="sel-info">已选 <b id="selN">0</b> 条 · 跨页保留</span>
+</div>
+<div class="tbl-wrap paneFile" style="max-height:420px;">
+<table class="gfx-tbl">
+<thead><tr>
+  <th class="cbox"><input type="checkbox" id="checkAll" style="accent-color:#3498db;"></th>
+  <th class="n">#</th>
+  <th>类型</th>
+  <th>内容</th>
+  <th>文件 ID</th>
+  <th>消息 ID</th>
+  <th>大小</th>
+  <th>状态</th>
+  <th>对话 ID</th>
+  <th>操作</th>
+</tr></thead>
+<tbody id="ftbody"><tr><td colspan="10" class="empty">在上方选择来源群后点"🔍 加载内容"</td></tr></tbody>
+</table>
+</div>
+<div class="pager-row paneFile" id="pvPager"></div>
+
+<div class="toolbar paneFile" style="justify-content:space-between;">
+  <span class="hint" id="startHint">未选择条目</span>
+  <span>
+    <button class="g-btn" style="padding:8px 18px;font-size:14px;background:#2ecc71;color:#fff;border:none;border-radius:6px;cursor:pointer;" id="btnStartDl" disabled onclick="startFileDl()">⬇ 开始下载</button>
+    <button class="g-btn g-btn-full" style="padding:8px 24px;font-size:14px;" id="btnStartOne" disabled>▶ 开始转发</button>
+  </span>
+</div>
+</div>
+
+<!-- ===== 条件选择面板（处理方式=条件选择时显示） ===== -->
+<div class="box" id="paneCond" style="display:none;">
+  <div class="box-title"><span class="tag">条件</span> 条件选择 <span class="hint" style="font-weight:400;">按类型直接转发/下载/推广，不浏览文件列表</span></div>
+  <div class="row"><span class="note">无搜索、无文件列表：按所选类型 + 下方 ①~⑥ 共用配置，直接处理来源群文件</span></div>
+  <div class="exec-mode">
+    <span class="em-title">执行模式：</span>
+    <label><input type="radio" name="execMode" value="A" checked> A 直接开始<span class="hint">（边拉边处理，立即开始）</span></label>
+    <label><input type="radio" name="execMode" value="B"> B 先建索引<span class="hint">（预知总量后精确处理）</span></label>
+    <label><input type="radio" name="execMode" value="C"> C 全量扫描<span class="hint">（建完整列表，可浏览勾选）</span></label>
+  </div>
+  <div class="filter-tabs" style="padding:0;">
+    <span class="filter-tab active" id="ctAll" onclick="toggleCondType(this,'all')">全部</span>
+    <span class="filter-tab active" id="ctPhoto" onclick="toggleCondType(this,'photo')">🖼️ 图片</span>
+    <span class="filter-tab active" id="ctVideo" onclick="toggleCondType(this,'video')">🎬 视频</span>
+    <span class="filter-tab active" id="ctAudio" onclick="toggleCondType(this,'audio')">🎵 音乐</span>
+    <span class="filter-tab active" id="ctDoc" onclick="toggleCondType(this,'document')">📁 其它</span>
+    <span class="hint" style="margin-left:auto;">可多选，点「全部」全选</span>
+  </div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap;padding-top:12px;align-items:center;">
+    <button class="btn-act btn-fwd" onclick="startCond('forward')">▶ 开始转发</button>
+    <button class="btn-act btn-dl" onclick="startCond('download')">⬇ 开始下载</button>
+    <span class="hint">转发 = 转发 + 推广插入（⑥ 配置生效）；下载 = 仅下载不转发</span>
+  </div>
+</div>
+
+<div class="box">
+  <div class="box-title"><span class="tag">⑦</span> 转发任务 <span class="hint" style="font-weight:400;">2 秒自动刷新</span></div>
+  <div class="tbl-wrap" style="max-height:260px;">
+  <table>
+  <thead><tr><th>任务</th><th>状态</th><th>来源 → 目标</th><th>进度</th><th>结果</th><th style="width:80px;">操作</th></tr></thead>
+  <tbody id="taskTbody"><tr><td colspan="6" class="empty">暂无任务</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+</div>
+<script>
+(function(){
+  var _f = window.fetch;
+  window.fetch = function(url, opts){
+    var m = location.pathname.match(/^\/(\d+)(?=\/)/);
+    var pre = m ? '/' + m[1] : '';
+    if (typeof url === 'string' && url.indexOf('/api') === 0) url = pre + url;
+    return _f.call(this, url, opts);
+  };
+})();
+</script>
+<script src="web_shared.js"></script>
+<script>
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) document.body.classList.add('embed');
+let CFGS = [], CUR_ID = null, GROUPS = [], FILTERS = new Set(['all']);
+let FIELDS = new Set(['all']);   // 搜索字段胶囊（方案B：全部/文件名/文件ID/消息ID/标签/对话ID）
+let PREV = { page: 1, total: 0, files: [] };
+let ALL_ON = false;
+let SEL = new Set();
+const $ = id => document.getElementById(id);
+
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* [FIX-20261213-D1] onclick 单引号串里的值要同时转义反斜杠，否则群名里带 a\' 可提前闭合字符串注入 JS */
+function jsq(s){ return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none', 2600); }
+async function api(path, opts){ const r = await fetch(path, opts); const d = await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }
+function grpName(id){ const g=GROUPS.find(x=>String(x.id)===String(id)); return g?(g.name||id):id; }
+function getSrcId(){ const s=PICK.src.sels||[]; return s.length?String(s[s.length-1].id):''; }
+function getDstId(){ const s=PICK.dst.sels||[]; return s.length?String(s[s.length-1].id):''; }
+function getSrcIds(){ return (PICK.src.sels||[]).map(x=>Number(x.id)); }
+function getDstIds(){ return (PICK.dst.sels||[]).map(x=>Number(x.id)); }
+let PICK = { src: {f:'全部', q:'', sel:null, sels:[]}, dst: {f:'全部', q:'', sel:null, sels:[]} };
+const TMAP = {'频道':'频道','群':'群聊','用户':'私聊','收藏夹':'收藏夹'};
+function normType(t){ return TMAP[t] || t || '其它'; }
+function PICK_CNT(){ const c={全部:GROUPS.length,群聊:0,频道:0,私聊:0,收藏夹:0}; GROUPS.forEach(g=>{ const t=normType(g.type); if(c[t]!=null) c[t]++; }); return c; }
+function renderPick(side){
+  const st = PICK[side], cnt = PICK_CNT();
+  let fh = '';
+  ['全部','群聊','频道','私聊','收藏夹'].forEach(t=>{
+    fh += '<span class="pf-tab '+(st.f===t?'active':'')+'" onclick="setPickFilter(\''+side+'\',\''+t+'\')">'+t+' <span class="cnt">'+(cnt[t]||0)+'</span></span>';
+  });
+  $((side==='src'?'src':'dst')+'Filters').innerHTML = fh;
+  const q = st.q.trim().toLowerCase();
+  let list = GROUPS.filter(g => (st.f==='全部' || normType(g.type)===st.f) && (!q || (g.name||'').toLowerCase().includes(q) || String(g.id).includes(q)));
+  const box = $((side==='src'?'src':'dst')+'List');
+  if(!list.length){ box.innerHTML = '<div class="pcard-empty">无匹配群</div>'; return; }
+  let h = '';
+  // 同名群统计：同名且类型不同时，名称后标注类型，避免选错
+  const nameCnt = {};
+  list.forEach(g=>{ const k=String(g.name||g.id); nameCnt[k]=(nameCnt[k]||0)+1; });
+  list.forEach(g=>{
+    const on = st.sels && st.sels.some(x=>String(x.id)===String(g.id));
+    const stat = g.scanned ? ((g.files||g.scanned_count||0).toLocaleString()+' 文件') : '未扫描';
+    const dup = nameCnt[String(g.name||g.id)]>1;
+    const nameTag = dup ? ' <span class="itype" style="color:#e67e22">'+esc(normType(g.type))+'</span>' : '';
+    h += '<div class="pitem '+(on?'on':'')+'" onclick="pickGroup(\''+side+'\','+g.id+',\''+esc(jsq(g.name||g.id))+'\',\''+esc(jsq(g.type||''))+'\')">'
+      + '<span class="iname">'+esc(g.name||g.id)+nameTag+'</span>'
+      + '<span class="itype">'+esc(normType(g.type))+'</span>'
+      + '<span class="istat '+(g.scanned?'':'no')+'">'+stat+'</span>'
+      + '<span class="iid">'+g.id+'</span></div>';
+  });
+  box.innerHTML = h;
+  $(side==='src'?'srcFoot':'dstFoot').textContent = '共 '+(cnt[st.f]||0)+' 个'+st.f+'，点击群选择';
+}
+function setPickFilter(side, f){ PICK[side].f = f; renderPick(side); }
+function pickGroup(side, id, name, type){
+  const st = PICK[side];
+  if(!st.sels) st.sels = [];
+  const i = st.sels.findIndex(x=>String(x.id)===String(id));
+  if(i>=0) st.sels.splice(i,1);
+  else st.sels.push({id, name, type});
+  renderPick(side); renderPickInfo(side);
+}
+function renderPickInfo(side){
+  const st = PICK[side], info = $(side==='src'?'srcSelInfo':'dstSelInfo');
+  if(st.sels && st.sels.length){
+    info.className = 'pcard-sel';
+    info.innerHTML = '已选 '+st.sels.length+' 个：'+st.sels.map(x=>
+      '<span class="chip" onclick="clearOnePick(\''+side+'\','+x.id+')">'+esc(x.name)+' <span class="x">✕</span></span>'
+    ).join('')+' <span class="hint" style="margin-left:4px;cursor:pointer;" onclick="clearPick(\''+side+'\')">清空</span>';
+  } else { info.innerHTML = '未选择'; info.className = 'pcard-sel empty'; }
+}
+function clearOnePick(side,id){
+  const st = PICK[side]; if(!st.sels) return;
+  const i = st.sels.findIndex(x=>String(x.id)===String(id));
+  if(i>=0){ st.sels.splice(i,1); renderPick(side); renderPickInfo(side); }
+}
+function clearPick(side){
+  PICK[side].sels = []; PICK[side].sel = null;
+  renderPick(side); renderPickInfo(side);
+}
+function setPickFromConfig(side, chatId){
+  if(!chatId) return;
+  const g = GROUPS.find(x=>String(x.id)===String(chatId));
+  PICK[side].sels = g ? [{id:g.id, name:g.name||g.id, type:g.type||''}] : [{id:chatId, name:'(自定义) '+chatId, type:'自定义'}];
+  renderPick(side); renderPickInfo(side);
+}
+
+// ===== 群列表 =====
+async function loadGroups(){
+  try{
+    const d = await api('/api/groups');
+    GROUPS = d.groups||[];
+    renderPick('src'); renderPick('dst');
+    // 配置加载完成后，若配置里的来源/目标群不在列表（如自定义 ID），也回填
+    if(CFGS.length && !PICK.src.sel){ const c = CFGS.find(x=>x.id===CUR_ID); if(c && c.src_chat_id) setPickFromConfig('src', c.src_chat_id); }
+    if(CFGS.length && !PICK.dst.sel){ const c = CFGS.find(x=>x.id===CUR_ID); if(c && c.dst_chat_id) setPickFromConfig('dst', c.dst_chat_id); }
+  }catch(e){
+    $('srcList').innerHTML = '<div class="pcard-empty">群列表加载失败</div>';
+    $('dstList').innerHTML = '<div class="pcard-empty">群列表加载失败</div>';
+  }
+}
+
+// ===== 配置管理 =====
+async function loadConfigs(){
+  try{
+    const d = await api('/api/promote/configs');
+    CFGS = d.configs||[];
+    renderCfgList();
+    if(CFGS.length){ loadCfg(CFGS[0].id); } else { newCfg(); }
+  }catch(e){ $('cfglist').innerHTML=''; }
+}
+function renderCfgList(){
+  let h = '<span class="hint">配置：</span>';
+  CFGS.forEach(c=>{
+    h += `<span class="cfgpill ${c.id===CUR_ID?'on':''}" onclick="loadCfg(${c.id})">${esc(c.name||('#'+c.id))}<span class="x" onclick="event.stopPropagation();delCfg(${c.id})">✕</span></span>`;
+  });
+  $('cfglist').innerHTML = h;
+}
+async function delCfg(id){
+  if(!confirm('删除该配置？')) return;
+  try{ await api('/api/promote/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}); toast('已删除'); await loadConfigs(); }catch(e){ toast(e.message); }
+}
+async function loadCfg(id){
+  const c = CFGS.find(x=>x.id===id); if(!c) return;
+  CUR_ID = id; fillForm(c); renderCfgList();
+  toast('已加载配置：'+(c.name||('#'+id)));
+}
+function fillForm(c){
+  if(c.src_chat_id){ setPickFromConfig('src', c.src_chat_id); }
+  if(c.dst_chat_id){ setPickFromConfig('dst', c.dst_chat_id); }
+  $('swRelay').checked = !!c.relay_download;
+  $('selSendBy').value = (c.send_by==='bot'?'bot':'user');
+  $('swSkipDup').checked = !!c.skip_dup;
+  const cm = c.caption_mode==null?0:Number(c.caption_mode);
+  document.querySelectorAll('input[name=capMode]').forEach(r=>r.checked=(Number(r.value)===cm));
+  $('capText').value = c.custom_text||'';
+  $('capText').style.display = (cm===2||cm===3)?'block':'none';
+  $('swTag').checked = !!c.tag;
+  $('swFilename').checked = !!c.filename;
+  $('cfgBatch').value = c.batch_size||100;
+  $('cfgWait').value = (c.wait_sec==null?5:c.wait_sec);
+  $('cfgRand').value = (c.rand_sec==null?3:c.rand_sec);
+  $('swPromo').checked = !!c.promo_every && c.promo_every>0;
+  $('promoBody').style.display = $('swPromo').checked ? '' : 'none';
+  $('promoOff').style.display = $('swPromo').checked ? 'none' : '';
+  $('promoN').value = c.promo_every||5;
+  const pm = c.promo_mode==null?1:Number(c.promo_mode);
+  document.querySelectorAll('input[name=promoMode]').forEach(r=>r.checked=(Number(r.value)===pm));
+  $('promoText').value = c.promo_text||'';
+  $('promoChat').value = c.promo_src_chat_id||'';
+  $('promoMsg').value = c.promo_msg_id||'';
+  $('promoPickBox').style.display = (pm===0)?'flex':'none';
+  FILTERS.clear();
+  const fs=(c.filters||'').split(',').filter(Boolean).filter(k=>k!=='tag');
+  if(fs.length) fs.forEach(k=>FILTERS.add(k)); else FILTERS.add('all');
+  renderFilterTabs();
+  updateSeq();
+}
+function newCfg(){ CUR_ID=null; renderCfgList(); }
+
+// ===== 表单读取 / 保存 =====
+function readForm(){
+  const capMode = Number(document.querySelector('input[name=capMode]:checked').value);
+  const promoMode = Number(document.querySelector('input[name=promoMode]:checked').value);
+  const promoEvery = $('swPromo').checked ? Math.max(1, parseInt($('promoN').value)||5) : 0;
+  const src = getSrcId(), dst = getDstId();
+  return {
+    name: (src&&dst)?(grpName(src)+' → '+grpName(dst)):('配置 '+new Date().toLocaleTimeString('zh-CN',{hour12:false})),
+    src_chat_id: src?String(src):'',
+    dst_chat_id: dst?String(dst):'',
+    filters: [...FILTERS].filter(k=>k!=='all').join(','),
+    caption_mode: capMode,
+    custom_text: (capMode===2||capMode===3)?$('capText').value.trim():'',
+    tag: $('swTag').checked?1:0,
+    filename: $('swFilename').checked?1:0,
+    promo_every: promoEvery,
+    promo_mode: promoMode,
+    promo_src_chat_id: (promoMode===0)?($('promoChat').value.trim()||''):'',
+    promo_msg_id: (promoMode===0)?($('promoMsg').value.trim()||''):'',
+    promo_text: (promoMode===1)?$('promoText').value.trim():'',
+    relay_download: $('swRelay').checked,
+    send_by: $('selSendBy').value||'user',
+    skip_dup: $('swSkipDup').checked?1:0,
+    batch_size: parseInt($('cfgBatch').value)||100,
+    wait_sec: parseInt($('cfgWait').value)||0,
+    rand_sec: parseInt($('cfgRand').value)||0,
+  };
+}
+
+// ===== 筛选胶囊（多选，失效与类型互斥） =====
+function filTab(el){
+  const k = el.dataset.k;
+  if(k==='all'){ FILTERS.clear(); FILTERS.add('all'); }
+  else if(k==='invalid'){ FILTERS.clear(); FILTERS.add('invalid'); }
+  else{
+    FILTERS.delete('all'); FILTERS.delete('invalid');
+    FILTERS.has(k)?FILTERS.delete(k):FILTERS.add(k);
+    if(!FILTERS.size) FILTERS.add('all');
+  }
+  renderFilterTabs(); loadPreview(1);
+}
+function renderFilterTabs(){
+  const isAll = FILTERS.has('all');
+  document.querySelectorAll('#filterTabs .filter-tab').forEach(el=>{
+    const k=el.dataset.k;
+    let on;
+    if(k==='all') on = isAll;
+    else if(k==='invalid') on = FILTERS.has('invalid');
+    else on = isAll || FILTERS.has(k); // 点"全部"时有效类型全亮，与条件选择多选手感一致
+    el.classList.toggle('active', on);
+  });
+}
+function kindParam(){ return [...FILTERS].filter(k=>k!=='all').join(',') || 'all'; }
+
+// ===== 预览 =====
+let _searchT = null;
+function debounceSearch(){ clearTimeout(_searchT); _searchT = setTimeout(()=>loadPreview(1), 400); }
+async function loadPreview(page){
+  const chat = getSrcId();
+  if(!chat){ $('ftbody').innerHTML='<tr><td colspan="10" class="empty">请先选择来源群</td></tr>'; return; }
+  try{
+    const q = ($('pvQ').value||'').trim();
+    const url = `/api/promote/preview?chat_id=${encodeURIComponent(chat)}&page=${page||1}&page_size=20&kind=${encodeURIComponent(kindParam())}&q=${encodeURIComponent(q)}&search_field=${encodeURIComponent([...FIELDS].join(','))}`;
+    const d = await api(url);
+    PREV = { page: d.page||1, total: d.total||0, files: d.files||[] };
+    ALL_ON = false;
+    const st = d.stats||{};
+    ['all','photo','video','audio','other','tag','invalid'].forEach(k=>{ const e=$('cnt_'+k); if(e) e.textContent=(st[k]??0); });
+    $('pvCount').textContent = `显示 ${PREV.files.length} / ${d.total||0} 条`;
+    renderFiles(); renderPager();
+  }catch(e){ $('ftbody').innerHTML='<tr><td colspan="10" class="empty">加载失败：'+esc(e.message)+'</td></tr>'; }
+}
+function renderFiles(){
+  const tb = $('ftbody');
+  updateStartBtn();
+  if(!PREV.files.length){
+    tb.innerHTML='<tr><td colspan="10" class="empty">'+(!getSrcId()?'请先选择来源群':'该群未扫描或筛选无匹配，请先在群文件查询页扫描该群')+'</td></tr>';
+    $('checkAll').checked=false; $('checkAll').indeterminate=false; return;
+  }
+  // 统一列渲染（共享组件；操作=转发）
+  tb.innerHTML = gfx.renderRows({
+    page: PREV.page, pageSize: 20, files: PREV.files,
+    sel: SEL, kw: ($('pvQ').value||'').trim(), action: 'promote',
+    onCheckExpr: k => `toggleSel(${k}, this)`,
+    onActionExpr: k => `pmOne(${k})`,
+    emptyText: '没有匹配的文件'
+  });
+  updateCheckAll();
+}
+// ===== 字段胶囊（方案B）=====
+function renderFieldCaps(){
+  $('fieldCaps').innerHTML = gfx.renderCaps({ fields: ['all','name','doc','msg','tag','chat'], active: FIELDS, onField: 'promoteField' });
+}
+function promoteField(el){
+  const f = el.getAttribute('data-f');
+  if(f === 'all'){ FIELDS.clear(); FIELDS.add('all'); }
+  else{
+    if(FIELDS.has(f)){ FIELDS.delete(f); if(!FIELDS.size) FIELDS.add('all'); }
+    else { FIELDS.delete('all'); FIELDS.add(f); }
+  }
+  renderFieldCaps();
+  loadPreview(1);
+}
+function updateCheckAll(){
+  const valid = PREV.files.filter(f=>!f.invalid);
+  const nOn = valid.filter(f=>SEL.has(f.msg_id)).length;
+  const ck = $('checkAll');
+  ck.checked = valid.length>0 && nOn===valid.length;
+  ck.indeterminate = nOn>0 && nOn<valid.length;
+  updAllBtn();
+}
+function updAllBtn(){
+  const n = PREV.total||0;
+  const btn = $('btnAll');
+  if(btn){
+    btn.textContent = ALL_ON ? `✓ 已全选全部 ${n} 条` : `☑ 全选全部 ${n} 条`;
+    btn.className = 'btn-all'+(ALL_ON?' on':'');
+    btn.disabled = n<=0;
+  }
+  const sn = $('selN'); if(sn) sn.textContent = SEL.size;
+  const db = $('btnDedup'); if(db) db.disabled = SEL.size===0;
+}
+async function dedupSel(){
+  const chat = getSrcId();
+  if(!chat){ toast('请先选择来源群'); return; }
+  if(!SEL.size){ toast('请先勾选要转发的条目'); return; }
+  try{
+    const q = ($('pvQ').value||'').trim();
+    const url = `/api/promote/preview?chat_id=${encodeURIComponent(chat)}&page=1&page_size=20&kind=${encodeURIComponent(kindParam())}&q=${encodeURIComponent(q)}&dedup=1`;
+    const d = await api(url);
+    const keep = new Set(d.dedup_ids||[]);
+    if(!keep.size){ toast('没有可去重的数据'); return; }
+    const before = SEL.size;
+    for(const id of [...SEL]){ if(!keep.has(id)) SEL.delete(id); }
+    const removed = before - SEL.size;
+    ALL_ON = false;
+    renderFiles();
+    toast(removed>0 ? `✅ 已去除 ${removed} 个重复文件，剩余 ${SEL.size} 条` : `✅ 无重复（当前 ${SEL.size} 条）`);
+  }catch(e){ toast('❌ '+e.message); }
+}
+async function toggleAll(){
+  const chat = getSrcId();
+  if(!chat){ toast('请先选择来源群'); return; }
+  ALL_ON = !ALL_ON;
+  if(ALL_ON){
+    try{
+      const q = ($('pvQ').value||'').trim();
+      const url = `/api/promote/preview?chat_id=${encodeURIComponent(chat)}&page=1&page_size=20&kind=${encodeURIComponent(kindParam())}&q=${encodeURIComponent(q)}&all_ids=1`;
+      const d = await api(url);
+      const ids = d.all_ids||[];
+      if(!ids.length){
+        ALL_ON = false;
+        toast('当前筛选下没有可勾选的有效文件');
+        updAllBtn(); renderFiles();
+        return;
+      }
+      ids.forEach(id=>SEL.add(id));
+      toast(`✅ 已全选全部 ${ids.length} 个有效文件（跨页保留）`);
+    }catch(e){
+      ALL_ON = false;
+      toast('❌ '+e.message);
+    }
+  }else{
+    SEL.clear();
+  }
+  renderFiles();
+}
+function toggleSel(key, el){
+  ALL_ON = false;
+  el.checked ? SEL.add(key) : SEL.delete(key);
+  // 聚合模式：勾选联动同一媒体组（相册）——勾一个 → 同组全部勾选/取消（跨页，从后端按组查询全部成员）
+  if($('swAggr').checked){
+    const f = PREV.files.find(x=>x.msg_id===key);
+    if(f && f.grouped_id){
+      aggrSelect(f.grouped_id, el.checked, key);
+      return;
+    }
+  }
+  renderFiles();
+}
+function aggrSelect(groupedId, checked, currentKey){
+  const chat = getSrcId();
+  if(!chat) return;
+  api(`/api/promote/preview?chat_id=${encodeURIComponent(chat)}&grouped_id=${encodeURIComponent(groupedId)}`)
+    .then(d=>{
+      const ids = d.all_ids||[];
+      if(!ids.length){
+        // 组查询空/失败：至少处理当前文件本身
+        if(currentKey != null){ checked ? SEL.add(currentKey) : SEL.delete(currentKey); }
+        renderFiles();
+        return;
+      }
+      ids.forEach(id=>{ checked ? SEL.add(id) : SEL.delete(id); });
+      renderFiles();
+      toast((checked?'✅ 已聚合勾选 ':'已取消聚合勾选 ')+ids.length+' 个同组文件（跨页）');
+    })
+    .catch(e=>{
+      if(currentKey != null){ checked ? SEL.add(currentKey) : SEL.delete(currentKey); }
+      renderFiles();
+      toast('❌ '+e.message);
+    });
+}
+function updateStartBtn(){
+  const n = SEL.size;
+  $('startHint').textContent = n? '已选 '+n+' 项':'未选择条目';
+  $('btnStartOne').disabled = !n;
+  const dbt = $('btnStartDl'); if(dbt) dbt.disabled = !n;
+}
+function renderPager(){
+  $('pvPager').innerHTML = gfx.renderPager({ page: PREV.page, total: PREV.total, pageSize: 20, onPage: 'goPage' }) +
+    '<input type="number" id="pageJump" class="gfx-pjump" placeholder="页码" min="1" onkeydown="if(event.key===\'Enter\')goPage(parseInt(this.value)||1)">' +
+    '<button class="gfx-page" id="pageGo">GO</button>';
+  const pg = $('pageGo');
+  if(pg) pg.onclick = function(){ goPage(parseInt($('pageJump').value)||1); };
+}
+function goPage(p){ loadPreview(p); }
+
+// ===== 推广序列预览 =====
+function updateSeq(){
+  const n = $('swPromo').checked ? Math.max(1, parseInt($('promoN').value)||5) : 0;
+  const box = $('seqBox');
+  if(!n){ box.innerHTML='<span class="hint">未启用推广插入，全部为直接转发</span>'; return; }
+  let h='';
+  for(let i=1;i<=3;i++){
+    h+=`<span class="seq-item">转发 ${(i-1)*n+1}-${i*n}</span><span class="seq-arrow">→</span><span class="seq-item seq-promo">📢 推广</span><span class="seq-arrow">→</span>`;
+  }
+  h+='<span class="seq-item seq-done">✅ 完成</span>';
+  box.innerHTML = h;
+}
+
+// ===== 任务 =====
+async function loadTasks(){
+  try{
+    const d = await api('/api/promote/tasks?limit=20');
+    const tasks = d.tasks||[]; TASKS = tasks;
+    const tb = $('taskTbody');
+    if(!tasks.length){ tb.innerHTML='<tr><td colspan="6" class="empty">暂无任务</td></tr>'; return; }
+    let h='';
+    tasks.forEach(t=>{
+      const st=t.status;
+      const b = st===0?'<span class="badge b-wait">⏳ 等待</span>':st===1?'<span class="badge b-run">🟢 执行中</span>':st===2?'<span class="badge b-done">✅ 完成</span>':st===3?'<span class="badge b-fail">❌ 失败</span>':'<span class="badge b-stop">⏹ 已停止</span>';
+      const total=t.total||0, done=(t.success_files||t.success||0)+(t.skipped||0)+(t.failed||0);
+      const pct = total? Math.round(done/total*100):0;
+      const progColor = st===2?'#27ae60':st===3?'#e67e22':'#3498db';
+      h += `<tr><td>#T-${t.id}</td><td>${b}</td><td>${esc(grpName(t.src_chat_id)||t.src_chat_id)} → ${esc(grpName(t.dst_chat_id)||t.dst_chat_id)}</td>
+        <td><div class="prog"><div class="prog-track"><div class="prog-bar" style="width:${pct}%;background:${progColor};"></div></div><span class="prog-txt">${done}/${total||'?'}</span></div></td>
+        <td class="hint">${esc(t.result||'')}</td>
+        <td><div class="op">
+          <button class="g-btn g-btn-mini" onclick="showTask(${t.id})">📋 详情</button>
+          ${(st===0||st===1)?`<button class="g-btn g-btn-stop" onclick="stopTask(${t.id})">⏹ 停止</button>`:''}
+          ${(t.type!=='recall' && st===2 && (t.send_count||0)>0)?`<button class="g-btn g-btn-recall" onclick="recallTask(${t.id})">↩ 撤回</button>`:''}
+          ${(t.type!=='recall' && st===4 && (t.send_count||0)>0)?`<button class="g-btn g-btn-recall" onclick="recallTask(${t.id})">↩ 撤回</button>`:''}
+          ${(st===3)?`<button class="g-btn g-btn-retry" onclick="retryTask(${t.id})">↻ 重试</button>`:''}
+          ${(st===4)?`<button class="g-btn g-btn-cont" onclick="retryTask(${t.id})">▶ 继续</button>`:''}
+          <button class="g-btn g-btn-del" onclick="delTask(${t.id})">🗑 删除</button>
+        </div></td></tr>`;
+    });
+    tb.innerHTML = h;
+  }catch(e){}
+}
+async function stopTask(id){
+  try{ await api('/api/promote/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_id:id})}); toast('已提交停止'); setTimeout(loadTasks,1500); }catch(e){ toast(e.message); }
+}
+
+// ===== 操作：单一开始转发（自动保存配置 + 转发勾选内容） =====
+async function startOne(){
+  const src=getSrcId(), dst=getDstId();
+  if(!src||!dst){ toast('请先选择来源群和目标群'); return; }
+  if(!SEL.size){ toast('请先勾选要转发的条目（表头勾选框=全选）'); return; }
+  // 1) 自动保存当前配置（不打扰）
+  try{
+    const c = readForm();
+    if(CUR_ID) c.id = CUR_ID;
+    const d = await api('/api/promote/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});
+    CUR_ID = d.id||CUR_ID;
+    await loadConfigs();
+  }catch(e){ toast('❌ 保存配置失败：'+e.message); return; }
+  // 2) 提交勾选内容转发（消息级：一条消息的标签/文件整体转发）
+  const cm = Number(document.querySelector('input[name=capMode]:checked').value);
+  const body = { src_chat_id:String(src), dst_chat_id:String(dst), msg_ids:[...SEL], caption_mode:cm, custom_text:(cm===2||cm===3)?$('capText').value.trim():'', tag: $('swTag').checked?1:0, filename: $('swFilename').checked?1:0, relay: $('swRelay').checked?1:0, album: $('swAggr').checked?1:0, send_by: $('selSendBy').value||'user', batch_size: parseInt($('cfgBatch').value)||100, wait_sec: parseInt($('cfgWait').value)||0, rand_sec: parseInt($('cfgRand').value)||0, batch_min: parseInt($('cfgBatchMin').value)||0, batch_max: parseInt($('cfgBatchMax').value)||0, rest_min: parseInt($('cfgRestMin').value)||0, rest_max: parseInt($('cfgRestMax').value)||0, cfg_id: CUR_ID||0 };
+  try{
+    await api('/api/promote/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    toast('✅ 已提交转发 '+SEL.size+' 条'); SEL.clear(); renderFiles();
+    setTimeout(loadTasks,2000);
+  }catch(e){ toast('❌ '+e.message); }
+}
+
+// ===== 处理方式切换：文件选择 / 条件选择 =====
+function modeToggle(){
+  const cond = document.querySelector('input[name=workMode]:checked').value === 'cond';
+  document.querySelectorAll('.paneFile').forEach(el=>{ el.style.display = cond ? 'none' : ''; });
+  const pc = $('paneCond'); if(pc) pc.style.display = cond ? '' : 'none';
+}
+// 条件选择媒体类型：多选。COND_SEL=选中类型集合；点「全部」全选；全部选中=all
+var COND_TYPES = ['photo','video','audio','document'];
+var COND_SEL = ['photo','video','audio','document'];
+function renderCondTabs(){
+  var allOn = COND_SEL.length===COND_TYPES.length;
+  var el;
+  el=$('ctAll'); if(el) el.classList.toggle('active', allOn);
+  var map={photo:'ctPhoto',video:'ctVideo',audio:'ctAudio',document:'ctDoc'};
+  COND_TYPES.forEach(function(k){ el=map[k]?$(map[k]):null; if(el) el.classList.toggle('active', COND_SEL.indexOf(k)>=0); });
+}
+function toggleCondType(el,val){
+  if(val==='all'){ COND_SEL=COND_TYPES.slice(); }
+  else {
+    var i=COND_SEL.indexOf(val);
+    if(i>=0) COND_SEL.splice(i,1); else COND_SEL.push(val);
+    if(COND_SEL.length===0) COND_SEL=COND_TYPES.slice(); // 全不选则回全选
+  }
+  renderCondTabs();
+}
+function getCondFilters(){
+  if(COND_SEL.length===0 || COND_SEL.length===COND_TYPES.length) return 'all';
+  return COND_SEL.join(',');
+}
+function startCond(action){
+  const srcs=getSrcIds(), dsts=getDstIds();
+  if(!srcs.length || !dsts.length){ toast('请先选择来源群和目标群'); return; }
+  const type = getCondFilters();
+  const em = document.querySelector('input[name=execMode]:checked').value;
+  const cm = Number(document.querySelector('input[name=capMode]:checked').value);
+  const promoOn = $('swPromo').checked;
+  const body = { src_ids:srcs, dst_ids:dsts, filters:type, exec_mode:em, action:action,
+    caption_mode:cm, custom_text:(cm===2||cm===3)?$('capText').value.trim():'', tag:$('swTag').checked?1:0,
+    filename:$('swFilename').checked?1:0, relay:$('swRelay').checked?1:0, album:$('swAggr').checked?1:0,
+    send_by:$('selSendBy').value||'user', batch_size:parseInt($('cfgBatch').value)||100, wait_sec:parseInt($('cfgWait').value)||0, rand_sec:parseInt($('cfgRand').value)||0, batch_min:parseInt($('cfgBatchMin').value)||0, batch_max:parseInt($('cfgBatchMax').value)||0, rest_min:parseInt($('cfgRestMin').value)||0, rest_max:parseInt($('cfgRestMax').value)||0,
+    promo_every:promoOn?parseInt($('promoN').value)||5:0, promo_text:promoOn?$('promoText').value.trim():'' };
+  api('/api/promote/cond_start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(d=>{
+    if(d.error){ toast('❌ '+d.error); return; }
+    toast('✅ 已提交条件'+(action==='download'?'下载':'转发')+' '+((d.count||1)+' 组'));
+    setTimeout(loadTasks,2000);
+  }).catch(e=>{ toast('❌ '+e.message); });
+}
+// 文件选择模式：勾选内容直接下载（复用 cond_start，msg_ids 优先）
+async function startFileDl(){
+  const src=getSrcId(), dst=getDstId();
+  if(!src||!dst){ toast('请先选择来源群和目标群'); return; }
+  if(!SEL.size){ toast('请先勾选要下载的条目'); return; }
+  const body = { src_ids:[String(src)], dst_ids:[String(dst)], msg_ids:[...SEL], action:'download', exec_mode:'A',
+    caption_mode:0, custom_text:'', tag:0, filename:0, relay:0, album:$('swAggr').checked?1:0, send_by:'user',
+    batch_size:parseInt($('cfgBatch').value)||100, wait_sec:0, rand_sec:0, promo_every:0, promo_text:'', batch_min:0, batch_max:0, rest_min:0, rest_max:0 };
+  try{
+    const d = await api('/api/promote/cond_start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(d.error){ toast('❌ '+d.error); return; }
+    toast('✅ 已提交下载 '+SEL.size+' 条'); SEL.clear(); renderFiles();
+    setTimeout(loadTasks,2000);
+  }catch(e){ toast('❌ '+e.message); }
+}
+
+// ===== 事件 =====
+$('btnPreview').onclick = function(){ loadPreview(1); };
+// $('swPromo').onchange();  // 初始化推广插入显隐
+$('btnStartOne').onclick = startOne;
+$('swPromo').onchange = function(){
+  const on = $('swPromo').checked;
+  $('promoBody').style.display = on ? '' : 'none';
+  $('promoOff').style.display = on ? 'none' : '';
+  if(on) updateSeq();
+};
+$('promoN').onchange = updateSeq;
+document.querySelectorAll('input[name=capMode]').forEach(r=>r.onchange=function(){
+  const cm=Number(this.value);
+  $('capText').style.display = (cm===2||cm===3)?'block':'none';
+});
+document.querySelectorAll('input[name=promoMode]').forEach(r=>r.onchange=function(){
+  $('promoPickBox').style.display = (Number(this.value)===0)?'flex':'none';
+});
+$('checkAll').onchange = function(){
+  this.indeterminate = false;
+  ALL_ON = false;
+  PREV.files.forEach(f=>{ if(!f.invalid){ this.checked?SEL.add(f.msg_id):SEL.delete(f.msg_id); } });
+  renderFiles();
+};
+document.querySelectorAll('#filterTabs .filter-tab').forEach(el=>{ el.onclick = function(){ filTab(this); }; });
+
+// ===== 单条转发（统一列操作列按钮）=====
+async function pmOne(key){
+  const src=getSrcId(), dst=getDstId();
+  if(!src||!dst){ toast('请先选择来源群和目标群'); return; }
+  try{
+    const cm = Number(document.querySelector('input[name=capMode]:checked').value);
+    const body = { src_chat_id:String(src), dst_chat_id:String(dst), msg_ids:[key], caption_mode:cm, custom_text:(cm===2||cm===3)?$('capText').value.trim():'', tag: $('swTag').checked?1:0, filename: $('swFilename').checked?1:0, relay: $('swRelay').checked?1:0, album: $('swAggr').checked?1:0, send_by: $('selSendBy').value||'user', batch_size: parseInt($('cfgBatch').value)||100, wait_sec: parseInt($('cfgWait').value)||0, rand_sec: parseInt($('cfgRand').value)||0, batch_min: parseInt($('cfgBatchMin').value)||0, batch_max: parseInt($('cfgBatchMax').value)||0, rest_min: parseInt($('cfgRestMin').value)||0, rest_max: parseInt($('cfgRestMax').value)||0, cfg_id: CUR_ID||0 };
+    await api('/api/promote/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    toast('✅ 已提交转发 1 条');
+    setTimeout(loadTasks,2000);
+  }catch(e){ toast('❌ '+e.message); }
+}
+
+// ===== 初始化 =====
+// MTProto 登录状态轮询：未登录显示顶部提示条，登录后 5 秒内自动消失
+function checkMtStatus(){
+  fetch('/api/status').then(r=>r.json()).then(d=>{
+    $('mtStatusBar').style.display = (d && d.mtproto === 'not_logged_in') ? 'block' : 'none';
+  }).catch(()=>{});
+}
+checkMtStatus();
+modeToggle();
+setInterval(checkMtStatus, 5000);
+loadGroups(); loadConfigs(); loadTasks(); updateSeq(); renderFieldCaps();
+// [FIX-20261213-D4] 任务轮询改成"可见才拉"，后台标签页不再每 2 秒空拉
+setInterval(function(){ if (document.visibilityState !== 'hidden') loadTasks(); }, 3000);
+document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible') loadTasks(); });
+
+
+// ===== 任务详情 / 撤回 / 重试 / 删除 =====
+let TASKS = [];
+const CAP_MODES = {0:'不带',1:'保留原文',2:'自定义',3:'原文+追加'};
+const PROMO_MODES = {0:'指定内容',1:'自定义文案'};
+function taskModalHtml(t){
+  const cfg = (CFGS||[]).find(c=>c.id===t.cfg_id);
+  const mids = (t.msg_ids||'').split(',').filter(x=>x).map(x=>+x);
+  const sendN = t.send_count||0;
+  const stTxt = t.status===0?'⏳ 等待':t.status===1?'🟢 执行中':t.status===2?'✅ 完成':t.status===3?'❌ 失败':'⏹ 已停止';
+  let promo = '<div class="v" style="color:#95a5a6;">未配置（勾选直转）</div>';
+  if(cfg && (cfg.promo_every||0)>0){
+    promo = '<div class="v">每 '+(cfg.promo_every||0)+' 条成功插入 1 条推广<br>模式：'+(PROMO_MODES[cfg.promo_mode]||cfg.promo_mode)+'<br>' +
+      ((cfg.promo_mode==0)?('内容：群 '+(cfg.promo_src_chat_id||'—')+' 消息 '+(cfg.promo_msg_id||'—')):('内容：'+(cfg.promo_text||'—')))+'</div>';
+  } else if(cfg){
+    promo = '<div class="v" style="color:#95a5a6;">未启用推广插入</div>';
+  }
+  return `
+    <div class="sect"><div class="sect-t">基本信息</div><div class="kv">
+      <div class="k">任务号</div><div class="v mono">#T-${t.id}${cfg?('（配置：'+esc(cfg.name||('#'+cfg.id))+'）'):''}</div>
+      <div class="k">状态</div><div class="v">${stTxt}</div>
+      <div class="k">创建时间</div><div class="v">${esc(t.created_at||'—')}</div>
+    </div></div>
+    <div class="sect"><div class="sect-t">转发</div><div class="kv">
+      <div class="k">来源 → 目标</div><div class="v">${esc(grpName(t.src_chat_id)||t.src_chat_id)} → ${esc(grpName(t.dst_chat_id)||t.dst_chat_id)}（${t.src_chat_id} → ${t.dst_chat_id}）</div>
+      <div class="k">聚合转发</div><div class="v">${t.album?'✅ 开（媒体组合并为相册）':'⛔ 关（逐条发送）'}</div>
+      <div class="k">筛选类型</div><div class="v">${esc(t.filters||'全部')}</div>
+      <div class="k">勾选内容</div><div class="v">${mids.length? (mids.length+' 条（手动勾选）') : '无（按筛选全量）'}</div>
+    </div>${mids.length?('<div class="msgids">'+mids.slice(0,200).join(', ')+(mids.length>200?' ...（共 '+mids.length+' 条）':'')+'</div>'):''}</div>
+    <div class="sect"><div class="sect-t">附带文字</div><div class="kv">
+      <div class="k">模式</div><div class="v">${CAP_MODES[t.caption_mode]||('模式 '+t.caption_mode)}</div>
+      <div class="k">自定义文字</div><div class="v">${esc(t.custom_text||'—')}</div>
+      <div class="k">标签</div><div class="v">${t.tag?'✅ 提取 #标签':'⛔ 不提取'}</div>
+    </div></div>
+    <div class="sect"><div class="sect-t">推广插入</div>${promo}</div>
+    <div class="sect"><div class="sect-t">执行结果</div><div class="kv">
+      <div class="k">进度</div><div class="v">总数 ${t.total||0} · 转发文件 ${t.success_files||0} · 转发次数 ${t.success||0} · 失败 ${t.failed||0} · 跳过 ${t.skipped||0}${sendN?(' · 已发记录 '+sendN):''}</div>
+      <div class="k">结果</div><div class="v" style="white-space:pre-line;">${esc(t.result||'—')}</div>
+      <div class="k">错误</div><div class="v" style="color:${t.error?'#c0392b':'#95a5a6'};">${esc(t.error||'无')}</div>
+    </div></div>${detailHtml(t)}`;
+}
+// [FIX-20261115-SF] 明细行小工具：大小格式化、Telegram 消息链接、文件名单元格
+function fmtSize(n){
+  n = +n || 0;
+  if(!n) return '';
+  const u = ['B','KB','MB','GB','TB'];
+  let i = 0, v = n;
+  while(v >= 1024 && i < u.length-1){ v /= 1024; i++; }
+  return (v >= 100 ? Math.round(v) : v.toFixed(1)) + u[i];
+}
+function tgLink(chatId, msgId){
+  if(!chatId || !msgId) return '';
+  let s = String(Math.abs(chatId));
+  if(s.length > 10 && s.startsWith('100')) s = s.slice(3);   // -100xxxxxxxxxx → 内部id
+  return 'https://t.me/c/' + s + '/' + msgId;
+}
+function nameCell(s){
+  const nm = (s.src_name || '').trim();
+  const sz = fmtSize(s.src_size);
+  return `<span class="nm${nm?'':' none'}" title="${esc(nm||'—')}">${esc(nm || '（无文件名）')}${sz?`<span class="sz">${sz}</span>`:''}</span>`;
+}
+function linkCell(s, task){
+  const src = tgLink(s.src_chat_id || task.src_chat_id, s.src_msg_id);
+  const dst = tgLink(task.dst_chat_id, s.dst_msg_id);
+  let lk = '';
+  if(src) lk += `<a href="${src}" target="_blank" rel="noopener">源 ↗</a>`;
+  if(dst) lk += `<a href="${dst}" target="_blank" rel="noopener">目标已有 ↗</a>`;
+  return lk ? `<span class="lk">${lk}</span>` : '';
+}
+function detailHtml(t){
+  const sf = t.skip_fail||[];
+  const skips = sf.filter(x=>x.kind==='skip');
+  const fails = sf.filter(x=>x.kind==='fail');
+  let h='';
+  // 跳过明细
+  h += `<div class="sect"><div class="sect-t">跳过明细（${skips.length} 条）</div>`;
+  if(!skips.length){ h += `<div class="v" style="color:#95a5a6;">无</div>`; }
+  else{
+    h += `<div class="dl">${skips.map(s=>`<div class="dl-item"><span class="m">#${s.src_msg_id}</span>${nameCell(s)}${linkCell(s,t)}<span class="r skip-reason">${esc(s.reason||'跳过')}</span></div>`).join('')}</div>`;
+    h += `<div class="dl-sum">跳过 ${t.skipped||0} 次（相册按组计）· 明细 ${skips.length} 条（逐条文件）· 链接需为群/频道成员才能打开</div>`;
+  }
+  h += `</div>`;
+  // 失败明细
+  h += `<div class="sect"><div class="sect-t">失败明细（${fails.length} 条）</div>`;
+  if(!fails.length){ h += `<div class="v" style="color:#95a5a6;">无</div>`; }
+  else{
+    h += `<div class="dl">${fails.map(s=>`<div class="dl-item"><span class="m">#${s.src_msg_id}</span>${nameCell(s)}${linkCell(s,t)}<span class="r fail-reason">${esc(s.reason||'发送失败')}</span><button class="btn-retry" onclick="retryFail(${t.id},${s.src_msg_id})">↻ 重试</button></div>`).join('')}</div>`;
+  }
+  h += `</div>`;
+  return h;
+}
+async function retryFail(taskId, msgId){
+  if(!confirm(`单独重试失败消息 #${msgId}？（只重发这一条）`)) return;
+  try{
+    const d = await api('/api/promote/retry_fail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_id:taskId,src_msg_id:msgId})});
+    toast('✅ 已提交重试 #'+msgId);
+    setTimeout(loadTasks,1500);
+  }catch(e){ toast('❌ '+e.message); }
+}
+function showTask(id){
+  const t = TASKS.find(x=>x.id===id); if(!t){ toast('任务不存在'); return; }
+  $('tdTitle').textContent = '任务详情 #T-'+t.id;
+  $('tdBody').innerHTML = taskModalHtml(t);
+  $('taskMask').classList.add('on');
+}
+function closeTask(){ $('taskMask').classList.remove('on'); }
+document.addEventListener('click', function(e){ if(e.target && e.target.id==='taskMask') closeTask(); });
+async function recallTask(id){
+  if(!confirm('确认撤回该任务已发到目标群的内容？此操作不可撤销。')) return;
+  try{
+    const d = await api('/api/promote/recall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_id:id})});
+    toast('✅ 已提交撤回 '+(d.count||'')+' 条，任务 #T-'+d.task_id);
+    setTimeout(loadTasks,2000);
+  }catch(e){ toast('❌ '+e.message); }
+}
+async function retryTask(id){
+  if(!confirm('从上次进度继续转发该任务？')) return;
+  try{
+    const d = await api('/api/promote/retry',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_id:id})});
+    toast('✅ 已继续任务 #T-'+d.task_id);
+    setTimeout(loadTasks,2000);
+  }catch(e){ toast('❌ '+e.message); }
+}
+async function delTask(id){
+  if(!confirm('删除这条任务记录？（不会撤回已发内容）')) return;
+  try{
+    await api('/api/promote/delete_task',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_id:id})});
+    toast('✅ 已删除任务 #T-'+id);
+    setTimeout(loadTasks,1500);
+  }catch(e){ toast('❌ '+e.message); }
+}
+</script>
+
+
+<!-- ===== 任务详情弹窗 ===== -->
+<div id="taskMask"><div class="tmodal">
+  <div class="tmodal-h"><span class="t" id="tdTitle">任务详情</span><span class="x" onclick="closeTask()">✕</span></div>
+  <div class="tmodal-b" id="tdBody"></div>
+  <div class="tmodal-f"><button onclick="closeTask()">关闭</button></div>
+</div></div>
