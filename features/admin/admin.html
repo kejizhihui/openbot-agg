@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🛡️ Admin 权限管理</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; background: #f0f4f8; color: #1f2d3d; padding: 24px; }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+
+  .head { background: linear-gradient(135deg, #1f2d3d, #2c3e50); color: #fff; border-radius: 14px; padding: 22px 26px; display: flex; align-items: center; gap: 14px; margin-bottom: 18px; box-shadow: 0 4px 14px rgba(31,45,61,.18); }
+  .head .logo { font-size: 30px; }
+  .head h1 { font-size: 20px; font-weight: 700; }
+  .head .sub { font-size: 13px; color: #b8c6d4; margin-top: 3px; }
+  .head .tag { margin-left: auto; background: #27ae60; color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 20px; white-space: nowrap; }
+
+  .card { background: #fff; border-radius: 12px; padding: 20px 22px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(31,45,61,.06); border: 1px solid #e6ecf2; }
+  .card h2 { font-size: 16px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .card .desc { font-size: 12.5px; color: #7f8c9b; margin-bottom: 14px; line-height: 1.7; }
+  .card .desc b { color: #2c3e50; }
+  .card .num { margin-left: auto; background: #eef3f8; color: #4a6075; font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+
+  .add-zone { display: flex; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
+  .btn { border: none; border-radius: 8px; padding: 10px 18px; font-size: 14px; cursor: pointer; font-weight: 600; transition: .15s; white-space: nowrap; }
+  .btn-gold { background: #f39c12; color: #fff; }
+  .btn-gold:hover { background: #e08e0b; }
+  .btn-green { background: #27ae60; color: #fff; }
+  .btn-green:hover { background: #219a54; }
+  .btn-red { background: #fff; color: #e74c3c; border: 1px solid #f0c4bf; padding: 5px 12px; font-size: 12px; }
+  .btn-red:hover { background: #fdf0ef; }
+  .btn-line { background: #fff; color: #4a6075; border: 1px solid #d5dee7; padding: 5px 12px; font-size: 12px; }
+  .btn-line[disabled] { color: #b0bcc8; cursor: not-allowed; }
+  .add-hint { font-size: 12px; color: #a0aab5; margin-bottom: 14px; }
+
+  .search-box { position: relative; flex: 1; min-width: 220px; }
+  .search-box input { width: 100%; padding: 10px 14px; border: 1px solid #d5dee7; border-radius: 8px; font-size: 14px; outline: none; }
+  .search-box input:focus { border-color: #27ae60; box-shadow: 0 0 0 3px rgba(39,174,96,.12); }
+  .drop { position: absolute; left: 0; right: 0; top: calc(100% + 4px); background: #fff; border: 1px solid #d5dee7; border-radius: 10px; box-shadow: 0 8px 24px rgba(31,45,61,.16); max-height: 260px; overflow: auto; z-index: 50; display: none; }
+  .drop .di { display: flex; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #f2f5f8; }
+  .drop .di:last-child { border-bottom: none; }
+  .drop .di:hover { background: #f4f8fc; }
+  .drop .di .ava { width: 30px; height: 30px; border-radius: 50%; background: #2c3e50; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0; }
+  .drop .di .info { flex: 1; min-width: 0; line-height: 1.3; }
+  .drop .di .info .n { font-size: 13.5px; font-weight: 600; }
+  .drop .di .info .m { font-size: 12px; color: #7f8c9b; }
+  .drop .di .uid { font-size: 11px; color: #a0aab5; font-family: Consolas, monospace; }
+  .drop .empty { padding: 14px; text-align: center; color: #7f8c9b; font-size: 13px; }
+
+  .mgr-list { display: flex; flex-direction: column; gap: 8px; }
+  .mgr-item { display: flex; align-items: center; gap: 12px; background: #f8fafc; border: 1px solid #e6ecf2; border-radius: 10px; padding: 10px 14px; }
+  .mgr-item .ava { width: 36px; height: 36px; border-radius: 50%; background: #2c3e50; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex-shrink: 0; }
+  .mgr-item .info { flex: 1; min-width: 0; }
+  .mgr-item .info .n { font-size: 14px; font-weight: 600; }
+  .mgr-item .info .m { font-size: 12px; color: #7f8c9b; margin-top: 2px; }
+  .badge { font-size: 11px; padding: 3px 9px; border-radius: 20px; font-weight: 600; white-space: nowrap; }
+  .b-owner { background: #fdf3e3; color: #b9770e; }
+  .b-admin { background: #e8f6ee; color: #1e7d43; }
+  .b-web { background: #eef3f8; color: #4a6075; }
+  .b-env { background: #f0f0f0; color: #6b7a8a; }
+
+  .perm-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .perm-toolbar input[type=text] { padding: 8px 12px; border: 1px solid #d5dee7; border-radius: 8px; font-size: 13px; outline: none; width: 220px; }
+  .perm-toolbar .lnk { font-size: 12.5px; color: #3498db; cursor: pointer; user-select: none; }
+  .perm-toolbar .lnk:hover { text-decoration: underline; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid #eef2f6; vertical-align: middle; }
+  th { background: #f4f7fa; color: #4a6075; font-size: 12.5px; font-weight: 600; position: sticky; top: 0; }
+  th.c, td.c { text-align: center; width: 96px; }
+  td.c input { width: 16px; height: 16px; accent-color: #27ae60; cursor: pointer; }
+  .cmd { font-family: Consolas, monospace; font-weight: 700; color: #1f2d3d; }
+  .grp { font-size: 11px; color: #7f8c9b; background: #f0f3f6; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+  .cd { font-size: 12.5px; color: #5a6f84; }
+  tr:hover td { background: #fafcfe; }
+
+  .save-bar { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed #dde5ec; }
+  .save-bar .hint { font-size: 12px; color: #7f8c9b; }
+  #saveMsg { font-size: 13px; font-weight: 600; }
+  .ok { color: #27ae60; } .err { color: #e74c3c; }
+
+  .foot { background: #fffbe9; border: 1px solid #f1e5b8; border-radius: 10px; padding: 14px 18px; font-size: 12.5px; color: #7a6a2e; line-height: 1.8; }
+  .foot b { color: #5c4f1e; }
+
+  @media (max-width: 760px) {
+    body { padding: 12px; }
+    .card { padding: 14px; }
+    th.c, td.c { width: 56px; }
+    .head .tag { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="head">
+    <div class="logo">🛡️</div>
+    <div>
+      <h1>Admin 权限管理</h1>
+      <div class="sub">管理员列表（超管 + 普通管理员）· 命令权限矩阵 · 保存后 bot 立即生效</div>
+    </div>
+    <div class="tag" id="saveTag">加载中...</div>
+  </div>
+
+  <!-- ===== 管理员列表（全部：超管 + 普通管理员） ===== -->
+  <div class="card">
+    <h2>🛡️ 管理员列表 <span class="num" id="mgrCount">…</span></h2>
+    <div class="desc">显示<b>所有被授予权限的用户</b>：👑 超级管理员（全权限）+ 🛡 普通管理员（仅矩阵勾选命令）。<b>.env 中配置的</b>自动合并显示（标注 .env，不可删除）；<b>本页/命令添加的</b>可移除。输入框支持<b>按姓名搜索好友</b>（来自账号聊天记录）。</div>
+
+    <div class="add-zone">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="输入姓名/用户名搜索好友，或直接输入用户 ID..." autocomplete="off">
+        <div class="drop" id="drop"></div>
+      </div>
+      <button class="btn btn-gold" onclick="addMgr('owner')">👑 添加超级管理员</button>
+      <button class="btn btn-green" onclick="addMgr('admin')">🛡 添加普通管理员</button>
+    </div>
+    <div class="add-hint">搜索示例：输入"李" → 下拉显示聊天记录中姓名含"李"的好友（含 @用户名 和 ID）→ 点击选中；直接输入数字 ID 也可以。</div>
+
+    <div class="mgr-list" id="mgrList"></div>
+  </div>
+
+  <!-- ===== 命令权限矩阵 ===== -->
+  <div class="card">
+    <h2>🔐 命令权限矩阵<span class="num" id="cmdCount"></span></h2>
+    <div class="desc">控制<b>整个 bot 所有插件命令</b>的使用者。三档：👑 超级管理员（默认全开）、🛡 普通管理员（仅勾选的命令可用）、👤 普通用户。勾选后点保存，<b>命令执行即时生效</b>；未勾选的命令默认仅超管可用。</div>
+    <div class="perm-toolbar">
+      <input type="text" id="q" placeholder="🔍 筛选命令...">
+      <span class="lnk" onclick="setCol('owner',true)">超管全选</span>
+      <span class="lnk" onclick="setCol('owner',false)">超管清空</span>
+      <span class="lnk" onclick="setCol('admin',true)">管理员全选</span>
+      <span class="lnk" onclick="setCol('admin',false)">管理员清空</span>
+      <span class="lnk" onclick="setCol('user',true)">普通用户全选</span>
+      <span class="lnk" onclick="setCol('user',false)">普通用户清空</span>
+    </div>
+    <div style="max-height:380px;overflow:auto;border:1px solid #e6ecf2;border-radius:8px;">
+      <table id="permTable">
+        <thead>
+          <tr>
+            <th style="width:120px;">命令</th>
+            <th style="width:80px;">插件</th>
+            <th>说明</th>
+            <th class="c">👑 超管</th>
+            <th class="c">🛡 管理员</th>
+            <th class="c">👤 普通用户</th>
+          </tr>
+        </thead>
+        <tbody id="permBody"></tbody>
+      </table>
+    </div>
+    <div class="save-bar">
+      <button class="btn btn-green" onclick="savePerm()">💾 保存权限配置</button>
+      <span id="saveMsg"></span>
+      <span class="hint">保存到 download/admin_permissions.json；/czbot 重置会一并清空</span>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>命令：</b><code>/admins</code> 查看管理团队（所有用户）· <code>/add_admin</code> 添加普通管理员（仅超管）· <code>/remove_admin</code> 移除普通管理员（仅超管）· <code>/czbot</code> 重置全部配置（验证码二次确认，仅超管）<br>
+    <b>存储：</b>本页配置保存到 <code>download/admin_permissions.json</code>；<code>.env</code> 的 ADMIN_ID / ADMIN_LIST 合并生效、标注来源，不受本页删除操作影响。
+  </div>
+</div>
+
+<script>
+(function(){
+  var _f = window.fetch;
+  window.fetch = function(url, opts){
+    var m = location.pathname.match(/^\/(\d+)(?=\/)/);
+    var pre = m ? '/' + m[1] : '';
+    if (typeof url === 'string' && url.indexOf('/api') === 0) url = pre + url;
+    return _f.call(this, url, opts);
+  };
+})();
+</script>
+<script>
+var STATE = { owners: [], admins: [], cmds: {}, cmdList: [] };
+var CHANGED = false;
+var pickId = null;
+var pickName = "";
+var pickUsername = "";
+
+function esc(s) { return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+/* [FIX-20261213-D1] 拼进 onclick 单引号串里的值必须转义反斜杠：
+   原来只做 esc + replace(/'/g,"\\'")，值里带反斜杠（如 a\'）会提前闭合字符串，
+   Telegram 显示名/群名可控 → 管理员点一下就能在面板里执行任意 JS（还能加超管）。 */
+function jsq(s) { return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/'/g, "\\'"); }
+function toast(msg, isErr) {
+  var t = document.createElement("div");
+  t.textContent = msg;
+  t.style.cssText = "position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:" + (isErr ? "#e74c3c" : "#1f2d3d") + ";color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;transition:.25s;";
+  document.body.appendChild(t);
+  requestAnimationFrame(function () { t.style.opacity = "1"; });
+  setTimeout(function () { t.style.opacity = "0"; setTimeout(function () { t.remove(); }, 300); }, 2200);
+}
+function markChanged() { CHANGED = true; document.getElementById("saveTag").textContent = "未保存"; document.getElementById("saveTag").style.background = "#e67e22"; }
+
+/* ===== 加载 ===== */
+function load() {
+  fetch("/api/admin/perms").then(function (r) { return r.json(); }).then(function (d) {
+    if (d.error) { toast("❌ " + d.error, true); return; }
+    STATE.owners = d.owners || [];
+    STATE.admins = d.admins || [];
+    STATE.cmds = d.cmds || {};
+    STATE.cmdList = d.cmd_list || [];
+    renderList();
+    renderPerm();
+    document.getElementById("cmdCount").textContent = STATE.cmdList.length + " 条命令";
+    document.getElementById("saveTag").textContent = "已加载";
+    document.getElementById("saveTag").style.background = "#27ae60";
+  }).catch(function (e) { toast("❌ 加载失败: " + e.message, true); });
+}
+
+/* ===== 姓名搜索（/api/admin/search） ===== */
+var searchTimer = null;
+var inputEl = document.getElementById("searchInput");
+var dropEl = document.getElementById("drop");
+
+inputEl.addEventListener("input", function () {
+  var q = inputEl.value.trim();
+  clearTimeout(searchTimer);
+  if (!q) { dropEl.style.display = "none"; pickId = null; return; }
+  if (/^\d+$/.test(q)) {
+    pickId = parseInt(q);
+    pickName = ""; pickUsername = "";
+    return; // 纯数字不弹下拉，直接可点按钮
+  }
+  searchTimer = setTimeout(function () {
+    fetch("/api/admin/search?q=" + encodeURIComponent(q)).then(function (r) { return r.json(); }).then(function (list) {
+      if (Array.isArray(list) && list.length) {
+        dropEl.innerHTML = list.map(function (f) {
+          return '<div class="di" onclick="pick(' + f.id + ',\'' + esc(jsq(f.name)) + '\',\'' + esc(jsq(f.username)) + '\')">' +
+            '<div class="ava">' + esc((f.name || String(f.id)).slice(-2)) + '</div>' +
+            '<div class="info"><div class="n">' + esc(f.name || f.id) + '</div>' +
+            '<div class="m">' + (f.username ? "@" + esc(f.username) : "Telegram 用户") + '</div></div>' +
+            '<div class="uid">' + f.id + '</div></div>';
+        }).join("");
+      } else {
+        dropEl.innerHTML = '<div class="empty">没有匹配的好友，试试直接输入 ID</div>';
+      }
+      dropEl.style.display = "block";
+    }).catch(function () {
+      dropEl.innerHTML = '<div class="empty">搜索失败</div>';
+      dropEl.style.display = "block";
+    });
+  }, 250);
+});
+function pick(id, name, username) {
+  pickId = id;
+  pickName = name || "";
+  pickUsername = username || "";
+  inputEl.value = pickName ? (pickName + (pickUsername ? " @" + pickUsername : "")) : String(id);
+  dropEl.style.display = "none";
+}
+document.addEventListener("click", function (e) {
+  if (!e.target.closest(".search-box")) dropEl.style.display = "none";
+});
+
+/* ===== 管理员列表 ===== */
+function renderList() {
+  var el = document.getElementById("mgrList");
+  var h = "";
+  STATE.owners.forEach(function (o, i) { h += item(o, "owner", i, true); });
+  STATE.admins.forEach(function (a, i) { h += item(a, "admin", i, false); });
+  el.innerHTML = h || '<div style="color:#7f8c9b;font-size:13px;padding:6px 2px;">暂无任何管理员——请先添加，否则管理命令不可用</div>';
+  document.getElementById("mgrCount").textContent = (STATE.owners.length + STATE.admins.length) + " 人";
+}
+function item(u, role, i, isOwner) {
+  var isWeb = u.src === "web";
+  var roleBadge = isOwner ? '<span class="badge b-owner">👑 超级管理员</span>' : '<span class="badge b-admin">🛡 普通管理员</span>';
+  var srcBadge = isWeb ? '<span class="badge b-web">Web / 命令添加</span>' : '<span class="badge b-env">.env 配置</span>';
+  var disp = u.name ? esc(u.name) : String(u.id);
+  return '<div class="mgr-item">' +
+    '<div class="ava">' + esc(disp.slice(-2)) + '</div>' +
+    '<div class="info"><div class="n">' + disp + ' <code style="font-size:12px;color:#7f8c9b;">' + u.id + '</code></div>' +
+    '<div class="m">' + (u.username ? "@" + esc(u.username) : "Telegram 用户") + '</div></div>' +
+    roleBadge + srcBadge +
+    (isWeb ? '<button class="btn btn-red" onclick="delMgr(\'' + (isOwner ? "owner" : "admin") + '\',' + i + ')">移除</button>'
+           : '<button class="btn btn-line" disabled>不可移除</button>') +
+    '</div>';
+}
+function addMgr(role) {
+  var v = inputEl.value.trim();
+  if (!v) { toast("请先输入用户 ID 或搜索选择好友", true); return; }
+  var id = pickId;
+  if (!id) {
+    if (!/^\d+$/.test(v)) { toast("未匹配到好友，请从下拉列表选择，或直接输入纯数字 ID", true); return; }
+    id = parseInt(v);
+  }
+  var all = STATE.owners.concat(STATE.admins);
+  if (all.some(function (x) { return x.id === id; })) { toast("该用户已在管理员列表中", true); return; }
+  var obj = { id: id, name: pickName, username: pickUsername, src: "web" };
+  if (role === "owner") STATE.owners.push(obj); else STATE.admins.push(obj);
+  inputEl.value = ""; pickId = null; pickName = ""; pickUsername = ""; dropEl.style.display = "none";
+  renderList(); markChanged();
+  toast((role === "owner" ? "已添加超级管理员" : "已添加普通管理员") + "（点保存生效）");
+}
+function delMgr(role, i) {
+  var list = role === "owner" ? STATE.owners : STATE.admins;
+  if (list[i].src !== "web") return;
+  list.splice(i, 1);
+  renderList(); markChanged();
+  toast("已移除（点保存生效）");
+}
+
+/* ===== 命令矩阵 ===== */
+function renderPerm() {
+  var q = document.getElementById("q").value.trim().toLowerCase();
+  var h = "";
+  STATE.cmdList.forEach(function (m) {
+    if (q && m.cmd.indexOf(q) < 0 && m.desc.indexOf(q) < 0 && m.plugin.indexOf(q) < 0) return;
+    var entry = STATE.cmds[m.cmd] || { owner: false, admin: false, user: false };
+    h += '<tr><td class="cmd">' + esc(m.cmd) + '</td><td><span class="grp">' + esc(m.plugin) + '</span></td>' +
+      '<td class="cd">' + esc(m.desc) + '</td>' +
+      '<td class="c"><input type="checkbox" data-cmd="' + esc(m.cmd) + '" data-col="owner"' + (entry.owner ? " checked" : "") + '></td>' +
+      '<td class="c"><input type="checkbox" data-cmd="' + esc(m.cmd) + '" data-col="admin"' + (entry.admin ? " checked" : "") + '></td>' +
+      '<td class="c"><input type="checkbox" data-cmd="' + esc(m.cmd) + '" data-col="user"' + (entry.user ? " checked" : "") + '></td></tr>';
+  });
+  document.getElementById("permBody").innerHTML = h || '<tr><td colspan="6" style="text-align:center;color:#7f8c9b;padding:24px;">无匹配命令</td></tr>';
+  document.querySelectorAll("input[data-cmd]").forEach(function (cb) { cb.onchange = markChanged; });
+}
+function setCol(col, val) {
+  document.querySelectorAll('input[data-col="' + col + '"]').forEach(function (cb) { cb.checked = val; });
+  markChanged();
+}
+function collectCmds() {
+  var cmds = {};
+  document.querySelectorAll('input[data-cmd]').forEach(function (cb) {
+    var cmd = cb.dataset.cmd;
+    if (!cmds[cmd]) cmds[cmd] = { owner: false, admin: false, user: false };
+    cmds[cmd][cb.dataset.col] = cb.checked;
+  });
+  STATE.cmdList.forEach(function (m) {
+    if (!cmds[m.cmd]) cmds[m.cmd] = STATE.cmds[m.cmd] || { owner: false, admin: false, user: false };
+  });
+  return cmds;
+}
+function savePerm() {
+  var body = {
+    owners: STATE.owners.map(function (o) { return o.id; }),
+    admins: STATE.admins.map(function (a) { return a.id; }),
+    cmds: collectCmds()
+  };
+  var btn = document.querySelector(".save-bar .btn");
+  btn.disabled = true;
+  btn.textContent = "⏳ 保存中...";
+  fetch("/api/admin/perms", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    btn.disabled = false;
+    btn.textContent = "💾 保存权限配置";
+    var el = document.getElementById("saveMsg");
+    if (d.error) { el.className = "err"; el.textContent = "❌ " + d.error; toast("保存失败", true); return; }
+    el.className = "ok";
+    el.textContent = "✅ " + (d.msg || "已保存，立即生效");
+    CHANGED = false;
+    document.getElementById("saveTag").textContent = "已保存";
+    document.getElementById("saveTag").style.background = "#27ae60";
+    // 保存后重新加载（拿到服务端反查的姓名）
+    load();
+    toast("权限配置已保存，命令执行即时生效");
+  }).catch(function (e) {
+    btn.disabled = false;
+    btn.textContent = "💾 保存权限配置";
+    document.getElementById("saveMsg").className = "err";
+    document.getElementById("saveMsg").textContent = "❌ " + e.message;
+  });
+}
+
+document.getElementById("q").addEventListener("input", renderPerm);
+load();
+</script>
+</body>
+</html>

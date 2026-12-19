@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenBot 群文件查看器</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; margin: 0; background: #f5f6fa; color: #2c3e50; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .meta { color: #7f8c8d; font-size: 13px; margin-bottom: 12px; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #fff; padding: 12px 14px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
+  .toolbar input, .toolbar select { padding: 7px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; background: #fff; color: #2c3e50; }
+  .toolbar input:focus, .toolbar select:focus { outline: none; border-color: #3498db; }
+  #q { flex: 1; min-width: 160px; }
+  #fsrc { min-width: 180px; }
+  .toolbar label { font-size: 12px; color: #7f8c8d; }
+  .clear-btn { background: #ecf0f1; border: 1px solid #d5dbe3; border-radius: 6px; padding: 7px 12px; cursor: pointer; font-size: 13px; color: #2c3e50; }
+  .clear-btn:hover { background: #dfe6e9; }
+  .stats { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .stat { background: #fff; padding: 8px 16px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); display: flex; flex-direction: column; align-items: center; min-width: 84px; }
+  .stat span { font-size: 12px; color: #7f8c8d; }
+  .stat b { font-size: 19px; }
+  .stat.total b { color: #2c3e50; } .stat.unique b { color: #27ae60; } .stat.dup b { color: #e67e22; } .stat.noid b { color: #95a5a6; } .stat.failed b { color: #c0392b; }
+  .tbl-wrap { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; max-height: calc(100vh - 300px); }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #2c3e50; color: #fff; padding: 10px 12px; text-align: left; font-size: 13px; position: sticky; top: 0; cursor: pointer; user-select: none; white-space: nowrap; }
+  th:hover { background: #34495e; }
+  th .arrow { font-size: 11px; opacity: .8; }
+  td { padding: 8px 12px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: middle; }
+  tbody tr:hover { background: #f0f4ff; }
+  tbody tr.dup { background: #fff3e0; }
+  tbody tr.dup td:first-child { border-left: 4px solid #e67e22; }
+  .fname { max-width: 340px; word-break: break-all; }
+  .failed { color: #c0392b; font-weight: bold; }
+  .done { color: #27ae60; }
+  .downloading { color: #2980b9; }
+  .pending { color: #8e44ad; }
+  .noid { color: #95a5a6; }
+  .src { color: #2980b9; font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; text-decoration: underline dotted; }
+  .src:hover { color: #1a5276; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+  .b-dup { background: #e67e22; color: #fff; }
+  .b-unique { background: #27ae60; color: #fff; }
+.b-invalid { background: #95a5a6; color: #fff; }
+.fname.invalid { color: #95a5a6; font-style: italic; }
+.noid { color: #bdc3c7; }
+tr.inv { background: #fafafa; }
+  .b-noid { background: #bdc3c7; color: #333; }
+  code { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+  .empty { text-align: center; color: #95a5a6; padding: 40px 0; }
+  /* 群详情卡片 */
+  .gcard { background: #fff; border: 2px solid #3498db; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,.12); margin-bottom: 12px; overflow: hidden; }
+  .gcard-head { background: #3498db; color: #fff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+  .gcard-head button { background: rgba(255,255,255,.25); color: #fff; border: none; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 13px; }
+  .gcard-head button:hover { background: rgba(255,255,255,.4); }
+  .ginfo { width: 100%; border-collapse: collapse; }
+  .ginfo td { padding: 7px 14px; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+  .ginfo td:first-child { width: 90px; color: #7f8c8d; font-weight: bold; background: #fafbfc; }
+  .ginfo .big { font-size: 16px; font-weight: bold; }
+  .g-badge { display: inline-block; padding: 2px 10px; border-radius: 10px; margin-right: 6px; font-size: 12px; color: #fff; }
+  .g-b-blue { background: #3498db; } .g-b-green { background: #27ae60; } .g-b-orange { background: #e67e22; } .g-b-red { background: #c0392b; } .g-b-gray { background: #95a5a6; }
+  /* 群列表操作按钮 */
+  .g-btn { display: inline-block; padding: 3px 10px; border-radius: 6px; margin-right: 6px; font-size: 12px; color: #fff; border: none; cursor: pointer; }
+  .g-btn-open { background: #3498db; } .g-btn-open:hover { background: #2980b9; }
+  .g-btn-inc { background: #27ae60; } .g-btn-inc:hover { background: #1e8449; }
+  .g-btn-full { background: #e67e22; } .g-btn-full:hover { background: #d35400; }
+  .g-btn-scan { background: #9b59b6; } .g-btn-scan:hover { background: #8e44ad; }
+  .g-btn-stat { background: #1abc9c; } .g-btn-stat:hover { background: #16a085; }
+  /* Tab 切换 */
+  .tabs { display: flex; gap: 8px; margin: 10px 0 12px; }
+  .tab { padding: 8px 20px; border: 1px solid #d5dbe3; border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; color: #2c3e50; }
+  .tab:hover { background: #f0f4ff; }
+  .tab.active { background: #3498db; color: #fff; border-color: #3498db; font-weight: bold; }
+  /* 群列表（视图2） */
+  .glist { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
+  .gitem { background: #fff; border: 1px solid #e3e8ee; border-radius: 8px; padding: 10px 14px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+  .gitem:hover { border-color: #3498db; box-shadow: 0 2px 8px rgba(52,152,219,.15); }
+  .gitem .gn { font-size: 14px; font-weight: bold; word-break: break-all; }
+  .gitem .gm { font-size: 12px; color: #7f8c8d; margin-top: 4px; }
+  .gitem .badges { margin-top: 6px; }
+  .gitem .gfile { font-size: 12px; color: #27ae60; margin-top: 4px; font-weight: bold; }
+  .gitem .gn { cursor: pointer; }
+  .gitem .gn:hover { color: #3498db; text-decoration: underline; }
+  .gitem .grow { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+  .gitem .gstat { font-size: 13px; color: #27ae60; font-weight: bold; white-space: nowrap; }
+  .gitem .gstat-pending { color: #e67e22; font-weight: normal; animation: pulse 1.5s infinite; }
+  .gitem .gstat-none { color: #bdc3c7; font-weight: normal; }
+  .gitem .gscan { font-size: 12px; color: #e67e22; font-weight: bold; white-space: nowrap; animation: pulse 1.5s infinite; }
+  .gitem .gprog { font-size: 13px; color: #2980b9; font-weight: bold; white-space: nowrap; }
+  .gitem .gprog-none { color: #95a5a6; font-weight: normal; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .btn-dl { background: #27ae60; color: #fff; border: none; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 12px; }
+  .btn-dl:hover { background: #1e8449; }
+  .btn-dl:disabled { background: #95a5a6; cursor: not-allowed; }
+  .btn-rescan { background: #3498db; color: #fff; border: none; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 12px; margin-left: 8px; }
+  .scanning { color: #2980b9; font-weight: bold; }
+  .scan-done { color: #27ae60; }
+  .scan-failed { color: #c0392b; }
+  .pager-row td { text-align: center; padding: 12px 8px; background: #f8f9fa; border-top: 2px solid #dee2e6; }
+  .btn-page { background: #3498db; color: #fff; border: none; border-radius: 6px; padding: 6px 16px; cursor: pointer; font-size: 13px; margin: 0 8px; }
+  .btn-page:hover { background: #2980b9; }
+  .btn-page:disabled { background: #bdc3c7; cursor: not-allowed; }
+.btn-page-mini { background: #fff; color: #3498db; border: 1px solid #c5d9ea; border-radius: 6px; padding: 5px 9px; cursor: pointer; font-size: 13px; margin: 0 2px; }
+.btn-page-mini:hover { background: #eef5fb; }
+.btn-page-mini:disabled { background: #3498db; color: #fff; border-color: #3498db; cursor: default; }
+  .page-info { font-size: 13px; color: #555; margin: 0 12px; }
+  /* 筛选标签 */
+  .filter-tabs { display: flex; gap: 6px; margin: 10px 0 12px; flex-wrap: wrap; }
+  .filter-tab { padding: 5px 16px; border: 1px solid #d0d7de; border-radius: 20px; background: #fff; color: #57606a; cursor: pointer; font-size: 13px; transition: all 0.15s; user-select: none; }
+  .filter-tab:hover { background: #f6f8fa; border-color: #8c959f; }
+  .filter-tab.active { background: #0969da; color: #fff; border-color: #0969da; font-weight: 600; }
+  .filter-tab .cnt { font-size: 11px; opacity: 0.7; margin-left: 4px; }
+  /* 详情面板：搜索 + 类别标签 + 排序（V2） */
+  .gf-toolbar { display: flex; gap: 8px; padding: 10px 14px 0; flex-wrap: wrap; align-items: center; }
+  .gf-toolbar input { flex: 1; min-width: 200px; padding: 7px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; background: #fff; color: #2c3e50; }
+  .gf-toolbar input:focus { outline: none; border-color: #3498db; }
+  .gf-toolbar .hint { font-size: 12px; color: #7f8c8d; white-space: nowrap; }
+  .gf-tabs { display: flex; gap: 6px; padding: 8px 14px 10px; flex-wrap: wrap; }
+  .gf-tab { padding: 4px 14px; border: 1px solid #d0d7de; border-radius: 16px; background: #fff; color: #57606a; cursor: pointer; font-size: 13px; user-select: none; transition: all .15s; }
+  .gf-tab:hover { background: #f0f4ff; border-color: #8c959f; }
+  .gf-tab.active { background: #3498db; color: #fff; border-color: #3498db; font-weight: 600; }
+  .gf-tab .cnt { font-size: 11px; opacity: .75; margin-left: 4px; }
+  .b-dup { cursor: pointer; }
+  .b-dup:hover { background: #d35400; }
+  #mtStatusBar { display: none; background: #fff0f0; border: 1px solid #e0a0a0; color: #b03030;
+    padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; line-height: 1.6; }
+  #mtStatusBar b { font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div id="mtStatusBar">⚠️ <b>MTProto 未登录</b>：请先在 Telegram 私聊机器人发送 <b>/mtlogin</b> 完成登录，才能扫描群文件。登录后刷新此页即可。</div>
+<h1>📁 OpenBot 群文件查看器</h1>
+<div class="tabs">
+  <button class="tab" id="tab1" onclick="switchView(1)">📥 下载任务</button>
+  <button class="tab active" id="tab2" onclick="switchView(2)">🔍 群文件查询扫描</button>
+  <button class="tab" id="tab3" onclick="switchView(3)">📤 推广转发</button>
+</div>
+<div id="view1" style="display:none"><iframe id="dlFrame" src="" style="width:100%;min-height:calc(100vh - 150px);border:0;background:#f5f6fa;"></iframe></div>
+<div id="view2"><iframe id="filesFrame" src="files.html" style="width:100%;min-height:calc(100vh - 150px);border:0;background:#f5f6fa;"></iframe></div>
+<div id="view3" style="display:none"><iframe id="promoteFrame" src="" style="width:100%;min-height:calc(100vh - 150px);border:0;background:#f5f6fa;"></iframe></div>
+
+</div>
+<script>
+(function(){
+  var _f = window.fetch;
+  window.fetch = function(url, opts){
+    var m = location.pathname.match(/^\/(\d+)(?=\/)/);
+    var pre = m ? '/' + m[1] : '';
+    if (typeof url === 'string' && url.indexOf('/api') === 0) url = pre + url;
+    return _f.call(this, url, opts);
+  };
+})();
+</script>
+<script>
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function fmtSize(b) {
+  if (!b) return "0 B";
+  var u = ["B", "KB", "MB", "GB", "TB"], i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (b >= 100 ? b.toFixed(0) : b.toFixed(1)) + " " + u[i];
+}
+
+
+
+function switchView(n) {
+  document.getElementById("view1").style.display = n === 1 ? "block" : "none";
+  document.getElementById("view2").style.display = n === 2 ? "block" : "none";
+  document.getElementById("view3").style.display = n === 3 ? "block" : "none";
+  document.getElementById("tab1").className = "tab" + (n === 1 ? " active" : "");
+  document.getElementById("tab2").className = "tab" + (n === 2 ? " active" : "");
+  document.getElementById("tab3").className = "tab" + (n === 3 ? " active" : "");
+  if (n === 1) { var _d = document.getElementById("dlFrame"); if (_d && !_d.getAttribute("src")) _d.setAttribute("src", "/download.html"); }
+  if (n === 3) { var _f = document.getElementById("promoteFrame"); if (_f && !_f.getAttribute("src")) _f.setAttribute("src", "/promote.html?embed=1"); }
+}
+
+
+// MTProto 登录状态检查：未登录时显示顶部提示横幅（每 5 秒轮询，登录后自动消失）
+function checkMtStatus(){
+  fetch("/api/status").then(function (r) { return r.json(); }).then(function (d) {
+    if (d && d.mtproto === "not_logged_in") {
+      document.getElementById("mtStatusBar").style.display = "block";
+    } else {
+      document.getElementById("mtStatusBar").style.display = "none";
+    }
+  }).catch(function () {});
+}
+checkMtStatus();
+setInterval(checkMtStatus, 5000);
+
+
+</script>
+</body>
+</html>

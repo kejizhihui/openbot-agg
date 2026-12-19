@@ -1,0 +1,63 @@
+# === 敏感文件（绝不提交，含密钥/凭据）===
+.env
+.env.*
+!.env.example
+
+# === 运行数据 / 知识库 / 临时目录（运行时靠挂载，不入仓库）===
+sessions/
+data/
+download/
+logs/
+tmp_plugins/
+ai_memory/
+feed_box/
+shared/
+config/
+clash-config/
+
+# === 数据库 ===
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# === 历史备份 / 非镜像收纳 ===
+*.bak
+*.bak*
+_bak*/
+_backup/
+_非镜像/
+
+# === 运行产生的数据文件（含真实 ID / 隧道地址，隐私敏感）===
+features/autopost/submission_data.json
+submission_data*.json
+shared/tunnel_*
+
+# === Python / 开发缓存 ===
+**/__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+node_modules/
+.pytest_cache/
+.mypy_cache/
+
+# === 临时 / 预览产物 ===
+*.tmp
+.tmp/
+_*.html
+_*.py
+*.html.preview
+build_log.txt
+启动容器.bat
+docker-compose.yml
+
+# === 登录态与系统杂物（绝不上传）===
+*.session
+*.session-journal
+*.log
+.DS_Store
+Thumbs.db
+*.zip
+*.7z

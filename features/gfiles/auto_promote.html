@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>监听推广转发 · OpenBot</title>
+<link rel="stylesheet" href="web_shared.css">
+<style>
+
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; margin: 0; background: #f5f6fa; color: #2c3e50; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .tabs { display: flex; gap: 8px; margin: 10px 0 12px; }
+  .tab { padding: 8px 20px; border: 1px solid #d5dbe3; border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; color: #2c3e50; }
+  .tab:hover { background: #f0f4ff; }
+  .tab.active { background: #3498db; color: #fff; border-color: #3498db; font-weight: bold; }
+  #mtStatusBar { display: none; background: #fff0f0; border: 1px solid #e0a0a0; color: #b03030; padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; line-height: 1.6; }
+  #mtStatusBar.show { display: block; }
+  #mtStatusBar b { font-weight: 700; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #fff; padding: 12px 14px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
+  .toolbar input, .toolbar select { padding: 7px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; background: #fff; color: #2c3e50; }
+  .toolbar input:focus, .toolbar select:focus { outline: none; border-color: #3498db; }
+  .toolbar label { font-size: 12px; color: #7f8c8d; }
+  .toolbar .sep { color: #bdc3c7; font-size: 16px; }
+  .switches { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 12px; font-size: 13px; }
+  .switch { display: flex; align-items: center; gap: 6px; cursor: pointer; color: #2c3e50; }
+  .switch input { accent-color: #3498db; width: 16px; height: 16px; }
+  .filter-tabs { display: flex; gap: 6px; margin: 10px 0 12px; flex-wrap: wrap; }
+  .filter-tab { padding: 5px 16px; border: 1px solid #d0d7de; border-radius: 20px; background: #fff; color: #57606a; cursor: pointer; font-size: 13px; transition: all 0.15s; user-select: none; }
+  .filter-tab:hover { background: #f6f8fa; border-color: #8c959f; }
+  .filter-tab.active { background: #0969da; color: #fff; border-color: #0969da; font-weight: 600; }
+  .filter-tab .cnt { font-size: 11px; opacity: 0.7; margin-left: 4px; }
+  .search-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; border: 1px solid #e3e8ee; border-radius: 8px 8px 0 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 10px 14px 0; }
+  .search-input { flex: 1; min-width: 240px; padding: 8px 12px; border: 1px solid #d5dbe3; border-radius: 8px; font-size: 13px; }
+  .search-input:focus { outline: none; border-color: #3498db; }
+  .search-count { font-size: 12px; color: #7f8c8d; white-space: nowrap; }
+  .filter-tabs.search-wrap { border-left: 1px solid #e3e8ee; border-right: 1px solid #e3e8ee; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 0; }
+  #ftbody tr.on { background: #eaf4fd; }
+  #ftbody tr.on td:first-child { border-left: 3px solid #3498db; }
+  .promo-box { background: #fff; border: 1px solid #e3e8ee; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 12px 14px; margin-bottom: 12px; }
+  .promo-title { font-size: 14px; font-weight: bold; color: #2c3e50; margin-bottom: 10px; display: flex; align-items: center; gap: 10px; }
+  .promo-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: #2c3e50; margin-bottom: 8px; }
+  .promo-row input[type=number] { width: 60px; padding: 6px 8px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; }
+  .promo-row input[type=text] { padding: 6px 8px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; }
+  .promo-row textarea { flex: 1; min-width: 260px; padding: 8px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; font-family: inherit; resize: vertical; }
+  .promo-row textarea:focus, .promo-row input:focus { outline: none; border-color: #3498db; }
+  .promo-mode { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; margin-bottom: 8px; }
+  .promo-mode label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .hint { font-size: 12px; color: #7f8c8d; }
+  .seq { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 10px 0 2px; font-size: 12px; }
+  .seq-item { background: #f0f4ff; border: 1px solid #c5d9ea; border-radius: 6px; padding: 3px 9px; color: #2980b9; }
+  .seq-item.seq-promo { background: #fdf0e2; border-color: #f0cfa2; color: #e67e22; }
+  .seq-arrow { color: #bdc3c7; }
+  .seq-done { background: #eafaf1; border-color: #b9e4cc; color: #27ae60; }
+  .tbl-wrap { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #2c3e50; color: #fff; padding: 10px 12px; text-align: left; font-size: 13px; position: sticky; top: 0; white-space: nowrap; }
+  td { padding: 8px 12px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: middle; }
+  tbody tr:hover { background: #f0f4ff; }
+  tr.inv { background: #fafafa; }
+  .fname { max-width: 340px; word-break: break-all; }
+  .fname.inv { color: #95a5a6; font-style: italic; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+  .b-unique { background: #27ae60; color: #fff; }
+  .b-invalid { background: #95a5a6; color: #fff; }
+  .b-done { background: #27ae60; color: #fff; }
+  .b-run { background: #3498db; color: #fff; }
+  .b-fail { background: #e67e22; color: #fff; }
+  .b-stop { background: #95a5a6; color: #fff; }
+  .b-wait { background: #bdc3c7; color: #333; }
+  .tag-pill { background: #eef2fb; color: #0969da; border: 1px solid #c5d9ea; border-radius: 4px; padding: 0 6px; font-size: 12px; }
+  code { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+  .pager-row { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 8px; background: #fff; border: 1px solid #e3e8ee; border-top: none; border-radius: 0 0 8px 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; flex-wrap: wrap; }
+  .btn-page { background: #3498db; color: #fff; border: none; border-radius: 6px; padding: 6px 16px; cursor: pointer; font-size: 13px; margin: 0 4px; }
+  .btn-page:hover { background: #2980b9; }
+  .btn-page:disabled { background: #bdc3c7; cursor: not-allowed; }
+  .btn-page-mini { background: #fff; color: #3498db; border: 1px solid #c5d9ea; border-radius: 6px; padding: 5px 9px; cursor: pointer; font-size: 13px; }
+  .btn-page-mini:hover { background: #eef5fb; }
+  .page-nums { display: flex; gap: 4px; flex-wrap: wrap; }
+  .page-num { min-width: 28px; padding: 4px 6px; border: 1px solid #d5dbe3; border-radius: 5px; background: #fff; cursor: pointer; font-size: 12px; text-align: center; }
+  .page-num.on { background: #3498db; color: #fff; border-color: #3498db; font-weight: 600; }
+  .page-info { font-size: 13px; color: #555; margin: 0 8px; }
+  .prog { display: flex; align-items: center; gap: 8px; min-width: 130px; }
+  .prog-track { flex: 1; height: 6px; background: #ecf0f1; border-radius: 3px; overflow: hidden; min-width: 70px; }
+  .prog-bar { height: 100%; background: #3498db; border-radius: 3px; }
+  .prog-txt { font-size: 12px; color: #7f8c8d; white-space: nowrap; }
+  .g-btn { display: inline-block; padding: 3px 10px; border-radius: 6px; margin-right: 6px; font-size: 12px; color: #fff; border: none; cursor: pointer; }
+  .g-btn-scan { background: #9b59b6; } .g-btn-scan:hover { background: #8e44ad; }
+  .g-btn-full { background: #e67e22; } .g-btn-full:hover { background: #d35400; }
+  .g-btn-inc { background: #27ae60; } .g-btn-inc:hover { background: #1e8449; }
+  .g-btn-stop { background: #c0392b; } .g-btn-stop:hover { background: #a93226; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #2c3e50; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,.25); z-index: 9999; display: none; max-width: 80vw; }
+  .cfglist { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; align-items: center; }
+  .cfgpill { padding: 5px 14px; border-radius: 8px; border: 1px solid #d5dbe3; cursor: pointer; font-size: 12px; background: #fff; color: #2c3e50; }
+  .cfgpill:hover { background: #f0f4ff; }
+  .cfgpill.on { background: #eaf3fc; border-color: #3498db; color: #3498db; font-weight: 600; }
+  .cfgpill .x { margin-left: 6px; color: #c0392b; font-weight: bold; }
+  .empty { text-align: center; color: #95a5a6; padding: 30px 0; }
+  /* 转发附加配置：子区标题 / 分隔线 / 配置选择器区 / 保存配置 */
+  .sub-title { font-size: 13px; font-weight: 600; color: #2c3e50; margin: 12px 0 8px; padding-left: 8px; border-left: 3px solid #3498db; display: flex; align-items: center; gap: 8px; }
+  .sub-title.promo { border-left-color: #e67e22; }
+  .sub-divider { border: none; border-top: 1px dashed #e3e8ee; margin: 10px 0; }
+  .cfglist { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e3e8ee; align-items: center; }
+  .btn-save { background: #27ae60; color: #fff; border: none; border-radius: 6px; padding: 5px 14px; font-size: 12px; cursor: pointer; }
+  .btn-save:hover { background: #1e8449; }
+  /* 群选择面板（来源/目标，分类 tab + 列表点选） */
+  .pickers { display: flex; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+  .pcard { flex: 1 1 460px; background: #fff; border: 1px solid #e3e8ee; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: hidden; }
+  .pcard-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid #eef1f6; }
+  .pcard-title { font-size: 14px; font-weight: bold; color: #2c3e50; }
+  .pcard-sel { font-size: 12px; color: #27ae60; font-weight: 600; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pcard-sel.empty { color: #95a5a6; font-weight: normal; }
+  .pcard-sel .x { color: #c0392b; cursor: pointer; margin-left: 6px; font-weight: bold; }
+  .pcard-search { padding: 8px 14px; }
+  .pcard-search input { width: 100%; padding: 7px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; }
+  .pcard-search input:focus { outline: none; border-color: #3498db; }
+  .pcard-filters { display: flex; gap: 6px; padding: 0 14px 10px; flex-wrap: wrap; }
+  .pf-tab { padding: 4px 14px; border: 1px solid #d0d7de; border-radius: 16px; background: #fff; color: #57606a; cursor: pointer; font-size: 13px; user-select: none; transition: all .15s; }
+  .pf-tab:hover { background: #f0f4ff; border-color: #8c959f; }
+  .pf-tab.active { background: #3498db; color: #fff; border-color: #3498db; font-weight: 600; }
+  .pf-tab .cnt { font-size: 11px; opacity: .75; margin-left: 4px; }
+  .pcard-list { max-height: 250px; overflow-y: auto; border-top: 1px solid #eef1f6; }
+  .pitem { display: flex; align-items: center; gap: 10px; padding: 9px 14px; cursor: pointer; border-bottom: 1px solid #f3f5f9; transition: background .12s; }
+  .pitem:hover { background: #f0f4ff; }
+  .pitem.on { background: #eaf3fc; box-shadow: inset 3px 0 0 #3498db; }
+  .pitem .iname { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pitem .itype { font-size: 11px; color: #7f8c8d; background: #eef1f6; border-radius: 4px; padding: 1px 7px; white-space: nowrap; }
+  .pitem .istat { font-size: 12px; color: #27ae60; white-space: nowrap; }
+  .pitem .istat.no { color: #bdc3c7; }
+  .pitem .iid { font-size: 11px; color: #bdc3c7; white-space: nowrap; }
+  .pcard-empty { text-align: center; color: #95a5a6; padding: 26px 0; font-size: 13px; }
+  .pcard-foot { padding: 7px 14px; font-size: 12px; color: #7f8c8d; border-top: 1px solid #eef1f6; background: #fafbfc; }
+  /* embed 模式（内嵌到群文件查看器 view3）：隐藏自身页面标题与 tab 导航 */
+  body.embed h1, body.embed .tabs { display: none; }
+  body.embed .wrap { padding: 6px 4px 0; }
+.aggr-sw{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#7f8c8d;cursor:pointer;white-space:nowrap;}
+.aggr-sw input{accent-color:#3498db;cursor:pointer;}
+
+
+/* ===== 任务操作按钮 ===== */
+  .g-btn-mini { background: #3498db; } .g-btn-mini:hover { background: #2f6fb2; }
+  .g-btn-recall { background: #c0392b; } .g-btn-recall:hover { background: #a93226; }
+  .g-btn-retry { background: #27ae60; } .g-btn-retry:hover { background: #1e8449; }
+  .g-btn-del { background: #bdc3c7; } .g-btn-del:hover { background: #95a5a6; }
+  .op{display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+  /* ===== 任务详情弹窗 ===== */
+  #taskMask{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100;align-items:center;justify-content:center;padding:20px;}
+  #taskMask.on{display:flex;}
+  .tmodal{background:#fff;border-radius:12px;width:640px;max-width:100%;max-height:86vh;overflow-y:auto;box-shadow:0 8px 30px rgba(0,0,0,.18);}
+  .tmodal-h{padding:14px 18px;border-bottom:1px solid #ecf0f1;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;}
+  .tmodal-h .t{font-size:15px;font-weight:600;}
+  .tmodal-h .x{cursor:pointer;color:#95a5a6;font-size:18px;padding:0 6px;}
+  .tmodal-h .x:hover{color:#2c3e50;}
+  .tmodal-b{padding:14px 18px;}
+  .sect{margin-bottom:16px;}
+  .sect-t{font-size:12px;color:#7f8c8d;margin-bottom:8px;border-left:3px solid #3498db;padding-left:8px;font-weight:600;}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:13px;}
+  .kv .k{color:#7f8c8d;}
+  .kv .v{word-break:break-all;}
+  .kv .v.mono{font-family:Consolas,monospace;font-size:12px;}
+  .msgids{background:#f8fafc;border:1px solid #e5eaf0;border-radius:6px;padding:8px 10px;font-size:12px;color:#555;max-height:90px;overflow-y:auto;line-height:1.7;}
+  .tmodal-f{padding:12px 18px;border-top:1px solid #ecf0f1;text-align:right;position:sticky;bottom:0;background:#fff;}
+  .tmodal-f button{border:none;border-radius:6px;padding:6px 16px;font-size:13px;cursor:pointer;background:#f2f3f4;color:#555;}
+  /* ===== 跳过/失败明细 ===== */
+  .dl{border:1px solid #e5eaf0;border-radius:8px;overflow:hidden;margin-top:8px;}
+  .dl-item{display:flex;align-items:center;gap:10px;padding:7px 12px;border-top:1px solid #e5eaf0;font-size:12.5px;}
+  .dl-item:first-child{border-top:none;}
+  .dl-item .m{color:#3498db;font-family:Consolas,monospace;flex-shrink:0;min-width:56px;}
+  .dl-item .r{color:#95a5a6;flex:1;word-break:break-all;}
+  .dl-item .r.skip-reason{color:#f39c12;}
+  .dl-item .r.fail-reason{color:#e74c3c;}
+  .btn-retry{margin-left:auto;flex-shrink:0;background:#27ae60;color:#fff;border:none;border-radius:5px;padding:3px 10px;font-size:11.5px;cursor:pointer;}
+  .btn-retry:hover{background:#1e8449;}
+  /* ===== 全选全部 ===== */
+  .sel-row{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#f8fafc;border-bottom:1px solid #e5eaf0;flex-wrap:wrap;}
+  .btn-all{background:#3498db;color:#fff;border:none;border-radius:6px;padding:5px 14px;font-size:12px;cursor:pointer;}
+  .btn-all:hover{background:#2f6fb2;}
+  .btn-all.on{background:#27ae60;}
+  .btn-all:disabled{background:#bdc3c7;cursor:not-allowed;}
+  .sel-info{font-size:12px;color:#7f8c8d;}
+  .btn-dedup{background:#fff;color:#e67e22;border:1px solid #e67e22;border-radius:6px;padding:4px 12px;font-size:12px;cursor:pointer;}
+  .btn-dedup:hover{background:#fdf0e6;}
+  .btn-dedup:disabled{background:#f5f6f7;color:#bdc3c7;border-color:#e0e4e8;cursor:not-allowed;}
+  .sel-info b{color:#3498db;}
+
+/* 监听推广转发记录 */
+.rec-stat { display:flex; gap:18px; margin:10px 0 14px; flex-wrap:wrap; }
+.rec-stat .s { background:#f7f9fb; border:1px solid #e3e8ee; border-radius:8px; padding:8px 18px; text-align:center; }
+.rec-stat .s b { display:block; font-size:20px; }
+.rec-stat .s.run b { color:#3498db; } .rec-stat .s.stop b { color:#95a5a6; }
+.rec-stat .s.fail b { color:#e74c3c; } .rec-stat .s.today b { color:#27ae60; }
+.cap-pill { background:#eef2fb; color:#0969da; border:1px solid #c5d9ea; border-radius:4px; padding:0 6px; font-size:12px; margin-right:4px; }
+.btn-new { background:#3498db; color:#fff; border:none; border-radius:8px; padding:10px 24px; font-size:14px; cursor:pointer; margin-top:6px; }
+.btn-new:hover { background:#2980b9; }
+.btn-new:disabled { background:#bdc3c7; cursor:not-allowed; }
+</style>
+</head>
+<body>
+<div class="topnav">
+  <span class="brand">OpenBot</span>
+  <a class="ntab" href="xzrw">📥 下载任务</a>
+  <a class="ntab" href="qwjcxsm">🔍 群文件查询扫描</a>
+  <a class="ntab" href="tgzf">📤 推广转发</a>
+  <a class="ntab active" href="ztzf">⚡ 监听推广转发</a>
+</div>
+<div class="wrap">
+
+<div id="mtStatusBar">⚠️ <b>MTProto 未登录</b>：请先在 Telegram 私聊机器人发送 <b>/mtlogin</b> 完成登录，才能监听推广转发。</div>
+
+<!-- ===== 来源群 / 目标群 ===== -->
+<div class="pickers">
+  <div class="pcard">
+    <div class="pcard-head"><span class="pcard-title">来源群</span><span class="pcard-sel empty" id="srcSelInfo">未选择</span></div>
+    <div class="pcard-search"><input type="text" id="srcQ" placeholder="🔍 搜索群名 / chat_id..."></div>
+    <div class="pcard-filters" id="srcFilters"></div>
+    <div class="pcard-list" id="srcList"><div class="pcard-empty">加载群列表...</div></div>
+    <div class="pcard-foot" id="srcFoot">共 0 个群，点击选择</div>
+  </div>
+  <div class="pcard">
+    <div class="pcard-head"><span class="pcard-title">→ 目标群</span><span class="pcard-sel empty" id="dstSelInfo">未选择</span></div>
+    <div class="pcard-search"><input type="text" id="dstQ" placeholder="🔍 搜索群名 / chat_id..."></div>
+    <div class="pcard-filters" id="dstFilters"></div>
+    <div class="pcard-list" id="dstList"><div class="pcard-empty">加载群列表...</div></div>
+    <div class="pcard-foot" id="dstFoot">共 0 个群，点击选择</div>
+  </div>
+</div>
+
+<!-- ===== 转发附加配置 ===== -->
+<div class="promo-box">
+  <div class="promo-title">📝 转发附加配置</div>
+
+  <div class="sub-title">① 无转发权限下载后上传</div>
+  <div class="promo-row">
+    <label class="switch"><input type="checkbox" id="swRelay" checked> 无转发权限下载后上传<span class="hint" style="margin-left:4px;">（来源群禁止转发时，自动改为下载再上传）</span></label>
+  </div>
+
+  <div class="sub-title">② 附带文字</div>
+  <div class="promo-mode">
+    <label><input type="radio" name="capMode" value="0" checked> 不附带</label>
+    <label><input type="radio" name="capMode" value="1"> 保留原文字</label>
+    <label><input type="radio" name="capMode" value="2"> 自定义文字</label>
+    <label><input type="radio" name="capMode" value="3"> 原样+追加</label>
+  </div>
+  <div class="promo-row">
+    <textarea id="capText" rows="2" placeholder="自定义附带文字（发到目标群时附加在内容上）" style="display:none;"></textarea>
+  </div>
+  <div class="promo-row">
+    <label class="switch"><input type="checkbox" id="swTag" checked> 附带来源 #标签（转发时自动带上消息里的 #标签）</label>
+  </div>
+  <div class="promo-row">
+    <label class="switch"><input type="checkbox" id="swFilename" checked> 附带文件列表（转发时在标签后自动显示所有文件名）</label>
+  </div>
+  <div class="hint">自定义 = 所有转发内容统一带这段文字；原样+追加 = 内容原文字 + 换行 + 这段文字。</div>
+
+  <div class="sub-title">③ 发送执行者</div>
+  <div class="promo-row">
+    <span>发送执行者</span>
+    <select id="selSendBy">
+      <option value="user" selected>用户账号(user)</option>
+      <option value="bot">机器人(bot)</option>
+    </select>
+    <span class="hint">拉取固定用user；发送可选user/bot（bot=下载后上传，相册仍用user保持相册样式）</span>
+  </div>
+  <div class="promo-row">
+    <label class="switch"><input type="checkbox" id="swSkipDup" checked> 跳过重复（按文件ID去重，已转过的文件不再重复转发）</label>
+  </div>
+
+  <hr class="sub-divider">
+
+  <div class="sub-title" style="border-left-color:#16a085;">④ 转发节奏</div>
+  <div class="promo-row">
+    <span>每条间隔</span><input type="number" id="cfgWait" value="5" min="0" style="width:70px;">
+    <span>秒</span>
+    <span style="margin-left:10px;">随机抖动</span><input type="number" id="cfgRand" value="3" min="0" style="width:70px;">
+    <span>秒</span>
+    <span class="hint" style="margin-left:6px;">每条转发后固定间隔+随机抖动，控速防灌废频道（补扫与监听同用；间隔=0 连续转发）</span>
+  </div>
+
+  <div class="sub-title promo">⑤ 推广插入 <label class="switch" style="font-weight:400;margin-left:8px;"><input type="checkbox" id="swPromo"> 启用推广插入</label></div>
+  <div id="promoBody">
+  <div class="promo-row">
+    <span>每转发</span><input type="number" id="promoEvery" value="5" min="1">
+    <span>条后，插入发送 1 条推广消息</span>
+  </div>
+  <div class="promo-mode">
+    <label><input type="radio" name="promoMode" value="1" checked> 自定义文案</label>
+    <label><input type="radio" name="promoMode" value="0"> 指定内容（群链接 + 消息ID）</label>
+  </div>
+  <div class="promo-row" id="promoTextRow">
+    <textarea id="promoText" rows="2" placeholder="推广文案（发到目标群，支持链接）"></textarea>
+  </div>
+  <div class="promo-row" id="promoPickBox" style="display:none;">
+    <span>群链接 / ID</span>
+    <input type="text" id="promoChat" placeholder="t.me/xxx 或 -100123456789" style="width:220px;">
+    <span>消息 ID</span>
+    <input type="text" id="promoMsg" placeholder="12345" style="width:110px;">
+    <span class="hint">推广内容 = 该群中这条消息（转发时作为推广插入目标群）</span>
+  </div>
+  </div>
+  <div id="promoOff" style="display:none;" class="hint">未启用推广插入，全部为直接转发</div>
+
+  <div class="sub-title" style="border-left-color:#27ae60;">⑥ 启动补扫</div>
+  <div class="promo-row">
+    <label class="switch"><input type="checkbox" id="swStartScan" checked> 启动补扫<span class="hint" style="margin-left:4px;">（bot启动时补扫停机期间来源群漏转的消息：游标续扫+文件ID去重，纯补漏不插推广）</span></label>
+  </div>
+
+  <div style="text-align:right;margin-top:8px;">
+    <button class="btn-new" id="btnNewRule" onclick="saveRule()">➕ 创建监听推广转发规则</button>
+  </div>
+</div>
+
+<!-- ===== 监听推广转发规则 ===== -->
+<div class="promo-box">
+  <div class="promo-title">⑦ 监听推广转发 <span class="hint" style="font-weight:400;">每个配置 = 一条规则 · a→b 唯一</span></div>
+  <div class="rec-stat">
+    <div class="s run"><b id="recStatRun">0</b>运行中</div>
+    <div class="s stop"><b id="recStatStop">0</b>停止</div>
+    <div class="s fail"><b id="recStatFail">0</b>故障</div>
+    <div class="s today"><b id="recStatTotal">0</b>已转</div>
+  </div>
+  <div class="tbl-wrap" style="max-height:320px;">
+  <table>
+    <thead><tr><th>来源群</th><th>→ 目标群</th><th>附带文字</th><th>推广插入</th><th>发送者</th><th>已转</th><th>状态</th><th style="width:190px;">操作</th></tr></thead>
+    <tbody id="ruleTbody"><tr><td colspan="8" class="empty">暂无监听推广转发规则，选好来源/目标后点上方「创建规则」</td></tr></tbody>
+  </table>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+</div>
+
+<!-- ===== 监听转发记录（本规则产生的成功/失败/跳过明细） ===== -->
+<div class="wrap" style="margin-top:16px;">
+  <div class="promo-box">
+    <div class="promo-title">📋 监听转发记录 <span class="hint">（本页规则产生的真实转发记录，可定位失败/跳过）</span></div>
+    <div class="sel-row">
+      <label>规则筛选</label>
+      <select id="apLogCfg" onchange="loadApLogs()"><option value="">全部规则</option></select>
+      <span class="btn-all" onclick="clearApLogs()">🗑 清空记录</span>
+    </div>
+    <div class="tbl-wrap" style="max-height:400px;">
+      <table>
+        <thead><tr><th>时间</th><th>规则</th><th>来源消息</th><th>结果</th><th>原因</th></tr></thead>
+        <tbody id="apLogTbody"><tr><td colspan="5" class="empty">暂无记录</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var _f = window.fetch;
+  window.fetch = function(url, opts){
+    var m = location.pathname.match(/^\/(\d+)(?=\/)/);
+    var pre = m ? '/' + m[1] : '';
+    if (typeof url === 'string' && url.indexOf('/api') === 0) url = pre + url;
+    return _f.call(this, url, opts);
+  };
+})();
+</script>
+<script>
+const GROUPS = [];
+let PICK = { src:{sel:null,sels:[],f:"全部",q:""}, dst:{sel:null,sels:[],f:"全部",q:""} };
+let RULES = [];
+let MT_OK = false;
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* [FIX-20261213-D1] onclick 单引号串里的值要同时转义反斜杠 */
+function jsq(s){ return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display='none',2600); }
+async function api(path, opts){ const r=await fetch(path,opts); const d=await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.error||('HTTP '+r.status)); return d; }
+function grpName(id){ const g=GROUPS.find(x=>String(x.id)===String(id)); return g?(g.name||id):id; }
+function getSrcId(){ return PICK.src.sel ? String(PICK.src.sel.id) : ''; }
+function getDstId(){ return PICK.dst.sel ? String(PICK.dst.sel.id) : ''; }
+function getSrcIds(){ return (PICK.src.sels||[]).map(x=>Number(x.id)); }
+function getDstIds(){ return (PICK.dst.sels||[]).map(x=>Number(x.id)); }
+function normType(t){ const m={群聊:'群聊',群:'群聊',超级群:'群聊',频道:'频道',私聊:'私聊',收藏夹:'收藏夹',机器人:'私聊',用户:'私聊',bot:'私聊'}; return m[t]||t||'其它'; }
+
+function PICK_CNT(){
+  const c={全部:0,群聊:0,频道:0,私聊:0,收藏夹:0};
+  GROUPS.forEach(g=>{ c['全部']++; const t=normType(g.type); if(c[t]!=null) c[t]++; });
+  return c;
+}
+function renderPick(side){
+  const st=PICK[side], cnt=PICK_CNT();
+  let fh='';
+  ['全部','群聊','频道','私聊','收藏夹'].forEach(t=>{
+    fh += '<span class="pf-tab '+(st.f===t?'active':'')+'" onclick="setPickFilter(\''+side+'\',\''+t+'\')">'+t+' <span class="cnt">'+(cnt[t]||0)+'</span></span>';
+  });
+  $(side+'Filters').innerHTML=fh;
+  const q=st.q.trim().toLowerCase();
+  let list=GROUPS.filter(g=>(st.f==='全部'||normType(g.type)===st.f) && (!q||(g.name||'').toLowerCase().includes(q)||String(g.id).includes(q)));
+  const box=$(side+'List');
+  if(!list.length){ box.innerHTML='<div class="pcard-empty">'+(q?'无匹配群':'暂无群')+'</div>'; return; }
+  let h='';
+  const nameCnt={};
+  list.forEach(g=>{ const k=String(g.name||g.id); nameCnt[k]=(nameCnt[k]||0)+1; });
+  list.forEach(g=>{
+    const on=st.sels && st.sels.some(x=>String(x.id)===String(g.id));
+    const dup=nameCnt[String(g.name||g.id)]>1;
+    const nameTag=dup?' <span class="itype" style="color:#e67e22">'+esc(normType(g.type))+'</span>':'';
+    const gname=(g.name||g.id);
+    h += '<div class="pitem '+(on?'on':'')+'" onclick="pickGroup(\''+side+'\','+g.id+',\''+esc(jsq(gname))+'\',\''+esc(jsq(g.type||''))+'\')">'
+      + '<span class="iname">'+esc(gname)+nameTag+'</span>'
+      + '<span class="itype">'+esc(normType(g.type))+'</span>'
+      + '<span class="iid">'+g.id+'</span></div>';
+  });
+  box.innerHTML=h;
+  $(side+'Foot').textContent='共 '+(cnt[st.f]||0)+' 个'+st.f+'，点击选择';
+}
+function setPickFilter(side,f){ PICK[side].f=f; renderPick(side); }
+function pickGroup(side,id,name,type){
+  const st=PICK[side];
+  if(!st.sels) st.sels=[];
+  const i=st.sels.findIndex(x=>String(x.id)===String(id));
+  if(i>=0) st.sels.splice(i,1);
+  else st.sels.push({id:id,name:name,type:type});
+  renderPick(side); renderPickInfo(side);
+}
+function renderPickInfo(side){
+  const st=PICK[side], info=$(side+'SelInfo');
+  if(st.sels && st.sels.length){
+    info.className='pcard-sel';
+    info.innerHTML='已选 '+st.sels.length+' 个：'+st.sels.map(x=>
+      '<span style="display:inline-block;background:#eaf2fb;color:#0969da;border-radius:10px;padding:1px 6px;margin:1px 3px;font-size:11px;cursor:pointer;" onclick="clearOnePick(\''+side+'\','+x.id+')">'+esc(x.name)+' <span class="x">✕</span></span>'
+    ).join('')+' <span style="font-size:11px;color:#7f8c8d;margin-left:4px;cursor:pointer;" onclick="clearPick(\''+side+'\')">清空</span>';
+  } else { info.innerHTML='未选择'; info.className='pcard-sel empty'; }
+}
+function clearOnePick(side,id){
+  const st=PICK[side]; if(!st.sels) return;
+  const i=st.sels.findIndex(x=>String(x.id)===String(id));
+  if(i>=0){ st.sels.splice(i,1); renderPick(side); renderPickInfo(side); }
+}
+function clearPick(side){ PICK[side].sels=[]; renderPick(side); renderPickInfo(side); }
+
+async function loadGroups(){
+  try{
+    const d=await api('/api/groups');
+    (d.groups||[]).forEach(g=>GROUPS.push(g));
+    renderPick('src'); renderPick('dst'); renderPickInfo('src'); renderPickInfo('dst');
+  }catch(e){ toast('群列表加载失败: '+e.message); }
+}
+
+function capMode(){ const el=document.querySelector('input[name=capMode]:checked'); return el?parseInt(el.value):0; }
+function promoMode(){ const el=document.querySelector('input[name=promoMode]:checked'); return el?parseInt(el.value):0; }
+function capText(mode){
+  const t=['不附带','保留原文字','自定义','原样+追加'];
+  let s=t[mode]||'不附带';
+  const chips=[];
+  if($('swTag').checked) chips.push('来源#标签');
+  if($('swFilename').checked) chips.push('文件列表');
+  if(chips.length) s+=' <span style="color:#0969da">['+chips.join('·')+']</span>';
+  return s;
+}
+function promoText(){
+  if(!$('swPromo').checked) return '<span style="color:#95a5a6">关闭</span>';
+  const n=$('promoEvery').value||0;
+  return '每 '+n+' 条插 1'+(promoMode()==0?' (指定内容)':'');
+}
+
+async function saveRule(){
+  const srcs=getSrcIds(), dsts=getDstIds();
+  if(!srcs.length || !dsts.length){ toast('请先选择来源群与目标群'); return; }
+  const btn=$('btnNewRule'); btn.disabled=true;
+  try{
+    const body={ src_ids:srcs, dst_ids:dsts,
+      caption_mode:capMode(), custom_text:(capMode()===2||capMode()===3)?$('capText').value.trim():'',
+      tag:$('swTag').checked?1:0, filename:$('swFilename').checked?1:0,
+      album:1, relay:$('swRelay').checked?1:0, send_by:$('selSendBy').value||'user', skip_dup:$('swSkipDup').checked?1:0, start_scan:$('swStartScan').checked?1:0,
+      wait_sec:parseInt($('cfgWait').value)||0, rand_sec:parseInt($('cfgRand').value)||0,
+      promo_every:$('swPromo').checked?(parseInt($('promoEvery').value)||0):0,
+      promo_mode:promoMode(),
+      promo_text:(promoMode()===1)?$('promoText').value.trim():'',
+      promo_src_chat_id:(promoMode()===0)?($('promoChat').value.trim()||''):'',
+      promo_msg_id:(promoMode()===0)?($('promoMsg').value.trim()||''):'' };
+    const r=await api('/api/auto_promote/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.error) throw new Error(r.error);
+    toast(r.msg || ('✅ 已创建 '+((r.count||1))+' 条规则并自动运行'));
+    await loadRules();
+  }catch(e){ toast('❌ '+e.message); }
+  finally{ btn.disabled=false; }
+}
+
+function statusBadge(s){
+  const map={运行中:['b-run','运行中'],停止:['b-stop','停止'],故障:['b-fail','故障']};
+  const m=map[s]||['b-wait',s];
+  return '<span class="badge '+m[0]+'">'+m[1]+'</span>';
+}
+function renderRules(){
+  const tb=$('ruleTbody');
+  if(!RULES.length){ tb.innerHTML='<tr><td colspan="8" class="empty">暂无监听推广转发规则，选好来源/目标后点上方「创建规则」</td></tr>'; }
+  else tb.innerHTML=RULES.map(r=>{
+    const ops = r.status==='运行中'
+      ? '<span class="g-btn g-btn-stop" onclick="setState('+r.id+',\'stop\')">停止</span>'
+      : '<span class="g-btn g-btn-inc" onclick="setState('+r.id+',\'start\')">启动</span>';
+    return '<tr>'
+      + '<td>'+esc(grpName(r.src_chat_id))+'</td><td>'+esc(grpName(r.dst_chat_id))+'</td>'
+      + '<td>'+capTextForRule(r)+'</td><td>'+promoTextForRule(r)+'</td>'
+      + '<td>'+(r.send_by==='bot'?'<span class="cap-pill" style="color:#7d5fff">bot</span>':'<span class="cap-pill">user</span>')+'</td>'
+      + '<td><b>'+(r.count||0)+'</b> 条</td><td>'+statusBadge(r.status)+'</td>'
+      + '<td><div class="op">'+ops+'<span class="g-btn g-btn-mini" onclick="resetCount('+r.id+')">清0</span><span class="g-btn g-btn-del" onclick="delRule('+r.id+')">删除</span></div></td>'
+      + '</tr>';
+  }).join('');
+  const stat={运行中:0,停止:0,故障:0}; let total=0;
+  RULES.forEach(r=>{ if(stat[r.status]!=null) stat[r.status]++; total+=(r.count||0); });
+  $('recStatRun').textContent=stat['运行中']; $('recStatStop').textContent=stat['停止'];
+  $('recStatFail').textContent=stat['故障']; $('recStatTotal').textContent=total;
+}
+function capTextForRule(r){
+  const t=['不附带','保留原文字','自定义','原样+追加'];
+  let s=t[r.caption_mode]||'不附带';
+  const chips=[];
+  if(r.tag) chips.push('来源#标签');
+  if(r.filename) chips.push('文件列表');
+  if(r.skip_dup) chips.push('跳重');
+  if(chips.length) s+=' <span class="cap-pill">'+chips.join('·')+'</span>';
+  return s;
+}
+function promoTextForRule(r){
+  if(!r.promo_every) return '<span style="color:#95a5a6">关闭</span>';
+  return '每 '+r.promo_every+' 条插 1'+(r.promo_mode==0?' (指定内容)':'');
+}
+async function loadRules(){
+  try{
+    const d=await api('/api/auto_promote/rules');
+    RULES=Array.isArray(d)?d:(d.rules||[]);
+    renderRules();
+    // 表单回填:保存后/刷新后 把第一条(或当前选中)规则的 tag/filename 勾选同步回表单
+    if(RULES.length){
+      const _r=RULES[0];
+      $('swTag').checked=!!_r.tag;
+      $('swFilename').checked=!!_r.filename;
+      $('swSkipDup').checked=!!_r.skip_dup;
+      $('swStartScan').checked=(_r.start_scan===undefined||_r.start_scan===null||_r.start_scan===1);
+      $('selSendBy').value=(_r.send_by==='bot'?'bot':'user');
+      $('cfgWait').value = (_r.wait_sec==null?5:_r.wait_sec);
+      $('cfgRand').value = (_r.rand_sec==null?3:_r.rand_sec);
+    }
+  }catch(e){ toast('规则加载失败: '+e.message); }
+}
+async function setState(id,state){
+  try{ await api('/api/auto_promote/set_state',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id,state:state})}); toast(state==='start'?'✅ 已启动':'⏸ 已停止'); await loadRules(); }
+  catch(e){ toast('❌ '+e.message); }
+}
+async function delRule(id){
+  if(!confirm('删除该监听推广转发规则？')) return;
+  try{ await api('/api/auto_promote/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})}); toast('🗑 已删除'); await loadRules(); }
+  catch(e){ toast('❌ '+e.message); }
+}
+async function resetCount(id){
+  try{ await api('/api/auto_promote/reset_count',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:id})}); await loadRules(); }
+  catch(e){ toast('❌ '+e.message); }
+}
+function checkMt(){
+  fetch('/api/status').then(r=>r.json()).then(d=>{
+    MT_OK=d.mtproto==='connected';
+    $('mtStatusBar').classList.toggle('show',!MT_OK);
+    if(!MT_OK) toast('⚠️ MTProto 未连接');
+  }).catch(()=>{});
+}
+
+['srcQ','dstQ'].forEach(id=>{ $(id).addEventListener('input',function(){ PICK[id.slice(0,3)].q=this.value; renderPick(id.slice(0,3)); }); });
+document.querySelectorAll('input[name=capMode]').forEach(el=>el.addEventListener('change',function(){ const m=capMode(); $('capText').style.display=(m===2||m===3)?'block':'none'; }));
+document.querySelectorAll('input[name=promoMode]').forEach(el=>el.addEventListener('change',function(){ const pm=promoMode(); $('promoPickBox').style.display=(pm===0)?'flex':'none'; $('promoTextRow').style.display=(pm===1)?'block':'none'; }));
+$('swPromo').addEventListener('change',function(){ const on=$('swPromo').checked; $('promoBody').style.display=on?'':'none'; $('promoOff').style.display=on?'none':''; });
+
+(async function init(){
+  // 初始推广显隐（swPromo 默认关闭）
+  $('promoBody').style.display='none'; $('promoOff').style.display='';
+  $('promoTextRow').style.display='block'; $('promoPickBox').style.display='none';
+  await loadGroups();
+  await loadRules();
+  loadApLogs();
+  checkMt();
+  // [FIX-20261213-D4] 三个轮询加"页面可见才拉"，后台标签页不再空转
+  const pollv=(fn,ms)=>setInterval(()=>{ if(document.visibilityState!=='hidden') fn(); },ms);
+  pollv(loadRules,3000);
+  pollv(loadApLogs,3000);
+  pollv(checkMt,8000);
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ loadRules(); loadApLogs(); } });
+})();
+
+// ===== 监听转发记录（本规则产生的成功/失败/跳过明细） =====
+const AP_LOGS = [];
+const AP_RES = {success:'<span class="badge b-done">✅ 成功</span>',fail:'<span class="badge b-fail">❌ 失败</span>',skip:'<span class="badge b-stop">⏭ 跳过</span>'};
+function ruleName(id){ const r=RULES.find(x=>x.id===id); return r?('#'+r.id+' '+((grpName(r.src_chat_id)||r.src_chat_id)+'→'+grpName(r.dst_chat_id)||'')):('#'+id); }
+async function loadApLogs(){
+  try{
+    const cfg = $('apLogCfg').value;
+    const d = await api('/api/auto_promote/logs?limit=200'+(cfg?'&cfg_id='+cfg:''));
+    const logs = d.logs||[]; AP_LOGS.length=0; AP_LOGS.push(...logs);
+    // 填充规则筛选下拉（保留当前选择）
+    const cur = $('apLogCfg').value;
+    let opts='<option value="">全部规则</option>'+RULES.map(r=>'<option value="'+r.id+'"'+(String(r.id)===String(cur)?' selected':'')+'>#'+r.id+' '+esc(grpName(r.src_chat_id)||r.src_chat_id)+'→'+esc(grpName(r.dst_chat_id)||r.dst_chat_id)+'</option>').join('');
+    $('apLogCfg').innerHTML = opts;
+    const tb = $('apLogTbody');
+    if(!logs.length){ tb.innerHTML='<tr><td colspan="5" class="empty">暂无记录</td></tr>'; return; }
+    let h='';
+    logs.forEach(l=>{
+      const btn = l.result==='fail' ? `<button class="btn-retry" onclick="retryAutoLog(${l.id})">↻ 重试</button>` : '';
+      h += `<tr><td class="hint">${esc(l.created_at||'')}</td><td>${esc(ruleName(l.cfg_id))}</td><td class="hint">#${l.src_msg_id||''}</td><td>${AP_RES[l.result]||l.result}</td><td>${esc(l.reason||'—')} ${btn}</td></tr>`;
+    });
+    tb.innerHTML = h;
+  }catch(e){}
+}
+function retryAutoLog(id){
+  const l = AP_LOGS.find(x=>x.id===id); if(!l){ toast('记录不存在'); return; }
+  if(!confirm('重试监听转发失败的来源消息 #'+l.src_msg_id+'？（会创建一条手动转发任务补发）')) return;
+  try{
+    api('/api/promote/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({src_chat_id:l.src_chat_id,dst_chat_id:l.dst_chat_id,msg_ids:[l.src_msg_id],album:1,cfg_id:0})}).then(d=>{
+      if(d.ok){ toast('✅ 已创建补发任务 #'+d.task_id); setTimeout(loadApLogs,1500); } else toast('❌ '+(d.error||'失败'));
+    }).catch(e=>toast('❌ '+e.message));
+  }catch(e){ toast('❌ '+e.message); }
+}
+async function clearApLogs(){
+  if(!confirm('清空监听转发记录？')) return;
+  try{ await api('/api/auto_promote/logs_clear',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})}); toast('🗑 已清空'); loadApLogs(); }
+  catch(e){ toast('❌ '+e.message); }
+}
+
+
+</script>
+</body>
+</html>

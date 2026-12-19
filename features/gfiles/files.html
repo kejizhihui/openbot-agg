@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenBot 群文件查询扫描</title>
+<link rel="stylesheet" href="web_shared.css">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; margin: 0; background: #f5f6fa; color: #2c3e50; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .meta { color: #7f8c8d; font-size: 13px; margin-bottom: 12px; }
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #fff; padding: 12px 14px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
+  .toolbar input, .toolbar select { padding: 7px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; background: #fff; color: #2c3e50; }
+  .toolbar input:focus, .toolbar select:focus { outline: none; border-color: #3498db; }
+  #q { flex: 1; min-width: 160px; }
+  #fsrc { min-width: 180px; }
+  .toolbar label { font-size: 12px; color: #7f8c8d; }
+  .clear-btn { background: #ecf0f1; border: 1px solid #d5dbe3; border-radius: 6px; padding: 7px 12px; cursor: pointer; font-size: 13px; color: #2c3e50; }
+  .clear-btn:hover { background: #dfe6e9; }
+  .stats { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .stat { background: #fff; padding: 8px 16px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); display: flex; flex-direction: column; align-items: center; min-width: 84px; }
+  .stat span { font-size: 12px; color: #7f8c8d; }
+  .stat b { font-size: 19px; }
+  .stat.total b { color: #2c3e50; } .stat.unique b { color: #27ae60; } .stat.dup b { color: #e67e22; } .stat.noid b { color: #95a5a6; } .stat.failed b { color: #c0392b; }
+  .tbl-wrap { background: #fff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: auto; max-height: calc(100vh - 300px); }
+  table { width: 100%; border-collapse: collapse; }
+  th { background: #2c3e50; color: #fff; padding: 10px 12px; text-align: left; font-size: 13px; position: sticky; top: 0; cursor: pointer; user-select: none; white-space: nowrap; }
+  th:hover { background: #34495e; }
+  th .arrow { font-size: 11px; opacity: .8; }
+  td { padding: 8px 12px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: middle; }
+  tbody tr:hover { background: #f0f4ff; }
+  tbody tr.dup { background: #fff3e0; }
+  tbody tr.dup td:first-child { border-left: 4px solid #e67e22; }
+  .fname { max-width: 340px; word-break: break-all; }
+  .failed { color: #c0392b; font-weight: bold; }
+  .done { color: #27ae60; }
+  .downloading { color: #2980b9; }
+  .pending { color: #8e44ad; }
+  .noid { color: #95a5a6; }
+  .src { color: #2980b9; font-size: 12px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; text-decoration: underline dotted; }
+  .src:hover { color: #1a5276; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; }
+  .b-dup { background: #e67e22; color: #fff; }
+  .b-unique { background: #27ae60; color: #fff; }
+.b-invalid { background: #95a5a6; color: #fff; }
+.fname.invalid { color: #95a5a6; font-style: italic; }
+.noid { color: #bdc3c7; }
+tr.inv { background: #fafafa; }
+  .b-noid { background: #bdc3c7; color: #333; }
+  code { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+  .empty { text-align: center; color: #95a5a6; padding: 40px 0; }
+  /* 群详情卡片 */
+  .gcard { background: #fff; border: 2px solid #3498db; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,.12); margin-bottom: 12px; overflow: hidden; }
+  .gcard-head { background: #3498db; color: #fff; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+  .gcard-head button { background: rgba(255,255,255,.25); color: #fff; border: none; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 13px; }
+  .gcard-head button:hover { background: rgba(255,255,255,.4); }
+  .ginfo { width: 100%; border-collapse: collapse; }
+  .ginfo td { padding: 7px 14px; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+  .ginfo td:first-child { width: 90px; color: #7f8c8d; font-weight: bold; background: #fafbfc; }
+  .ginfo .big { font-size: 16px; font-weight: bold; }
+  .g-badge { display: inline-block; padding: 2px 10px; border-radius: 10px; margin-right: 6px; font-size: 12px; color: #fff; }
+  .g-b-blue { background: #3498db; } .g-b-green { background: #27ae60; } .g-b-orange { background: #e67e22; } .g-b-red { background: #c0392b; } .g-b-gray { background: #95a5a6; }
+  /* 群列表操作按钮 */
+  .g-btn { display: inline-block; padding: 3px 10px; border-radius: 6px; margin-right: 6px; font-size: 12px; color: #fff; border: none; cursor: pointer; }
+  .g-btn-open { background: #3498db; } .g-btn-open:hover { background: #2980b9; }
+  .g-btn-inc { background: #27ae60; } .g-btn-inc:hover { background: #1e8449; }
+  .g-btn-full { background: #e67e22; } .g-btn-full:hover { background: #d35400; }
+  .g-btn-scan { background: #9b59b6; } .g-btn-scan:hover { background: #8e44ad; }
+  .g-btn-resume { background: #2ecc71; } .g-btn-resume:hover { background: #27ae60; }
+  .g-btn-stop { background: #e74c3c; } .g-btn-stop:hover { background: #c0392b; }
+  .g-btn-stat { background: #1abc9c; } .g-btn-stat:hover { background: #16a085; }
+  /* Tab 切换 */
+  .tabs { display: flex; gap: 8px; margin: 10px 0 12px; }
+  .tab { padding: 8px 20px; border: 1px solid #d5dbe3; border-radius: 8px; background: #fff; cursor: pointer; font-size: 14px; color: #2c3e50; }
+  .tab:hover { background: #f0f4ff; }
+  .tab.active { background: #3498db; color: #fff; border-color: #3498db; font-weight: bold; }
+  /* 群列表（视图2）卡片容器：固定高度内部滚动（借鉴推广页 pcard） */
+  .gcard-box { background: #fff; border: 1px solid #e3e8ee; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); overflow: hidden; }
+  .gcard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #eef1f6; flex-wrap: wrap; }
+  .gcard-title { font-size: 14px; font-weight: bold; }
+  .gcard-title .cnt { color: #7f8c8d; font-size: 12px; font-weight: normal; }
+  .gcard-head input { flex: 1; max-width: 280px; padding: 5px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; }
+  .gcard-head input:focus { outline: none; border-color: #3498db; }
+  #glist { max-height: 60vh; overflow-y: auto; }
+  .group-actions { display:flex; flex-direction:column; gap:12px; align-items:flex-start; margin-top:12px; padding:5px 0; }
+.group-actions .row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:3px 0; }
+.scan-status { font-size:13px; color:#999; }
+.stat-result { font-size:13px; color:#52c41a; }
+.tag { display:inline-block; padding:2px 8px; border-radius:4px; font-size:12px; }
+.tag-channel { background:#e6f4ff; color:#1677ff; }
+.gitem { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #f3f5f9; cursor: pointer; transition: background .12s; }
+  .gitem:hover { background: #f7f9fc; }
+  .gitem .gidx { width: 30px; color: #9aa4b2; font-size: 12px; text-align: right; flex-shrink: 0; }
+  .gitem .gmain { flex: 1; min-width: 0; }
+  .gitem .gn { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+  .gitem .gn:hover { color: #3498db; }
+  .gitem .gmeta { display: flex; align-items: center; gap: 8px; margin-top: 3px; flex-wrap: wrap; }
+  .gitem .itype { font-size: 11px; color: #7f8c8d; background: #eef1f6; border-radius: 4px; padding: 1px 7px; white-space: nowrap; }
+  .gitem .istat { font-size: 11px; color: #27ae60; white-space: nowrap; }
+  .gitem .istat.no { color: #bdc3c7; }
+  .gitem .iid { font-size: 11px; color: #bdc3c7; white-space: nowrap; }
+  .gitem .grow { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-top: 8px; }
+  .gitem .grow > div { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .gitem .grow-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+.scan-pos { color:#999; font-size:13px; }
+.stat-pos { color:#52c41a; font-size:13px; }
+.gstat { font-size: 11px; color: #555; white-space: nowrap; }
+  .gitem .gstat-pending { color: #e67e22; font-weight: normal; animation: pulse 1.5s infinite; }
+  .gitem .gstat-none { color: #bdc3c7; font-weight: normal; }
+  .gitem .gscan { font-size: 11px; color: #e67e22; font-weight: bold; white-space: nowrap; animation: pulse 1.5s infinite; }
+  .gitem .gprog { font-size: 12px; color: #2980b9; font-weight: bold; white-space: nowrap; }
+  .gitem .gprog-none { color: #95a5a6; font-weight: normal; }
+  .gitem .badges { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; align-items: center; }
+  .gcard-foot { padding: 9px 14px; font-size: 12px; color: #7f8c8d; border-top: 1px solid #eef1f6; background: #fafbfc; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .gcard-foot .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid #d5dbe3; border-top-color: #3498db; border-radius: 50%; animation: rot .7s linear infinite; vertical-align: -1px; margin-right: 6px; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .gcard-foot .more { color: #3498db; cursor: pointer; font-weight: 600; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+  .btn-dl { background: #27ae60; color: #fff; border: none; border-radius: 6px; padding: 5px 12px; cursor: pointer; font-size: 12px; }
+  .btn-dl:hover { background: #1e8449; }
+  .btn-dl:disabled { background: #95a5a6; cursor: not-allowed; }
+  .btn-rescan { background: #3498db; color: #fff; border: none; border-radius: 6px; padding: 4px 12px; cursor: pointer; font-size: 12px; margin-left: 8px; }
+  .scanning { color: #2980b9; font-weight: bold; }
+  .scan-done { color: #27ae60; }
+  .scan-failed { color: #c0392b; }
+  .pager-row td { text-align: center; padding: 12px 8px; background: #f8f9fa; border-top: 2px solid #dee2e6; }
+  .btn-page { background: #3498db; color: #fff; border: none; border-radius: 6px; padding: 6px 16px; cursor: pointer; font-size: 13px; margin: 0 8px; }
+  .btn-page:hover { background: #2980b9; }
+  .btn-page:disabled { background: #bdc3c7; cursor: not-allowed; }
+.btn-page-mini { background: #fff; color: #3498db; border: 1px solid #c5d9ea; border-radius: 6px; padding: 5px 9px; cursor: pointer; font-size: 13px; margin: 0 2px; }
+.btn-page-mini:hover { background: #eef5fb; }
+.btn-page-mini:disabled { background: #3498db; color: #fff; border-color: #3498db; cursor: default; }
+  .page-info { font-size: 13px; color: #555; margin: 0 12px; }
+  /* 筛选标签 */
+  .filter-tabs { display: flex; gap: 6px; margin: 10px 0 12px; flex-wrap: wrap; }
+  .filter-tab { padding: 5px 16px; border: 1px solid #d0d7de; border-radius: 20px; background: #fff; color: #57606a; cursor: pointer; font-size: 13px; transition: all 0.15s; user-select: none; }
+  .filter-tab:hover { background: #f6f8fa; border-color: #8c959f; }
+  .filter-tab.active { background: #0969da; color: #fff; border-color: #0969da; font-weight: 600; }
+  .filter-tab .cnt { font-size: 11px; opacity: 0.7; margin-left: 4px; }
+  /* 详情面板：搜索 + 类别标签 + 排序（V2） */
+  .gf-toolbar { display: flex; gap: 8px; padding: 10px 14px 0; flex-wrap: wrap; align-items: center; }
+  .gf-toolbar input { flex: 1; min-width: 200px; padding: 7px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; background: #fff; color: #2c3e50; }
+  .gf-toolbar input:focus { outline: none; border-color: #3498db; }
+  .gf-toolbar .hint { font-size: 12px; color: #7f8c8d; white-space: nowrap; }
+  .gf-toolbar .aggr-sw { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #555; cursor: pointer; white-space: nowrap; padding: 6px 10px; border: 1px solid #d5dbe3; border-radius: 6px; background: #fff; }
+  .gf-toolbar .aggr-sw input { accent-color: #3498db; margin: 0; min-width: 0; }
+  .gf-tabs { display: flex; gap: 6px; padding: 8px 14px 10px; flex-wrap: wrap; }
+  .gf-tab { padding: 4px 14px; border: 1px solid #d0d7de; border-radius: 16px; background: #fff; color: #57606a; cursor: pointer; font-size: 13px; user-select: none; transition: all .15s; }
+  .gf-tab:hover { background: #f0f4ff; border-color: #8c959f; }
+  .gf-tab.active { background: #3498db; color: #fff; border-color: #3498db; font-weight: 600; }
+  .gf-tab .cnt { font-size: 11px; opacity: .75; margin-left: 4px; }
+  .b-dup { cursor: pointer; }
+  .b-dup:hover { background: #d35400; }
+  #mtStatusBar { display: none; background: #fff0f0; border: 1px solid #e0a0a0; color: #b03030;
+    padding: 10px 14px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; line-height: 1.6; }
+  #mtStatusBar b { font-weight: 700; }
+  /* 自动监听下载（同推广页：一个开关） */
+  .switches { display: flex; gap: 18px; flex-wrap: wrap; padding: 8px 14px; background: #fff; border: 1px solid #e3e8ee; border-top: none; font-size: 13px; }
+  .switch { display: flex; align-items: center; gap: 6px; cursor: pointer; color: #2c3e50; }
+  .switch input { accent-color: #3498db; width: 15px; height: 15px; margin: 0; }
+  /* 下载任务区 */
+  .task-box { background: #fff; border: 1px solid #e3e8ee; border-radius: 10px; margin-top: 14px; overflow: hidden; }
+  .task-title { padding: 10px 14px; font-size: 14px; font-weight: bold; border-bottom: 1px solid #eef1f6; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .task-title .hint { font-weight: normal; }
+  .task-box table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .task-box th { background: #fafbfc; color: #57606a; padding: 8px 12px; text-align: left; font-size: 12px; white-space: nowrap; }
+  .task-box td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+  .t-prog { display: inline-block; vertical-align: middle; width: 90px; height: 6px; background: #eef1f6; border-radius: 3px; overflow: hidden; margin-right: 8px; }
+  .t-prog i { display: block; height: 100%; background: #3498db; }
+  .t-st { font-size: 12px; white-space: nowrap; }
+  .t-st.run { color: #2980b9; } .t-st.done { color: #27ae60; } .t-st.wait { color: #8e44ad; } .t-st.err { color: #c0392b; }
+  .t-op { background: #fff; color: #57606a; border: 1px solid #d5dbe3; border-radius: 5px; padding: 3px 10px; font-size: 12px; cursor: pointer; margin-right: 4px; }
+  .t-op:hover { background: #f0f4ff; }
+  .t-op-del { color: #c0392b; border-color: #e8c4c4; }
+  .t-op-del:hover { background: #fdf0f0; }
+  .t-op-stop { color: #e67e22; border-color: #f0c9a6; }
+  .t-op-stop:hover { background: #fdf6ee; }
+  .t-op-retry { color: #2980b9; border-color: #c5d9ea; }
+  .t-op-retry:hover { background: #f0f6fc; }
+  .gfx-tag { background: #eef2fb; color: #0969da; border: 1px solid #c5d9ea; border-radius: 4px; padding: 0 6px; font-size: 12px; white-space: nowrap; }
+  /* 选择行（全选本页/全选全部/去重/已选计数）— 放在表格上方，同推广转发页 */
+  .sel-row { display: flex !important; align-items: center; gap: 12px; padding: 8px 14px; background: #f8fafc; border-bottom: 1px solid #e5eaf0; flex-wrap: wrap; }
+  .sel-row .gfx-btn { background: #3498db; color: #fff; border: none; border-radius: 6px; padding: 5px 14px; font-size: 12px; margin: 0; white-space: nowrap; }
+  .sel-row .gfx-btn:hover { background: #2f6fb2; }
+  .sel-row .gfx-btn:disabled { background: #bdc3c7; cursor: not-allowed; }
+  .sel-row #gfSelInfo { font-size: 12px; color: #7f8c8d; white-space: nowrap; }
+  /* 任务详情弹窗 */
+  #tdMask { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 999; align-items: center; justify-content: center; }
+  #tdMask.show { display: flex; }
+  .tdmodal { background: #fff; border-radius: 12px; width: 92%; max-width: 640px; box-shadow: 0 12px 40px rgba(0,0,0,.3); overflow: hidden; }
+  .tdmodal-h { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: #2c3e50; color: #fff; font-size: 15px; font-weight: 600; }
+  .tdmodal-h .x { cursor: pointer; font-size: 18px; opacity: .8; padding: 0 4px; }
+  .tdmodal-h .x:hover { opacity: 1; }
+  .tdmodal-b { padding: 14px 16px; max-height: 60vh; overflow: auto; }
+  .tdmodal-f { padding: 12px 16px; border-top: 1px solid #eef1f6; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  /* ===== 扫描速度配置面板（群列表上方） ===== */
+  .speed-card { background:#fff; border:1px solid #e3e8ee; border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,.08); padding:10px 14px; margin-bottom:12px; }
+  .speed-head { display:flex; align-items:center; justify-content:space-between; cursor:pointer; user-select:none; }
+  .speed-title { font-size:14px; font-weight:bold; color:#2c3e50; display:flex; align-items:center; gap:8px; }
+  .speed-toggle { font-size:12px; color:#3498db; }
+  .speed-body { display:none; margin-top:12px; }
+  .speed-body.open { display:block; }
+  .speed-grid { display:flex; gap:20px; flex-wrap:wrap; }
+  .speed-group { flex:1; min-width:210px; }
+  .speed-group h4 { font-size:12.5px; color:#7f8c8d; margin:0 0 8px; font-weight:600; }
+  .speed-row { display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+  .speed-row label { font-size:12.5px; color:#2c3e50; width:80px; flex-shrink:0; }
+  .speed-row input[type=range] { flex:1; min-width:110px; accent-color:#3498db; }
+  .speed-row input[type=number] { width:66px; padding:4px 6px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px; color:#2c3e50; background:#fff; }
+  .speed-row .sv { font-size:13px; color:#3498db; font-weight:600; width:28px; text-align:right; font-variant-numeric:tabular-nums; }
+  .speed-row .su { font-size:12px; color:#7f8c8d; }
+  .speed-switch { display:flex; align-items:center; gap:8px; margin-bottom:10px; cursor:pointer; user-select:none; }
+  .speed-switch input { width:16px; height:16px; accent-color:#3498db; }
+  .speed-switch span { font-size:12.5px; color:#2c3e50; }
+  .speed-est { display:flex; gap:12px; align-items:stretch; flex-wrap:wrap; background:#f7f9fc; border:1px solid #e3e8ee; border-radius:8px; padding:10px 12px; margin-top:4px; }
+  .speed-est .se-in { flex:1; min-width:150px; }
+  .speed-est .se-in label { display:block; font-size:11.5px; color:#7f8c8d; margin-bottom:4px; }
+  .speed-est .se-in input { width:100%; padding:6px 8px; border:1px solid #d5dbe3; border-radius:6px; font-size:14px; color:#2c3e50; background:#fff; }
+  .speed-est .se-out { flex:1; min-width:150px; display:flex; flex-direction:column; justify-content:center; }
+  .speed-est .se-out .big { font-size:24px; font-weight:bold; color:#3498db; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .speed-est .se-out .u { font-size:11.5px; color:#7f8c8d; }
+  .speed-foot { display:flex; align-items:center; justify-content:flex-end; gap:12px; margin-top:12px; }
+  .speed-msg { font-size:12.5px; color:#27ae60; }
+  .speed-save { background:#3498db; color:#fff; border:none; border-radius:6px; padding:7px 18px; cursor:pointer; font-size:13px; font-weight:600; }
+  .speed-save:hover { background:#2980b9; }
+</style>
+</head>
+<body>
+<div class="topnav">
+  <span class="brand">OpenBot</span>
+  <a class="ntab" href="xzrw">📥 下载任务</a>
+  <a class="ntab active" href="qwjcxsm">🔍 群文件查询扫描</a>
+  <a class="ntab" href="tgzf">📤 推广转发</a> <a class="ntab" href="ztzf">⚡ 自动推广转发</a>
+</div>
+<div class="wrap">
+<div id="mtStatusBar">⚠️ <b>MTProto 未登录</b>：请先在 Telegram 私聊机器人发送 <b>/mtlogin</b> 完成登录，才能扫描群文件。登录后刷新此页即可。</div>
+<div id="view2">
+<div class="toolbar">
+  <button class="clear-btn" id="syncBtn" onclick="syncGroupsOnly()">🔄 更新群列表</button>
+  <button class="clear-btn" id="allStatBtn" onclick="scanAllGroupStats()">📊 更新群文件统计</button>
+</div>
+<div class="speed-card" id="speedCard">
+  <div class="speed-head" onclick="toggleSpeed()">
+    <span class="speed-title">⚙️ 扫描速度配置</span>
+    <span class="speed-toggle" id="speedToggle">展开 ▾</span>
+  </div>
+  <div class="speed-body" id="speedBody">
+    <div class="speed-grid">
+      <div class="speed-group">
+        <h4>常规限速</h4>
+        <div class="speed-row">
+          <label>每 N 条停顿</label>
+          <input type="range" id="spRateEvery" min="5" max="200" step="5">
+          <input type="number" id="spRateEveryN" min="5" max="200" step="5">
+          <span class="sv" id="spRateEveryV">20</span><span class="su">条</span>
+        </div>
+        <div class="speed-row">
+          <label>停顿时长</label>
+          <input type="range" id="spRateSleep" min="1" max="30" step="1">
+          <input type="number" id="spRateSleepN" min="1" max="30" step="1">
+          <span class="sv" id="spRateSleepV">3</span><span class="su">秒</span>
+        </div>
+        <div class="speed-row">
+          <label>进度刷新频率</label>
+          <input type="range" id="spLogEvery" min="10" max="5000" step="10">
+          <input type="number" id="spLogEveryN" min="10" max="5000" step="10">
+          <span class="sv" id="spLogEveryV">500</span><span class="su">条/行</span>
+        </div>
+      </div>
+      <div class="speed-group">
+        <h4>长扫描加重停顿</h4>
+        <div class="speed-switch"><input type="checkbox" id="spHeavyOn"><span>启用长扫描加重停顿</span></div>
+        <div class="speed-row">
+          <label>每 N 条加重</label>
+          <input type="range" id="spHeavyEvery" min="50" max="2000" step="50">
+          <input type="number" id="spHeavyEveryN" min="50" max="2000" step="50">
+          <span class="sv" id="spHeavyEveryV">100</span><span class="su">条</span>
+        </div>
+        <div class="speed-row">
+          <label>加重时长</label>
+          <input type="range" id="spHeavySleep" min="1" max="60" step="1">
+          <input type="number" id="spHeavySleepN" min="1" max="60" step="1">
+          <span class="sv" id="spHeavySleepV">8</span><span class="su">秒</span>
+        </div>
+      </div>
+    </div>
+    <div class="speed-est">
+      <div class="se-in"><label>预计扫描条数</label><input type="number" id="spEstCount" value="24651" min="0"></div>
+      <div class="se-out"><div class="big" id="spEstTime">--</div><div class="u">预计总耗时（含停顿）</div></div>
+    </div>
+    <div class="speed-foot">
+      <span class="speed-msg" id="spMsg"></span>
+      <button class="speed-save" id="spSave" onclick="saveScanSpeed()">保存配置</button>
+    </div>
+  </div>
+</div>
+<div class="gcard-box">
+  <div class="gcard-head">
+    <span class="gcard-title">群列表 <span class="cnt" id="gheadCnt">已加载 0 / 0</span></span>
+    <input id="gq" type="text" placeholder="🔍 搜索群名 / chat_id..." oninput="renderGroups()">
+  </div>
+  <div class="filter-tabs" id="filterTabs">
+    <span class="filter-tab active" data-filter="all" onclick="setFilter('all',this)">全部 <span class="cnt" id="fc_all">0</span></span>
+    <span class="filter-tab" data-filter="group" onclick="setFilter('group',this)">👥 群聊 <span class="cnt" id="fc_group">0</span></span>
+    <span class="filter-tab" data-filter="channel" onclick="setFilter('channel',this)">📢 频道 <span class="cnt" id="fc_channel">0</span></span>
+    <span class="filter-tab" data-filter="user" onclick="setFilter('user',this)">💬 私聊 <span class="cnt" id="fc_user">0</span></span>
+    <span class="filter-tab" data-filter="saved" onclick="setFilter('saved',this)">⭐ 收藏夹 <span class="cnt" id="fc_saved">0</span></span>
+  </div>
+  <p class="meta" id="gstatus" style="padding:8px 14px 0;margin:0;">加载群列表...</p>
+  <div id="glist"></div>
+  <div class="gcard-foot" id="gfoot"></div>
+</div>
+<div id="gfWrap" style="display:none">
+  <div id="gfHead"></div>
+  <div class="sel-row">
+    <button class="gfx-btn" id="gfAllAllBtn" onclick="gfAllAll()">☑ 全选全部 0 条</button>
+    <button class="gfx-btn" id="gfDedupBtn" onclick="gfDedupSel()" disabled>♻ 去除重复</button>
+    <span id="gfSelInfo">已选 0 条 · 跨页保留</span>
+  </div>
+  <div class="tbl-wrap" style="overflow:auto; max-height:calc(100vh - 300px);">
+  <table class="gfx-tbl">
+  <thead><tr>
+    <th class="cbox"><input type="checkbox" id="gfAllBox" onchange="gfAllToggle(this)"></th>
+    <th class="n">#</th><th>类型</th><th>内容</th><th>文件ID</th><th>消息ID</th>
+    <th onclick="setGSort('size')">大小 <span class="arrow" id="gar_size"></span></th>
+    <th onclick="setGSort('dup')">状态 <span class="arrow" id="gar_dup"></span></th>
+    <th>对话ID</th><th>操作</th>
+  </tr></thead>
+  <tbody id="gftbody"></tbody>
+  </table>
+  </div>
+  <div class="gfx-foot">
+    <button class="gfx-go" id="gfGo" onclick="dlSelected()" disabled>⬇️ 开始下载<span class="n" id="gfGoN">0</span></button>
+  </div>
+  <!-- 下载任务区（2 秒轮询，真实任务） -->
+  <div class="task-box">
+    <div class="task-title">⑤ 下载任务 <span class="hint">2 秒自动刷新 · 含监听任务（🔁 监听中）</span></div>
+    <table>
+      <thead><tr><th style="width:46px;">任务</th><th>状态</th><th>来源群</th><th>文件</th><th>进度</th><th>结果</th><th style="width:190px;">操作</th></tr></thead>
+      <tbody id="taskTbody"><tr><td colspan="7" class="empty" style="padding:20px 0;">加载任务中...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<!-- 任务详情弹窗 -->
+<div id="tdMask" onclick="if(event.target===this)closeTd()">
+  <div class="tdmodal">
+    <div class="tdmodal-h"><span id="tdTitle">任务详情</span><span class="x" onclick="closeTd()">✕</span></div>
+    <div class="tdmodal-b" id="tdBody"></div>
+    <div class="tdmodal-f" id="tdFoot"></div>
+  </div>
+</div>
+<!-- 群详情弹窗（视图2） -->
+<div id="gdetail2" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,.5); z-index:999; display:none; align-items:center; justify-content:center;">
+  <div class="gcard" style="max-width:520px; width:90%;">
+    <div class="gcard-head"><span id="gd2_title">群详情</span><button onclick="closeGroupDetail2()">✕ 关闭</button></div>
+    <div id="gd2_body" style="padding:14px;"></div>
+  </div>
+</div>
+</div><!-- /view2 -->
+</div>
+<script>
+(function(){
+  var _f = window.fetch;
+  window.fetch = function(url, opts){
+    var m = location.pathname.match(/^\/(\d+)(?=\/)/);
+    var pre = m ? '/' + m[1] : '';
+    if (typeof url === 'string' && url.indexOf('/api') === 0) url = pre + url;
+    return _f.call(this, url, opts);
+  };
+})();
+</script>
+<script src="web_shared.js"></script>
+<script>
+function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function toast(msg, type) {
+  var t = document.getElementById("gfToast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "gfToast";
+    t.style.cssText = "position:fixed;left:50%;bottom:34px;transform:translateX(-50%);background:#1c2430;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;z-index:99999;box-shadow:0 4px 16px rgba(0,0,0,.35);max-width:82%;white-space:nowrap;display:none;";
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.background = type === "err" ? "#b42318" : type === "ok" ? "#1e7f4f" : "#1c2430";
+  t.style.display = "block";
+  clearTimeout(t._timer);
+  t._timer = setTimeout(function () { t.style.display = "none"; }, 3500);
+}
+function fmtSize(b) {
+  if (!b) return "0 B";
+  var u = ["B", "KB", "MB", "GB", "TB"], i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (b >= 100 ? b.toFixed(0) : b.toFixed(1)) + " " + u[i];
+}
+
+
+/* ===================== 视图2：群文件查询扫描 ===================== */
+var GROUPS_ALL = [], GFFILES = [], GF_REQ = null, GF_CHAT_ID = null;
+var GF_STAT_ING = {};          // 统计中的群 gid -> true（触发5秒刷新重渲染；出结果后自动移除）
+var GF_STAT_BATCH_TOTAL = 0;   // 批量"更新群文件统计"时的目标群数（0=非批量）
+var GF_PAGE = 1, GF_PAGE_SIZE = 100, GF_TOTAL = 0, GF_STATS = {photo:0,video:0,audio:0,other:0};
+var GF_FILTER = "all";
+var GF_Q = "", GF_KIND = "all", GF_SORT = { key: "", dir: 1 };
+// 统一列表：搜索字段胶囊（方案B）+ 勾选状态
+var GF_FIELDS = new Set(["all"]);
+var GF_SEL = new Set();
+var GF_AGGR = false; // 聚合下载开关状态（翻页/重建后保留）
+
+var _groupRefreshTimer = null;
+
+function loadGroups(silent) {
+  // silent=true：5 秒自动轮询的静默刷新——不闪状态文字（群数量只在“刷新频道列表”同步后变化），
+  // 但群行的扫描状态/统计数照常更新
+  if (!silent) document.getElementById("gstatus").textContent = "🔄 正在刷新群列表...";
+  fetch("/api/groups").then(function (r) { return r.json(); }).then(function (d) {
+    if (d.error) { if (!silent) document.getElementById("gstatus").textContent = "❌ " + d.error; return; }
+    var prevLen = GROUPS_ALL.length;
+    GROUPS_ALL = d.groups;
+    if (!silent) document.getElementById("gstatus").textContent =
+      "共 " + GROUPS_ALL.length + " 个群聊（点击群 → 扫描并查看该群文件）";
+    // 更新筛选标签各类型数量
+    var cnt = { all: GROUPS_ALL.length, group: 0, channel: 0, user: 0, saved: 0 };
+    GROUPS_ALL.forEach(function (g) {
+      var t = g.type || "";
+      if (t === "群") cnt.group++;
+      else if (t === "频道") cnt.channel++;
+      else if (t === "用户") cnt.user++;
+      else if (t === "收藏夹") cnt.saved++;
+    });
+    document.getElementById("fc_all").textContent = cnt.all;
+    document.getElementById("fc_group").textContent = cnt.group;
+    document.getElementById("fc_channel").textContent = cnt.channel;
+    document.getElementById("fc_user").textContent = cnt.user;
+    document.getElementById("fc_saved").textContent = cnt.saved;
+    // 统计中标记收敛：已出结果的群定点更新其统计单元格（不重建列表，避免滚动跳动）
+    updateStatCells();
+    // 静默轮询且群数量未变：不重建列表（避免滚动位置跳动；扫描进度由 pollRequest 单独刷新）
+    if (!silent || GROUPS_ALL.length !== prevLen) renderGroups();
+  }).catch(function (e) {
+    if (!silent) document.getElementById("gstatus").textContent = "❌ 群列表加载失败: " + e;
+  });
+}
+
+function syncGroupsOnly() {
+  var statusEl = document.getElementById("gstatus");
+  statusEl.textContent = "🔄 正在从 Telegram 同步最新群列表...";
+  fetch("/api/sync_dialogs").then(function (r) { return r.json(); }).then(function (d) {
+    if (d.error) { statusEl.textContent = "❌ " + d.error; return; }
+    var tries = 0;
+    var t = setInterval(function () {
+      tries++;
+      fetch("/api/requests?id=" + d.id).then(function (r) { return r.json(); }).then(function (s) {
+        if (s.status === 2) {
+          clearInterval(t);
+          statusEl.textContent = "✅ 群列表同步完成";
+          loadGroups(true);
+        } else if (s.status === 3) {
+          clearInterval(t);
+          statusEl.textContent = "❌ " + (s.result || "同步失败");
+        } else if (tries > 90) {
+          clearInterval(t);
+          statusEl.textContent = "⚠️ 同步超时";
+        }
+      }).catch(function(e){});
+    }, 1000);
+  }).catch(function(e){ statusEl.textContent = "❌ " + e.message; });
+}
+
+// —— 单群统计：与单点"📊统计"按钮共用同一份逻辑，两种入口行为完全一致 ——
+function groupIndexById(gid) {
+  for (var j = 0; j < GROUPS_ALL.length; j++) {
+    if (String(GROUPS_ALL[j].id) === String(gid)) return j;
+  }
+  return -1;
+}
+function groupRowByIndex(idx) {
+  return document.querySelector('.gitem[data-index="' + idx + '"]');
+}
+// 定点更新统计结果：只改对应群行的统计单元格，不重建整个列表（避免滚动位置跳动）
+function updateStatCells() {
+  var ingKeys = Object.keys(GF_STAT_ING);
+  for (var ii = 0; ii < ingKeys.length; ii++) {
+    var gid = ingKeys[ii];
+    var grp = GROUPS_ALL.find(function (x) { return String(x.id) === gid; });
+    if (!grp) { delete GF_STAT_ING[gid]; continue; }
+    // 该群是否有新的统计请求仍在处理中（重统计时旧数据还在，需等新统计完成才算数）
+    var stPending = grp.req_type === "scan_group_stats" && (grp.req_status === 0 || grp.req_status === 1);
+    if (grp.has_stats && !stPending) {
+      delete GF_STAT_ING[gid];
+      var idx = groupIndexById(gid);
+      var rw = idx >= 0 ? groupRowByIndex(idx) : null;
+      var sp = rw ? rw.querySelector('.stat-pos') : null;
+      if (sp) {
+        if (grp.tg_total > 0) {
+          sp.textContent = '🖼️图' + Number(grp.tg_photo).toLocaleString() + ' 🎬视' + Number(grp.tg_video).toLocaleString() + ' 📁文' + Number(grp.tg_file);
+        } else {
+          sp.textContent = '🖼图0 🎬视0 📁文0';
+        }
+      }
+    }
+  }
+  if (GF_STAT_BATCH_TOTAL > 0 && Object.keys(GF_STAT_ING).length === 0) {
+    GF_STAT_BATCH_TOTAL = 0;
+    var sEl = document.getElementById("gstatus");
+    if (sEl) sEl.textContent = "📊 全部统计完成";
+    var bBtn = document.getElementById("allStatBtn");
+    if (bBtn) { bBtn.disabled = false; bBtn.textContent = "📊 更新群文件统计"; }
+  }
+}
+
+function statOneGroup(gid, btn) {
+  // 定位该群行的右侧统计区(.stat-pos)
+  var idx = groupIndexById(gid);
+  var row = idx >= 0 ? groupRowByIndex(idx) : null;
+  var statEl = row ? row.querySelector('.stat-pos') : null;
+  var oldBtn = btn ? btn.textContent : '';
+  if (btn) btn.textContent = "⏳统计中";
+  if (statEl) statEl.textContent = '⏳ 正在统计图片/视频/文件数量...';
+  GF_STAT_ING[String(gid)] = true;  // 标记统计中，5秒自动刷新会在出结果后重渲染显示
+  fetch('/api/scan_one_stat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: gid }) })
+    .then(function (r) { return r.json(); }).then(function (d) {
+      if (d.ok) {
+        // 无需轮询：结果由面板每5秒自动刷新显示（统计中的群显示"统计中"，完成后显示图N/视N/文N，0则图0视0文0）
+        if (btn) btn.textContent = "📊统计";
+      } else {
+        delete GF_STAT_ING[String(gid)];
+        if (btn) btn.textContent = "❌失败";
+        if (statEl) statEl.textContent = "❌ 统计失败";
+        setTimeout(function () { if (btn) btn.textContent = oldBtn; }, 2000);
+      }
+    }).catch(function () {
+      delete GF_STAT_ING[String(gid)];
+      if (btn) btn.textContent = "❌失败";
+      if (statEl) statEl.textContent = "❌ 统计失败";
+      setTimeout(function () { if (btn) btn.textContent = oldBtn; }, 2000);
+    });
+}
+
+function scanAllGroupStats() {
+  var btn = document.getElementById("allStatBtn");
+  btn.disabled = true;
+  btn.textContent = "⏳ 统计中...";
+  var statusEl = document.getElementById("gstatus");
+  var groups = (typeof GROUPS_ALL !== "undefined" ? GROUPS_ALL : []) || [];
+  var valid = [];
+  for (var vi = 0; vi < groups.length; vi++) {
+    if (groups[vi] && groups[vi].id) valid.push(groups[vi]);
+  }
+  if (!valid.length) {
+    statusEl.textContent = "⚠️ 群列表为空，请先加载群列表";
+    btn.disabled = false; btn.textContent = "📊 更新群文件统计";
+    return;
+  }
+  statusEl.textContent = "📊 正在逐个统计 " + valid.length + " 个群...";
+  // 一次性批量请求：后端把全部群统计排队（等价于逐个点📊统计，但只发1个请求）
+  valid.forEach(function (g) {
+    GF_STAT_ING[String(g.id)] = true;
+    var idx = groupIndexById(g.id);
+    var rw = idx >= 0 ? groupRowByIndex(idx) : null;
+    var sp = rw ? rw.querySelector('.stat-pos') : null;
+    if (sp) sp.textContent = '⏳ 正在统计图片/视频/文件数量...';
+  });
+  GF_STAT_BATCH_TOTAL = valid.length;
+  fetch("/api/scan_all_stats", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })
+    .then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ok) {
+        statusEl.textContent = "❌ 批量统计请求失败";
+        GF_STAT_BATCH_TOTAL = 0;
+        GF_STAT_ING = {};
+        btn.disabled = false; btn.textContent = "📊 更新群文件统计";
+      }
+    }).catch(function () {});
+  // 一次性兜底：8分钟后仍未全部出结果则强制恢复按钮
+  setTimeout(function () {
+    GF_STAT_BATCH_TOTAL = 0;
+    if (statusEl) statusEl.textContent = "📊 统计结束（个别群可能未出结果）";
+    btn.disabled = false; btn.textContent = "📊 更新群文件统计";
+  }, 480000);
+}
+function syncAndRefreshGroups() {
+  // 点"刷新频道列表"：先写同步请求让 bot 从 Telegram 拉最新对话，完成后再重读库显示
+  var statusEl = document.getElementById("gstatus");
+  statusEl.textContent = "🔄 正在从 Telegram 同步对话列表（bot 需在运行）...";
+  fetch("/api/sync_dialogs").then(function (r) { return r.json(); }).then(function (d) {
+    if (d.error) { statusEl.textContent = "❌ " + d.error; return; }
+    var tries = 0;
+    var t = setInterval(function () {
+      tries++;
+      fetch("/api/requests?id=" + d.id).then(function (r) { return r.json(); }).then(function (s) {
+        if (s.status === 2) {
+          clearInterval(t);
+          statusEl.textContent = "✅ " + (s.result || "同步完成");
+          loadGroups();
+        } else if (s.status === 3) {
+          clearInterval(t);
+          statusEl.textContent = "❌ " + (s.result || "同步失败");
+        } else if (tries > 90) {
+          clearInterval(t);
+          statusEl.textContent = "⚠️ 同步超时（3分钟），请确认 bot 正在运行后重试";
+        }
+      }).catch(function () {});
+    }, 2000);
+  }).catch(function (e) {
+    statusEl.textContent = "❌ 发起同步失败: " + e;
+  });
+}
+
+/* ===== 群列表：滚动加载（固定高度容器内分批渲染，每批 50 条） ===== */
+var G_SHOWN = 0, G_BATCH = 100000, G_BUSY = false;  // render all at once
+
+function groupSlice() {
+  var q = document.getElementById("gq").value.trim().toLowerCase();
+  var list = [];
+  GROUPS_ALL.forEach(function (g, idx) {
+    if (q) {
+      var hit = (g.name || "").toLowerCase().indexOf(q) >= 0 || String(g.id).indexOf(q) >= 0;
+      if (!hit) return;
+    }
+    // 类型筛选（全部/群聊/频道/私聊/收藏夹）
+    if (GF_FILTER !== "all") {
+      var t = g.type || "";
+      if (GF_FILTER === "group" && t !== "群") return;
+      if (GF_FILTER === "channel" && t !== "频道") return;
+      if (GF_FILTER === "user" && t !== "用户") return;
+      if (GF_FILTER === "saved" && t !== "收藏夹") return;
+    }
+    list.push({ g: g, idx: idx });
+  });
+  return list;
+}
+
+function renderGroups() {
+  G_SHOWN = 0;
+  document.getElementById("glist").innerHTML = "";
+  renderGroupBatch();
+}
+
+function renderGroupBatch() {
+  if (G_BUSY) return;
+  var list = groupSlice();
+  if (!list.length) {
+    document.getElementById("glist").innerHTML = '<div class="empty" style="padding:30px 0;">📭 没有匹配的群聊</div>';
+    updateGroupFoot(0);
+    return;
+  }
+  if (G_SHOWN >= list.length) { updateGroupFoot(list.length); return; }
+  G_BUSY = true;
+  var frag = document.createDocumentFragment();
+  var end = Math.min(G_SHOWN + G_BATCH, list.length);
+  for (var k = G_SHOWN; k < end; k++) {
+    var item = list[k], g = item.g, i = item.idx;
+    // 仅真正"扫描"请求（scan/scan_inc）才算扫描进度；统计请求(scan_group_stats)走独立的"统计中"样式，不混用扫描的"排队中"
+    var isScanning = (g.req_type === "scan" || g.req_type === "scan_inc") && (g.req_status === 0 || g.req_status === 1);
+    var isStatsPending = (g.req_type === "scan_group_stats") && (g.req_status === 0 || g.req_status === 1);
+    // 按钮（data-action 用于事件委托，避免5秒刷新重建DOM后内联onclick失效）
+    var openBtn = '<button class="g-btn g-btn-open" data-action="open" data-index="' + i + '">打开</button>'
+;
+    var statBtn = '<button class="g-btn g-btn-stat" data-action="stat_one" data-index="' + i + '" title="仅统计该群的文件数量，不下载文件">📊统计</button>';
+    var scanBtns;
+    if (isScanning) {
+      scanBtns = '<button class="g-btn g-btn-stop" data-action="scan_stop" data-index="' + i + '" title="停止该群扫描（停后可点绿色继续接着扫）">⏹ 停止扫描</button>';
+    } else if (g.scanned) {
+      scanBtns = '<button class="g-btn g-btn-resume" data-action="scan_resume" data-index="' + i + '" title="接着上次没扫完的继续，不清空">▶ 继续扫描</button>'
+        + '<button class="g-btn g-btn-inc" data-action="scan_inc" data-index="' + i + '">增量扫描</button>'
+        + '<button class="g-btn g-btn-full" data-action="scan_full" data-index="' + i + '" title="清空旧缓存，从头重扫">重新扫描</button>';
+    } else {
+      scanBtns = '<button class="g-btn g-btn-scan" data-action="scan" data-index="' + i + '">扫描</button>';
+    }
+    // 中间：扫描/已读取状态（只放扫描相关内容；统计反馈在右侧统计区，与"📊统计"按钮位置一致）
+    var middle;
+    var isScanReq = (g.req_type === "scan" || g.req_type === "scan_inc");
+    if (isScanning) {
+      var progText = g.req_result && g.req_result !== "处理中" ? g.req_result : "排队中...";
+      middle = '<span class="gscan" id="gscan_' + String(g.id) + '">⏳ ' + esc(progText) + '</span>';
+    } else if (isScanReq && g.req_result) {
+      middle = '<span class="gprog" title="' + esc(g.req_result) + '">' + esc(g.req_result) + '</span>';
+    } else if (g.scanned_count > 0) {
+      middle = '<span class="gprog">已读取 ' + Number(g.scanned_count).toLocaleString() + '</span>';
+    } else {
+      middle = '<span class="gscan-status">未扫描</span>';
+    }
+    // 右侧：统计区（与"📊统计"按钮反馈位置一致：统计中 → 完成后显示分类数量）
+    var statRight;
+    if (isStatsPending) {
+      statRight = '<span class="gstat gstat-pending">⏳ 统计中...</span>';
+    } else if (g.has_stats && g.tg_total > 0) {
+      var parts = [];
+      if (g.tg_photo > 0) parts.push("🖼️图" + Number(g.tg_photo).toLocaleString());
+      if (g.tg_video > 0) parts.push("🎬视" + Number(g.tg_video).toLocaleString());
+      if (g.tg_audio > 0) parts.push("🎵音" + Number(g.tg_audio).toLocaleString());
+      if (g.tg_file > 0) parts.push("📁文" + Number(g.tg_file).toLocaleString());
+      statRight = '<span class="gstat" title="图片/视频/音频/文件（Telegram统计）">' + parts.join(" ") + '</span>';
+    } else if (g.has_stats) {
+      // 已统计但数量全为0
+      statRight = '<span class="gstat" title="Telegram统计">🖼图0 🎬视0 📁文0</span>';
+    } else if (g.scanned && g.scanned_count > 0) {
+      var sparts = [];
+      if (g.scanned_photo > 0) sparts.push("🖼️图" + Number(g.scanned_photo).toLocaleString());
+      if (g.scanned_video > 0) sparts.push("🎬视" + Number(g.scanned_video).toLocaleString());
+      if (g.scanned_audio > 0) sparts.push("🎵音" + Number(g.scanned_audio).toLocaleString());
+      if (g.scanned_other > 0) sparts.push("📁文" + Number(g.scanned_other).toLocaleString());
+      statRight = '<span class="gstat" title="已扫描文件分类">' + sparts.join(" ") + '</span>';
+    } else {
+      statRight = '<span class="gstat gstat-none">未统计</span>';
+    }
+    var typeLabel = ({ "群": "群聊", "频道": "频道", "用户": "私聊", "收藏夹": "收藏夹" })[g.type] || g.type || "未知";
+    var scannedTxt = g.scanned ? '<span class="istat">✓ 已扫描</span>' : '<span class="istat no">未扫描</span>';
+    var el = document.createElement("div");
+    el.className = "gitem";
+    el.setAttribute("data-action", "detail");
+    el.setAttribute("data-index", i);
+    el.innerHTML =
+      '<div class="gidx">' + (k + 1) + '</div>' +
+      '<div class="gmain">' +
+        '<div class="gn" title="点击查看群详情">' + esc(g.name || ('群 ' + g.id)) + '</div>' +
+        '<div class="gmeta"><span class="tag tag-channel">' + esc(typeLabel) + '</span>' +
+        '<span style="font-size:12px;color:#8c8c8c;margin-left:5px">ID:' + esc(g.id) + '</span></div>' +
+      '</div>' +
+      '<div class="grow">' +
+        '<div class="grow-row"><span class="scan-pos" style="font-size:13px;color:#666">' + middle + '</span><span style="color:#722ed1;font-size:12px;display:inline-block;width:85px;text-align:left"></span>' + scanBtns + openBtn + '</div>' +
+        '<div class="grow-row"><span class="stat-pos" style="font-size:13px;color:#52c41a">' + (statRight || '未统计') + '</span><span style="color:#52c41a;font-size:12px;display:inline-block;width:85px;text-align:left"></span>' + statBtn + '</div>' +
+      '</div>';
+    frag.appendChild(el);
+  }
+  document.getElementById("glist").appendChild(frag);
+  G_SHOWN = end;
+  G_BUSY = false;
+  updateGroupFoot(list.length);
+}
+
+function updateGroupFoot(total) {
+  document.getElementById("gheadCnt").textContent = "已加载 " + G_SHOWN + " / " + total;
+  var foot = document.getElementById("gfoot");
+  if (total === 0) {
+    foot.innerHTML = "没有匹配的群聊";
+  } else if (G_SHOWN >= total) {
+    foot.innerHTML = "已显示全部 " + total + " 个群聊（点击群 → 扫描并查看该群文件）";
+  } else {
+    foot.innerHTML = '<span><span class="spin"></span>已加载 ' + G_SHOWN + ' / ' + total + ' 条</span>' +
+      '<span class="more" onclick="renderGroupBatch()">点击加载更多 ↓</span>';
+  }
+}
+
+// 容器内滚动：滚近底部自动加载下一批
+document.getElementById("glist").addEventListener("scroll", function () {
+  var el = document.getElementById("glist");
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 120) renderGroupBatch();
+});
+
+// 事件委托：所有按钮点击统一处理（5秒刷新重建DOM不影响）
+document.getElementById("glist").addEventListener("click", function (e) {
+  var target = e.target.closest("[data-action]");
+  if (!target) return;
+  var action = target.dataset.action;
+  var idx = parseInt(target.dataset.index);
+  if (action === "open") { clickGroup(idx); }
+  else if (action === "scan_inc") { scanGroup(e, idx, 1); }
+  else if (action === "scan_full") { scanGroup(e, idx, 0); }
+  else if (action === "scan_resume") { scanGroup(e, idx, 2); }
+  else if (action === "scan_stop") { stopScan(e, idx); }
+  else if (action === "scan") { scanGroup(e, idx, 0); }
+  else if (action === "detail") { showGroupDetail2(idx); }
+  else if (action === "stat_one") {
+    let g = GROUPS_ALL[idx];
+    if (g) { statOneGroup(g.id, target); }
+  }
+});
+
+function setFilter(f, el) {
+  GF_FILTER = f;
+  document.querySelectorAll(".filter-tab").forEach(function (t) { t.classList.remove("active"); });
+  if (el) el.classList.add("active");
+  renderGroups();
+}
+
+function resetGroupView() {
+  document.getElementById("gq").value = "";
+  renderGroups();
+}
+
+function closeGroupDetail2() {
+  document.getElementById("gdetail2").style.display = "none";
+}
+
+function showGroupDetail2(i) {
+  // 点击群名称 → 显示群详情（不直接打开文件列表）
+  var g = GROUPS_ALL[i];
+  var dlg = document.getElementById("gdetail2");
+  dlg.style.display = "flex";
+  document.getElementById("gd2_title").innerHTML = "📌 " + esc(g.name);
+  document.getElementById("gd2_body").innerHTML =
+    '<table class="ginfo">' +
+    '<tr><td>群名</td><td class="big">' + esc(g.name) + '</td></tr>' +
+    '<tr><td>chat_id</td><td><code>' + esc(g.id) + '</code></td></tr>' +
+    '<tr><td>类型</td><td>' + esc(g.type || "未知") + '</td></tr>' +
+    '<tr><td>扫描状态</td><td>' + (g.scanned ? '<span class="g-badge g-b-green">已扫描</span>' : '<span class="g-badge g-b-orange">未扫描</span>') + '</td></tr>' +
+    '<tr><td>已缓存文件</td><td class="big">' + (g.file_count || 0) + ' 个</td></tr>' +
+    '<tr><td colspan="2" style="color:#7f8c8d;font-size:12px;">正在读取分类统计...</td></tr>' +
+    '</table>';
+  // 读取该群详细统计（图片/视频/其它/最近扫描时间）
+  fetch("/api/group_files?chat_id=" + encodeURIComponent(g.id))
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d.error || !d.files) {
+        document.getElementById("gd2_body").innerHTML +=
+          '<div style="color:#c0392b;margin-top:8px;">读取失败: ' + esc(d.error || "无数据") + '</div>';
+        return;
+      }
+      var st = d.stats || { photo: 0, video: 0, other: 0 };
+      var lastScan = "";
+      if (d.files && d.files.length) {
+        lastScan = d.files[0].scanned_at || "";
+      }
+      document.getElementById("gd2_body").innerHTML =
+        '<table class="ginfo">' +
+        '<tr><td>群名</td><td class="big">' + esc(g.name) + '</td></tr>' +
+        '<tr><td>chat_id</td><td><code>' + esc(g.id) + '</code></td></tr>' +
+        '<tr><td>类型</td><td>' + esc(g.type || "未知") + '</td></tr>' +
+        '<tr><td>扫描状态</td><td>' + (g.scanned ? '<span class="g-badge g-b-green">已扫描</span>' : '<span class="g-badge g-b-orange">未扫描</span>') + '</td></tr>' +
+        '<tr><td>文件总数</td><td class="big">' + (d.count || 0) + ' 个</td></tr>' +
+        '<tr><td>🖼️ 图片</td><td class="big">' + st.photo + '</td><td>🎬 视频</td><td class="big">' + st.video + '</td><td>📁 其它</td><td class="big">' + st.other + '</td></tr>' +
+        (lastScan ? '<tr><td>最近扫描</td><td>' + esc(lastScan) + '</td></tr>' : '') +
+        '</table>' +
+        '<div style="margin-top:10px; display:flex; gap:8px;">' +
+        '<button class="g-btn g-btn-open" onclick="closeGroupDetail2();clickGroup(' + i + ')">📂 打开文件列表</button>' +
+        (g.scanned
+          ? '<button class="g-btn g-btn-inc" onclick="closeGroupDetail2();scanGroup(event,' + i + ',1)">🔄 增量扫描</button>'
+            + '<button class="g-btn g-btn-resume" onclick="closeGroupDetail2();scanGroup(event,' + i + ',2)">▶ 继续扫描</button>'
+            + '<button class="g-btn g-btn-full" onclick="closeGroupDetail2();scanGroup(event,' + i + ',0)">🔄 重新扫描</button>'
+          : '<button class="g-btn g-btn-scan" onclick="closeGroupDetail2();scanGroup(event,' + i + ',0)">🔍 开始扫描</button>') +
+        '</div>';
+    }).catch(function (e) {
+      document.getElementById("gd2_body").innerHTML +=
+        '<div style="color:#c0392b;margin-top:8px;">读取失败: ' + esc(e) + '</div>';
+    });
+}
+
+function stopScan(e, i) {
+  var g = GROUPS_ALL[i];
+  if (!g) return;
+  if (e && e.target) {
+    e.target.innerHTML = "⏹ 正在停止...";
+    e.target.disabled = true;
+  }
+  fetch("/api/scan_stop?chat_id=" + encodeURIComponent(g.id))
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (e && e.target) {
+        e.target.innerHTML = "✅ 已停止";
+        setTimeout(function () { e.target.disabled = false; }, 1500);
+      }
+    })
+    .catch(function () {
+      if (e && e.target) { e.target.innerHTML = "⏹ 停止扫描"; e.target.disabled = false; }
+    });
+}
+
+
+function scanGroup(e, i, modeNum) {
+  // modeNum: 0=重新扫描(full,force=1 强制清空) / 1=增量扫描(incremental) / 2=继续扫描(full,force=0 断点续扫)
+  var mode, force, modeLabel;
+  if (modeNum === 1) { mode = "incremental"; force = 0; modeLabel = "增量扫描"; }
+  else if (modeNum === 2) { mode = "full"; force = 0; modeLabel = "继续扫描"; }
+  else { mode = "full"; force = 1; modeLabel = "重新扫描"; }
+  var g = GROUPS_ALL[i];
+  if (e && e.target) {
+    e.target.innerHTML = "⏳ 扫描中...";
+    e.target.disabled = true;
+    e.target.style.opacity = "0.6";
+    // 直接在当前行扫描反馈位置显示进度，不跳转不弹文件区
+    var row = e.target.closest('.gitem');
+    if(row){
+      var scanPos = row.querySelector('.scan-pos');
+      if(scanPos){
+        scanPos.textContent = "⏳ 正在" + modeLabel + "...";
+      }
+    }
+  }
+  GFFILES = [];
+  GF_REQ = null;
+  GF_CHAT_ID = g.id;
+  fetch("/api/scan?chat_id=" + encodeURIComponent(g.id) + "&chat_name=" + encodeURIComponent(g.name) + "&mode=" + mode + "&force=" + force)
+    .then(function (r) { return r.json(); })
+    .then(function (s) {
+      if (s.error) {
+        if(row) row.querySelector('.scan-pos').textContent = "❌ " + s.error;
+        return;
+      }
+      GF_REQ = s.id;
+      // 轮询进度，直接更新当前行
+      var pollT = setInterval(function(){
+        fetch("/api/requests?id=" + s.id).then(r=>r.json()).then(d=>{
+          if(row && row.querySelector('.scan-pos')){
+            if(d.status === 2){
+              clearInterval(pollT);
+              row.querySelector('.scan-pos').textContent = "✅ 扫描完成";
+              e.target.innerHTML = "重新扫描";
+              e.target.disabled = false;
+              e.target.style.opacity = "1";
+            } else if(d.status === 3){
+              clearInterval(pollT);
+              row.querySelector('.scan-pos').textContent = "❌ " + (d.error||"扫描失败");
+              e.target.innerHTML = "扫描";
+              e.target.disabled = false;
+              e.target.style.opacity = "1";
+            } else {
+              var progText = d.result || "扫描中...";
+              row.querySelector('.scan-pos').textContent = "⏳ " + progText;
+            }
+          }
+        });
+      }, 1500);
+    }).catch(function (err) {
+      if(row) row.querySelector('.scan-pos').textContent = "❌ 发起失败";
+    });
+}
+
+function getGroupCount(i) {
+  // 获取群媒体分类统计（Telegram count 接口，不遍历消息，几秒完成）
+  var g = GROUPS_ALL[i];
+  fetch("/api/get_count?chat_id=" + encodeURIComponent(g.id) + "&chat_name=" + encodeURIComponent(g.name))
+    .then(function (r) { return r.json(); })
+    .then(function (s) {
+      if (s.error) { alert("获取统计失败: " + s.error); return; }
+      // 轮询请求状态，完成后刷新群列表
+      var t = setInterval(function () {
+        fetch("/api/requests?id=" + s.id).then(function (r) { return r.json(); }).then(function (d) {
+          if (d.status === 2) {
+            clearInterval(t);
+            loadGroups(true);  // 静默刷新显示统计，不闪文字
+          } else if (d.status === 3) {
+            clearInterval(t);
+            alert("统计失败: " + (d.result || ""));
+          }
+        });
+      }, 2000);
+    }).catch(function (e) { alert("获取统计失败: " + e); });
+}
+
+function clickGroup(i) {
+  var g = GROUPS_ALL[i];
+  GF_CHAT_ID = g.id;
+  GF_PAGE = 1;
+  GF_Q = ""; GF_KIND = "all"; GF_SORT = { key: "", dir: 1 };
+  GF_SEL.clear();  // 切群：清空上一个群的选择
+  var wrap = document.getElementById("gfWrap");
+  wrap.style.display = "block";
+  document.getElementById("gfHead").innerHTML =
+    '<div class="gcard"><div class="gcard-head"><span>📌 ' + esc(g.name) +
+    '</span><button onclick="closeGf()">✕ 关闭</button></div></div>';
+  document.getElementById("gftbody").innerHTML =
+    '<tr><td colspan="10" class="empty scanning">⏳ 正在读取该群文件...</td></tr>';
+  GFFILES = [];
+  GF_REQ = null;
+  loadGroupPage(1, g);
+}
+
+function loadGroupPage(page, g) {
+  if (!g) { g = GROUPS_ALL.find(function (x) { return String(x.id) === String(GF_CHAT_ID); }); }
+  if (!g) return;
+  GF_PAGE = page;
+  fetch("/api/group_files?chat_id=" + encodeURIComponent(g.id) + "&page=" + page + "&page_size=" + GF_PAGE_SIZE
+    + "&q=" + encodeURIComponent(GF_Q) + "&kind=" + encodeURIComponent(GF_KIND)
+    + "&search_field=" + encodeURIComponent([...GF_FIELDS].join(","))
+    + "&sort=" + encodeURIComponent(GF_SORT.key) + "&order=" + (GF_SORT.dir > 0 ? "asc" : "desc"))
+    .then(function (r) { return r.json(); }).then(function (d) {
+    if (d.error) { showGfError(d.error); return; }
+    GFFILES = d.files || [];
+    GF_TOTAL = d.total || 0;
+    GF_STATS = d.stats || {photo:0, video:0, audio:0, other:0};
+    if (GFFILES.length) { renderGroupFiles(); return; }
+    // 空结果也更新提示行（显示 0 / 筛选后总数），避免残留旧值
+    var h0 = document.getElementById("gfhint");
+    if (h0) h0.textContent = "显示 0 / " + Number(d.total || 0).toLocaleString() + " 条";
+    if (d.req_status === "done") {
+      showGfEmpty("该群扫描完成但没有找到文件");
+      return;
+    }
+    if (d.req_status === "failed") {
+      showGfError("上次扫描失败: " + d.req_result);
+      return;
+    }
+    if (d.req_status === "pending" || d.req_status === "running") {
+      pollRequest(d.req_id, g);
+      return;
+    }
+    // 未扫描过 → 发起扫描
+    document.getElementById("gftbody").innerHTML =
+      '<tr><td colspan="10" class="empty scanning">🔍 正在扫描该群文件（大群可能需要几十秒）...</td></tr>';
+    fetch("/api/scan?chat_id=" + encodeURIComponent(g.id) + "&chat_name=" + encodeURIComponent(g.name))
+      .then(function (r) { return r.json(); }).then(function (s) {
+        if (s.error) { showGfError(s.error); return; }
+        GF_REQ = s.id;
+        pollRequest(s.id, g);
+      }).catch(function (e) { showGfError("发起扫描失败: " + e); });
+  }).catch(function (e) { showGfError("读取失败: " + e); });
+}
+
+function pollRequest(reqId, g) {
+  var tries = 0;
+  var t = setInterval(function () {
+    tries++;
+    fetch("/api/requests?id=" + reqId).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.status === 2) {
+        clearInterval(t);
+        document.getElementById("gftbody").innerHTML =
+          '<tr><td colspan="10" class="empty scan-done">✅ ' + esc(d.result || "完成") + '</td></tr>';
+        // 刷新群列表，让该群"已扫描"标记立即更新
+        loadGroups(true);  // 静默刷新群列表，不闪文字
+        // 扫描完成后加载第1页
+        GF_PAGE = 1;
+        loadGroupPage(1, g);
+      } else if (d.status === 3) {
+        clearInterval(t);
+        showGfError("❌ " + esc(d.result || "失败"));
+      } else {
+        // 处理中：实时显示扫描进度（识别到多少 / 总数 百分比）
+        var prog = d.result && d.result !== "处理中" ? " " + esc(d.result) : "";
+        document.getElementById("gftbody").innerHTML =
+          '<tr><td colspan="10" class="empty scanning">⏳ 扫描进行中' + prog + '...</td></tr>';
+        // 同步更新群列表该行进度（与底部一致，不动其他行）
+        var rowEl = document.getElementById("gscan_" + String(g.id));
+        if (rowEl) {
+          rowEl.textContent = "⏳ " + (d.result && d.result !== "处理中" ? d.result : "排队中...");
+        }
+        if (tries > 90) {
+          clearInterval(t);
+          showGfError("⏱️ 请求超时，请稍后重试");
+        }
+      }
+    }).catch(function () {
+      if (tries > 90) { clearInterval(t); showGfError("⏱️ 轮询失败，请重试"); }
+    });
+  }, 2000);
+}
+
+function renderGroupFiles() {
+  var head = document.getElementById("gfHead");
+  var gf = GFFILES[0] || {};
+  var gObj = GROUPS_ALL.find(function (x) { return String(x.id) === String(GF_CHAT_ID); });
+  var chatName = (gf.chat_name || (gObj && gObj.name) || "");
+  var st = GF_STATS || { photo: 0, video: 0, audio: 0, other: 0 };
+  head.innerHTML =
+    '<div class="gcard"><div class="gcard-head"><span>📌 ' +
+    esc(chatName) +
+    (gf.chat_id ? ' <code>(' + esc(gf.chat_id) + ')</code>' : '') +
+    '</span><button onclick="closeGf()">✕ 关闭</button></div>' +
+    '<div class="gf-toolbar">' +
+    '<input id="gfq" type="text" placeholder="🔍 搜索本群文件（文件名 / 文件ID / 消息ID / 标签 / 对话ID）" value="' + esc(GF_Q) + '">' +
+    '<label class="aggr-sw" title="开启后：同一相册（媒体组）勾选一个即整组勾选，下载时整组入队"><input type="checkbox" id="swAggrDl"' + (GF_AGGR ? ' checked' : '') + ' onchange="GF_AGGR=this.checked"> 聚合下载</label>' +
+    '<span class="hint" id="gfhint"></span>' +
+    '</div>' +
+    '<div class="gfx-caps">' + gfx.renderCaps({ fields: ["all", "name", "doc", "msg", "tag", "chat"], active: GF_FIELDS, onField: "gfField" }) + '</div>' +
+    '<div class="gf-tabs">' +
+    '<span class="gf-tab' + (GF_KIND === "all" ? " active" : "") + '" onclick="setGKind(\'all\')">全部 <span class="cnt" id="gk_all">0</span></span>' +
+    '<span class="gf-tab' + (GF_KIND === "photo" ? " active" : "") + '" onclick="setGKind(\'photo\')">🖼️ 图片 <span class="cnt" id="gk_photo">0</span></span>' +
+    '<span class="gf-tab' + (GF_KIND === "video" ? " active" : "") + '" onclick="setGKind(\'video\')">🎬 视频 <span class="cnt" id="gk_video">0</span></span>' +
+    '<span class="gf-tab' + (GF_KIND === "audio" ? " active" : "") + '" onclick="setGKind(\'audio\')">🎵 音乐 <span class="cnt" id="gk_audio">0</span></span>' +
+    '<span class="gf-tab' + (GF_KIND === "other" ? " active" : "") + '" onclick="setGKind(\'other\')">📁 其它 <span class="cnt" id="gk_other">0</span></span>' +
+    '<span class="gf-tab' + (GF_KIND === "invalid" ? " active" : "") + '" onclick="setGKind(\'invalid\')">⚠️ 失效 <span class="cnt" id="gk_invalid">0</span></span>' +
+    '</div></div>';
+  document.getElementById("gk_all").textContent = Number((st.photo || 0) + (st.video || 0) + (st.audio || 0) + (st.other || 0)).toLocaleString();
+  document.getElementById("gk_photo").textContent = Number(st.photo || 0).toLocaleString();
+  document.getElementById("gk_video").textContent = Number(st.video || 0).toLocaleString();
+  document.getElementById("gk_audio").textContent = Number(st.audio || 0).toLocaleString();
+  document.getElementById("gk_other").textContent = Number(st.other || 0).toLocaleString();
+  document.getElementById("gk_invalid").textContent = Number(st.invalid || 0).toLocaleString();
+  // 搜索框监听（每次重建后重新绑定）
+  document.getElementById("gfq").addEventListener("input", function () {
+    GF_Q = this.value.trim().toLowerCase();
+    GF_PAGE = 1;
+    GF_SEL.clear();  // 筛选变化：清空旧选择，避免残留累加
+    loadGroupPage(1);
+  });
+  // 排序箭头 + 提示
+  document.getElementById("gar_size").textContent = GF_SORT.key === "size" ? (GF_SORT.dir > 0 ? "▲" : "▼") : "";
+  document.getElementById("gar_dup").textContent = GF_SORT.key === "dup" ? (GF_SORT.dir > 0 ? "▲" : "▼") : "";
+  document.getElementById("gfhint").textContent =
+    "显示 " + GFFILES.length + " / " + Number(GF_TOTAL || 0).toLocaleString() + " 条";
+  // 统一列渲染（共享组件；操作=下载）
+  var rowsHtml = gfx.renderRows({
+    page: GF_PAGE, pageSize: GF_PAGE_SIZE, files: GFFILES,
+    sel: GF_SEL, kw: GF_Q, action: "download",
+    onCheckExpr: function (k) { return "gfRow(" + k + ", this)"; },
+    onActionExpr: function (k) { return "dlFile(" + k + ")"; },
+    onDupClick: "filterDup",
+    emptyText: "该群没有匹配的文件"
+  });
+  // 分页（统一组件）+ 页码跳转
+  var totalPages = Math.max(1, Math.ceil(GF_TOTAL / GF_PAGE_SIZE));
+  var pagerHtml = gfx.renderPager({ page: GF_PAGE, total: GF_TOTAL, pageSize: GF_PAGE_SIZE, onPage: "loadGroupPage" });
+  rowsHtml += '<tr class="pager-row"><td colspan="10">' + pagerHtml +
+    '<input id="gfJump" type="number" min="1" max="' + totalPages + '" placeholder="页码" class="gfx-pjump">' +
+    '<button class="gfx-page" onclick="jumpPage()">跳转</button>' +
+    '</td></tr>';
+  document.getElementById("gftbody").innerHTML = rowsHtml;
+  gfSelFoot();
+}
+
+// ===== 统一列表：字段胶囊 / 勾选 / 批量下载 =====
+function gfField(el) {
+  var f = el.getAttribute("data-f");
+  if (f === "all") { GF_FIELDS.clear(); GF_FIELDS.add("all"); }
+  else {
+    if (GF_FIELDS.has(f)) { GF_FIELDS.delete(f); if (!GF_FIELDS.size) GF_FIELDS.add("all"); }
+    else { GF_FIELDS.delete("all"); GF_FIELDS.add(f); }
+  }
+  document.querySelectorAll("#gfHead .gfx-caps .gfx-cap").forEach(function (t) {
+    t.classList.toggle("active", GF_FIELDS.has(t.getAttribute("data-f")));
+  });
+  GF_PAGE = 1;
+  GF_SEL.clear();  // 搜索字段变化：清空旧选择
+  loadGroupPage(1);
+}
+function gfRow(key, el) {
+  var sw = document.getElementById("swAggrDl");
+  var f = null;
+  for (var i = 0; i < GFFILES.length; i++) {
+    if (String(GFFILES[i].msg_id) === String(key)) { f = GFFILES[i]; break; }
+  }
+  if (sw && sw.checked && f && f.grouped_id) {
+    // 聚合模式：同一相册（grouped_id）整组勾选/取消（跨页——从后端按组查询全部成员）
+    aggrSelect(f.grouped_id, el.checked, key);
+    return;
+  }
+  if (el.checked) GF_SEL.add(key); else GF_SEL.delete(key);
+  var tr = el.closest("tr");
+  if (tr) tr.classList.toggle("sel", el.checked);
+  gfSelFoot();
+}
+function aggrSelect(groupedId, checked, currentKey) {
+  // 跨页聚合：按 grouped_id 查该组全部有效文件，全部加入/移出勾选（不依赖当前页数组）
+  fetch("/api/group_files?chat_id=" + encodeURIComponent(GF_CHAT_ID) + "&grouped_id=" + encodeURIComponent(groupedId))
+    .then(function (r) { return r.json(); }).then(function (d) {
+      var files = d.files || [];
+      if (!files.length) {
+        // 组查询空/失败：至少处理当前文件本身，避免勾选无响应
+        if (currentKey != null) {
+          if (checked) GF_SEL.add(currentKey); else GF_SEL.delete(currentKey);
+          var curBox = document.querySelector('#gftbody input[data-msg="' + currentKey + '"]');
+          if (curBox) curBox.checked = checked;
+        }
+        gfSelFoot();
+        return;
+      }
+      files.forEach(function (x) {
+        if (x.invalid) return;
+        var mid = Number(x.msg_id);
+        if (checked) GF_SEL.add(mid); else GF_SEL.delete(mid);
+        var box = document.querySelector('#gftbody input[data-msg="' + x.msg_id + '"]');
+        if (box) box.checked = checked;
+      });
+      gfSelFoot();
+      toast((checked ? "✅ 已聚合勾选 " : "已取消聚合勾选 ") + files.length + " 个同组文件（跨页）", checked ? "ok" : "");
+    }).catch(function () {
+      if (currentKey != null) {
+        if (checked) GF_SEL.add(currentKey); else GF_SEL.delete(currentKey);
+      }
+      gfSelFoot();
+    });
+}
+function gfAllToggle(cb) {
+  document.querySelectorAll("#gftbody input[type=checkbox]").forEach(function (c) {
+    var k = Number(c.getAttribute("data-msg"));
+    c.checked = cb.checked;
+    if (cb.checked) GF_SEL.add(k); else GF_SEL.delete(k);
+  });
+  gfSelFoot();
+}
+function gfAllPage() {
+  var boxes = document.querySelectorAll("#gftbody input[type=checkbox]");
+  var allOn = boxes.length > 0 && Array.prototype.every.call(boxes, function (c) { return c.checked; });
+  if (allOn) {
+    GF_SEL.clear();
+    Array.prototype.forEach.call(boxes, function (c) { c.checked = false; });
+  } else {
+    Array.prototype.forEach.call(boxes, function (c) {
+      c.checked = true;
+      GF_SEL.add(Number(c.getAttribute("data-msg")));
+    });
+  }
+  gfSelFoot();
+}
+/* 全选全部：跨页选中当前筛选条件下的所有有效文件（后端 all_ids=1，不受分页限制） */
+function gfAllAll() {
+  if (!GF_CHAT_ID) { toast("请先选择来源群"); return; }
+  var g = GROUPS_ALL.find(function (x) { return String(x.id) === String(GF_CHAT_ID); });
+  if (!g) { toast("群信息不存在"); return; }
+  var url = "/api/group_files?chat_id=" + encodeURIComponent(g.id)
+    + "&all_ids=1"
+    + "&q=" + encodeURIComponent(GF_Q)
+    + "&kind=" + encodeURIComponent(GF_KIND)
+    + "&search_field=" + encodeURIComponent([...GF_FIELDS].join(","));
+  fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+    if (d.error) { toast("❌ " + d.error); return; }
+    var ids = d.all_ids || [];
+    if (!ids.length) { toast("当前筛选下没有可勾选的有效文件"); return; }
+    // 已全选当前筛选全部 → 再点取消当前筛选的选择（对齐推广转发页）
+    var idSet = new Set(ids.map(function (id) { return Number(id); }));
+    var allOn = true;
+    idSet.forEach(function (id) { if (!GF_SEL.has(id)) allOn = false; });
+    if (allOn) {
+      idSet.forEach(function (id) { GF_SEL.delete(id); });
+      toast("已取消全选 " + ids.length + " 条");
+    } else {
+      // 替换语义：清空旧选择后全选当前筛选全部（避免历史残留累加成错误数字）
+      GF_SEL.clear();
+      idSet.forEach(function (id) { GF_SEL.add(id); });
+      toast("✅ 已全选全部 " + ids.length + " 个有效文件（跨页保留）");
+    }
+    renderGroupFiles();
+    gfSelFoot();
+  }).catch(function (e) { toast("❌ " + e.message); });
+}
+/* 去除重复：按文件 ID（document_id）去重，保留最早一条（后端 dedup=1） */
+function gfDedupSel() {
+  if (!GF_CHAT_ID) { toast("请先选择来源群"); return; }
+  if (!GF_SEL.size) { toast("请先勾选要下载的条目"); return; }
+  var g = GROUPS_ALL.find(function (x) { return String(x.id) === String(GF_CHAT_ID); });
+  if (!g) { toast("群信息不存在"); return; }
+  var url = "/api/group_files?chat_id=" + encodeURIComponent(g.id)
+    + "&dedup=1"
+    + "&q=" + encodeURIComponent(GF_Q)
+    + "&kind=" + encodeURIComponent(GF_KIND)
+    + "&search_field=" + encodeURIComponent([...GF_FIELDS].join(","));
+  fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+    if (d.error) { toast("❌ " + d.error); return; }
+    var keep = new Set(d.dedup_ids || []);
+    if (!keep.size) { toast("没有可去重的数据"); return; }
+    var before = GF_SEL.size;
+    [...GF_SEL].forEach(function (mid) { if (!keep.has(Number(mid))) GF_SEL.delete(mid); });
+    var removed = before - GF_SEL.size;
+    renderGroupFiles();
+    gfSelFoot();
+    toast(removed > 0 ? "✅ 已去除 " + removed + " 个重复文件，剩余 " + GF_SEL.size + " 条"
+                      : "✅ 无重复（当前 " + GF_SEL.size + " 条）");
+  }).catch(function (e) { toast("❌ " + e.message); });
+}
+function gfSelFoot() {
+  var n = GF_SEL.size;
+  var boxes = document.querySelectorAll("#gftbody input[type=checkbox]");
+  var info = document.getElementById("gfSelInfo");
+  var go = document.getElementById("gfGo");
+  var goN = document.getElementById("gfGoN");
+  var allAllBtn = document.getElementById("gfAllAllBtn");
+  var dedupBtn = document.getElementById("gfDedupBtn");
+  var allBox = document.getElementById("gfAllBox");
+  if (info) info.textContent = "已选 " + n + " 条 · 跨页保留";
+  if (goN) goN.textContent = n;
+  if (go) go.disabled = n === 0;
+  if (allAllBtn) allAllBtn.textContent = "☑ 全选全部 " + (GF_TOTAL || 0) + " 条";
+  if (dedupBtn) dedupBtn.disabled = n === 0;
+  if (allBox) {
+    var pageOn = boxes.length > 0 && Array.prototype.every.call(boxes, function (c) { return c.checked; });
+    var anyOn = boxes.length > 0 && Array.prototype.some.call(boxes, function (c) { return c.checked; });
+    allBox.checked = pageOn;
+    allBox.indeterminate = boxes.length > 0 && !pageOn && anyOn;
+  }
+}
+function dlSelected() {
+  if (!GF_SEL.size) return;
+  // 批量下载：勾选多个文件 → 一次提交 msg_id 列表 → 1 个任务（一个详情，明细列出全部勾选文件，跨页保留）
+  var msgIds = [];
+  GF_SEL.forEach(function (k) { msgIds.push(k); });
+  var chatName = "";
+  if (GFFILES.length) chatName = GFFILES[0].chat_name || "";
+  var go = document.getElementById("gfGo");
+  if (go) { go.disabled = true; go.textContent = "⏳ 入队中..."; }
+  fetch("/api/download_batch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: GF_CHAT_ID, chat_name: chatName, msg_ids: msgIds })
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (go) { go.disabled = false; go.textContent = "⬇️ 开始下载"; }
+    if (d.error) { toast("❌ " + d.error, "err"); return; }
+    GF_SEL.clear();
+    gfSelFoot();
+    toast("✅ 已提交批量下载 " + (d.count || msgIds.length) + " 个文件（1 个任务）", "ok");
+    pollDownload(d.id, null, function (m, ok) { toast(m, ok ? "ok" : "err"); });
+  }).catch(function (e) {
+    if (go) { go.disabled = false; go.textContent = "⬇️ 开始下载"; }
+    toast("❌ 提交失败: " + e, "err");
+  });
+}
+
+// 页码窗口：当前页±3，首尾页 + 省略号（1000+ 页也能直接点跳）
+function pageWindow(cur, total) {
+  var start = Math.max(1, cur - 3), end = Math.min(total, cur + 3);
+  var parts = [];
+  if (start > 1) parts.push(1);
+  if (start > 2) parts.push('...');
+  for (var i = start; i <= end; i++) parts.push(i);
+  if (end < total - 1) parts.push('...');
+  if (end < total) parts.push(total);
+  return parts;
+}
+
+function jumpPage() {
+  var el = document.getElementById("gfJump");
+  if (!el) return;
+  var tp = Math.max(1, Math.ceil(GF_TOTAL / GF_PAGE_SIZE));
+  var v = parseInt(el.value, 10);
+  if (!v || isNaN(v) || v < 1) v = 1;
+  if (v > tp) v = tp;
+  loadGroupPage(v);
+}
+
+var GF_CN = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+function cnOrd(n) {
+  n = parseInt(n, 10) || 1;
+  return n <= 10 ? GF_CN[n] : String(n);
+}
+
+function setGKind(k) {
+  GF_KIND = k;
+  GF_PAGE = 1;
+  GF_SEL.clear();  // 类型筛选变化：清空旧选择
+  loadGroupPage(1);
+}
+
+function setGSort(k) {
+  if (GF_SORT.key === k) { GF_SORT.dir = -GF_SORT.dir; } else { GF_SORT.key = k; GF_SORT.dir = 1; }
+  GF_PAGE = 1;
+  loadGroupPage(1);
+}
+
+function filterDup(docId) {
+  // 点击重复徽章：列出该文件ID的全部重复条目
+  GF_Q = String(docId).toLowerCase();
+  GF_KIND = "all";
+  GF_PAGE = 1;
+  GF_SEL.clear();  // 搜索条件变化：清空旧选择
+  loadGroupPage(1);
+}
+
+function dlFile(key) {
+  var f = null;
+  for (var i = 0; i < GFFILES.length; i++) {
+    if (String(GFFILES[i].msg_id) === String(key)) { f = GFFILES[i]; break; }
+  }
+  if (!f) return;
+  var btn = document.getElementById("dlbtn_" + key);
+  if (btn) { btn.disabled = true; btn.textContent = "⏳ 排队中"; }
+  fetch("/api/download?chat_id=" + encodeURIComponent(GF_CHAT_ID) +
+    "&chat_name=" + encodeURIComponent(f.chat_name || "") +
+    "&msg_id=" + encodeURIComponent(f.msg_id) +
+    "&file_name=" + encodeURIComponent(f.name) +
+    "&document_id=" + encodeURIComponent(f.doc_id || "") +
+    "&file_size=" + encodeURIComponent(f.size))
+    .then(function (r) { return r.json(); }).then(function (d) {
+      if (d.error) { if (btn) btn.textContent = "❌ " + d.error; return; }
+      if (btn) btn.textContent = "✅ 已排队";
+      pollDownload(d.id, btn);
+    }).catch(function (e) { if (btn) btn.textContent = "❌ 失败"; });
+}
+
+function pollDownload(reqId, btn, cb) {
+  var tries = 0;
+  var t = setInterval(function () {
+    tries++;
+    fetch("/api/requests?id=" + reqId).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.status === 2) {
+        clearInterval(t);
+        if (btn) btn.textContent = "✅ 已入队";
+        if (cb) cb("✅ 已入队", true);
+      }
+      else if (d.status === 3) {
+        clearInterval(t);
+        if (btn) btn.textContent = "❌ " + (d.result || "失败");
+        if (cb) cb("❌ " + (d.result || "失败"), false);
+      }
+      else if (tries > 90) {
+        clearInterval(t);
+        if (btn) btn.textContent = "⏱️ 超时";
+        if (cb) cb("⏱️ 入队超时，请稍后查看任务列表", false);
+      }
+    }).catch(function () {});
+  }, 2000);
+}
+
+function closeGf() {
+  document.getElementById("gfWrap").style.display = "none";
+}
+function showGfError(msg) {
+  document.getElementById("gftbody").innerHTML =
+    '<tr><td colspan="10" class="empty scan-failed">' + msg + '</td></tr>';
+}
+function showGfEmpty(msg) {
+  document.getElementById("gftbody").innerHTML =
+    '<tr><td colspan="10" class="empty">📭 ' + msg + '</td></tr>';
+}
+
+var GF_DL_TASKS = [];      // 任务区数据（/api/data）
+
+/* ===================== 下载任务区（2 秒轮询 /api/data） ===================== */
+function loadTaskList() {
+  fetch("/api/data").then(function (r) { return r.json(); }).then(function (d) {
+    if (d.error) return;
+    GF_DL_TASKS = d.tasks || [];
+    renderTaskList();
+  }).catch(function () {});
+}
+function renderTaskList() {
+  var tb = document.getElementById("taskTbody");
+  if (!tb) return;
+  if (!GF_DL_TASKS.length) {
+    tb.innerHTML = '<tr><td colspan="7" class="empty" style="padding:20px 0;">暂无下载任务</td></tr>';
+    return;
+  }
+  var h = "";
+  GF_DL_TASKS.forEach(function (t) {
+    var stMap = {
+      0: ["⏳ 待下载", "wait"],
+      1: ["⬇️ 下载中", "run"],
+      2: ["✅ 已下载", "done"],
+      3: ["❌ 失败", "err"],
+      4: ["⚠️ 已删除", "err"],
+      5: ["🔁 监听中", "run"]
+    };
+    var b = stMap[t.status] || ["❓ 未知", "wait"];
+    var fin = (t.done || 0) + (t.failed || 0) + (t.skipped || 0);
+    var pct = t.total ? Math.round(fin / t.total * 100) : 0;
+    var progColor = t.status === 2 ? "#27ae60" : t.status === 3 ? "#e67e22" : "#3498db";
+    var resTxt = t.status === 5 ? "🔁 持续监听该群新内容，自动下载"
+      : t.status === 2 ? "完成：转发文件 " + fin + "/" + t.total + "（跳过 " + (t.skipped || 0) + "，失败 " + (t.failed || 0) + "），下载" + fin + "次。"
+      : t.status === 3 ? "失败：请查看详情或重试"
+      : t.status === 4 ? "已删除"
+      : "正在下载 " + (t.done || 0) + "/" + t.total + " ...";
+    var isWatchTask = t.type === "watch";
+    var watchBadge = isWatchTask ? ' <span class="gfx-tag" title="纯监听任务：该群新内容自动下载，不扫描历史">🔁 监听中</span>' : '';
+    var ops = '<button class="t-op" onclick="showTaskDetail(' + t.jid + ')">📋 详情</button>';
+    if (t.status === 5) {
+      ops += '<button class="t-op t-op-stop" onclick="postTaskStop(' + t.jid + ')">⏹ 停止监听</button>';
+    } else if (t.status === 0 || t.status === 1) {
+      ops += '<button class="t-op t-op-stop" onclick="postTaskStop(' + t.jid + ')">⏹ 停止</button>';
+    }
+    if (t.status === 3 || t.status === 4) ops += '<button class="t-op t-op-retry" onclick="postTaskRetry(' + t.jid + ')">↻ 重试</button>';
+    ops += '<button class="t-op t-op-del" onclick="postTaskDelete(' + t.jid + ')">🗑 删除</button>';
+    var progTxt = t.status === 5 ? '<span style="color:#27ae60;">监听中</span>'
+      : '<span class="t-prog"><i style="width:' + pct + '%;background:' + progColor + '"></i></span>' + pct + '%';
+    h += '<tr>' +
+      '<td>#' + t.jid + '</td>' +
+      '<td class="t-st ' + b[1] + '">' + b[0] + '</td>' +
+      '<td>' + esc(t.chat_name || "—") + watchBadge + '</td>' +
+      '<td>' + (t.total || 0) + ' 个文件</td>' +
+      '<td>' + progTxt + '</td>' +
+      '<td style="font-size:12px;color:#7f8c8d;">' + esc(resTxt) + '</td>' +
+      '<td>' + ops + '</td></tr>';
+  });
+  tb.innerHTML = h;
+}
+function apiTaskPost(url, body, okMsg) {
+  return fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  }).then(function (r) { return r.json(); }).then(function (d) {
+    if (d.error) { toast("❌ " + d.error, "err"); return null; }
+    toast(okMsg || d.msg || "✅ 已提交", "ok");
+    setTimeout(loadTaskList, 1200);
+    return d;
+  }).catch(function (e) { toast("❌ " + e.message, "err"); return null; });
+}
+function postTaskStop(jid) {
+  if (!confirm("确认停止任务 #" + jid + "？下载中的文件会中断（暂停），可稍后重试继续。")) return;
+  apiTaskPost("/api/dl_task/stop", { jid: jid }, "✅ 已停止任务 #" + jid);
+}
+function postTaskRetry(jid) {
+  if (!confirm("确认重试任务 #" + jid + "？失败/已删除的文件将重新加入下载队列。")) return;
+  apiTaskPost("/api/dl_task/retry", { jid: jid }, "✅ 已提交重试任务 #" + jid);
+}
+function postTaskDelete(jid) {
+  if (!confirm("确认删除任务 #" + jid + "？会删除任务记录（已下载的文件保留在磁盘）。")) return;
+  apiTaskPost("/api/dl_task/delete", { jid: jid }, "🗑 已删除任务 #" + jid);
+}
+/* 任务详情弹窗（区分：手动勾选文件 / 监听自动追加文件） */
+function showTaskDetail(jid) {
+  var t = null;
+  GF_DL_TASKS.forEach(function (x) { if (x.jid === jid) t = x; });
+  if (!t) { toast("任务不存在"); return; }
+  var isWatchTask = t.type === "watch";
+  var stMap = { 0: "⏳ 待下载", 1: "⬇️ 下载中", 2: "✅ 已下载", 3: "❌ 失败", 4: "⚠️ 已删除", 5: "🔁 监听中" };
+  var files = t.files || [];
+  var h = '<table class="ginfo">' +
+    '<tr><td>任务号</td><td>#' + t.jid + '</td></tr>' +
+    '<tr><td>来源群</td><td>' + esc(t.chat_name || "—") + '</td></tr>' +
+    '<tr><td>状态</td><td>' + (stMap[t.status] || "未知") + (isWatchTask ? ' <span class="g-badge g-b-green">🔁 监听中</span>' : '') + '</td></tr>' +
+    '<tr><td>文件</td><td>' + (t.total || 0) + ' 个（成功 ' + (t.done || 0) + '，跳过 ' + (t.skipped || 0) + '，失败 ' + (t.failed || 0) + '）</td></tr>' +
+    '<tr><td>自动监听</td><td>' + (isWatchTask ? "已开启：该群新内容自动下载（只监听新文件，不扫描历史）" : "未开启") + '</td></tr>' +
+    '</table>';
+  h += '<div style="margin-top:10px;font-size:13px;color:#7f8c8d;">📄 文件清单（' + files.length + ' 条明细）</div>';
+  if (files.length) {
+    h += '<table class="gfx-tbl" style="margin-top:6px;"><thead><tr><th>#</th><th>文件</th><th>状态</th></tr></thead><tbody>';
+    files.forEach(function (f, k) {
+      var stB = { 0: "⏳ 待下载", 1: "⬇️ 下载中", 2: "✅ 已下载", 3: "❌ 失败", 4: "⏭️ 跳过" }[f.st] || "❓";
+      h += '<tr><td>' + (k + 1) + '</td><td>' + esc(f.n || f.name || "—") +
+        (f.msg_id ? ' <span class="hint">msg:' + esc(f.msg_id) + '</span>' : '') +
+        '</td><td>' + stB + '</td></tr>';
+    });
+    h += '</tbody></table>';
+  } else {
+    h += '<div class="hint" style="margin-top:6px;">（无明细记录）</div>';
+  }
+  document.getElementById("tdTitle").textContent = "任务详情 #" + jid;
+  document.getElementById("tdBody").innerHTML = h;
+  document.getElementById("tdFoot").innerHTML =
+    '<button class="t-op" onclick="closeTd()">关闭</button>';
+  document.getElementById("tdMask").classList.add("show");
+}
+function closeTd() {
+  document.getElementById("tdMask").classList.remove("show");
+}
+
+
+// MTProto 登录状态检查：未登录时显示顶部提示横幅（每 5 秒轮询，登录后自动消失）
+function checkMtStatus(){
+  fetch("/api/status").then(function (r) { return r.json(); }).then(function (d) {
+    if (d && d.mtproto === "not_logged_in") {
+      document.getElementById("mtStatusBar").style.display = "block";
+    } else {
+      document.getElementById("mtStatusBar").style.display = "none";
+    }
+  }).catch(function () {});
+}
+checkMtStatus();
+setInterval(checkMtStatus, 5000);
+
+
+
+// 页面初始化：加载群列表 + 静默轮询
+// [FIX-20261213-D3] 原来群列表与任务区各 2 秒硬轮询、不看页面是否可见、也不管上一次是否还没回来：
+// 485 个群的大响应每 2 秒拉一遍，后台标签页也在拉，慢响应时还会叠加。改成：可见才轮询 + 单飞（上一次没回来就跳过）。
+var _gfPollBusy = {};
+function gfPoll(name, fn, ms) {
+  setInterval(function () {
+    if (document.visibilityState === "hidden") return;
+    if (_gfPollBusy[name]) return;
+    _gfPollBusy[name] = true;
+    try { fn(); } finally { setTimeout(function () { _gfPollBusy[name] = false; }, Math.min(ms, 1500)); }
+  }, ms);
+}
+loadGroups();
+gfPoll("groups", function () { loadGroups(true); }, 5000);
+// 下载任务区：3 秒轮询
+loadTaskList();
+gfPoll("tasks", function () { loadTaskList(); }, 3000);
+// 页面重新可见时立刻补一次，避免"回来看到的是旧数据"
+document.addEventListener("visibilitychange", function () {
+  if (document.visibilityState === "visible") { loadGroups(true); loadTaskList(); }
+});
+
+/* ===== 扫描速度配置 ===== */
+function $s(id) { return document.getElementById(id); }
+function toggleSpeed() {
+  var b = $s("speedBody"), t = $s("speedToggle");
+  var open = b.classList.toggle("open");
+  t.textContent = open ? "收起 ▴" : "展开 ▾";
+}
+// 滑杆↔数字框↔数值标签 三方联动
+function bindSpeed(id, N) {
+  var r = $s(id), n = $s(id + "N"), v = $s(id + "V");
+  r.addEventListener("input", function () { n.value = r.value; v.textContent = r.value; updEst(); });
+  n.addEventListener("input", function () { var x = parseInt(n.value, 10); if (isNaN(x)) return; x = Math.min(parseInt(r.max, 10), Math.max(parseInt(r.min, 10), x)); r.value = x; v.textContent = x; updEst(); });
+  n.addEventListener("blur", function () { n.value = r.value; });
+}
+function updEst() {
+  var rateEvery = +$s("spRateEvery").value || 1;
+  var rateSleep = +$s("spRateSleep").value || 0;
+  var heavyOn = $s("spHeavyOn").checked;
+  var heavyEvery = +$s("spHeavyEvery").value || 1e9;
+  var heavySleep = +$s("spHeavySleep").value || 0;
+  var n = Math.max(0, parseInt($s("spEstCount").value, 10) || 0);
+  var sec = Math.floor(n / rateEvery) * rateSleep;
+  if (heavyOn) sec += Math.floor(n / heavyEvery) * heavySleep;
+  sec += Math.ceil(n / 100) * 0.15; // 每页100条请求开销
+  var out;
+  if (sec < 60) out = sec.toFixed(1) + " 秒";
+  else if (sec < 3600) out = Math.floor(sec / 60) + " 分 " + Math.round(sec % 60) + " 秒";
+  else out = (sec / 3600).toFixed(1) + " 小时";
+  $s("spEstTime").textContent = out;
+}
+function loadScanSpeed() {
+  fetch("/api/scan_speed").then(function (r) { return r.json(); }).then(function (d) {
+    if (!d) return;
+    var map = [
+      ["spRateEvery", "rate_every"], ["spRateSleep", "rate_sleep"],
+      ["spHeavyEvery", "heavy_every"], ["spHeavySleep", "heavy_sleep"],
+      ["spLogEvery", "log_every"]
+    ];
+    map.forEach(function (m) {
+      if (d[m[1]] !== undefined) { $s(m[0]).value = d[m[1]]; $s(m[0] + "N").value = d[m[1]]; $s(m[0] + "V").textContent = d[m[1]]; }
+    });
+    if (d.heavy_on !== undefined) $s("spHeavyOn").checked = !!d.heavy_on;
+    updEst();
+  }).catch(function () { /* 后端未支持时保持默认 */ });
+}
+function saveScanSpeed() {
+  var payload = {
+    rate_every: +$s("spRateEvery").value,
+    rate_sleep: +$s("spRateSleep").value,
+    heavy_on: $s("spHeavyOn").checked,
+    heavy_every: +$s("spHeavyEvery").value,
+    heavy_sleep: +$s("spHeavySleep").value,
+    log_every: +$s("spLogEvery").value
+  };
+  fetch("/api/scan_speed", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var msg = $s("spMsg");
+      msg.style.color = d.ok ? "#27ae60" : "#c0392b";
+      msg.textContent = d.ok ? "✓ 已保存，下一次扫描生效" : (d.error || "保存失败");
+      setTimeout(function () { msg.textContent = ""; }, 3000);
+    });
+}
+bindSpeed("spRateEvery", "spRateEveryN");
+bindSpeed("spRateSleep", "spRateSleepN");
+bindSpeed("spHeavyEvery", "spHeavyEveryN");
+bindSpeed("spHeavySleep", "spHeavySleepN");
+bindSpeed("spLogEvery", "spLogEveryN");
+$s("spHeavyOn").addEventListener("change", updEst);
+$s("spEstCount").addEventListener("input", updEst);
+loadScanSpeed();
+
+</script>
+</body>
+</html>

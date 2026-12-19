@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenBot 开发手册</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%233ECF8E'/%3E%3Ctext x='12' y='16' font-size='11' fill='%23fff' text-anchor='middle' font-family='monospace'%3E/ %3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0e1526; --panel:#16203a; --panel2:#1b2746; --line:#25335a;
+    --txt:#e7ecf7; --muted:#93a3c8; --dim:#6b7ba3;
+    --blue:#2AABEE; --blue2:#58c6f5; --grn:#3ecf8e; --red:#ff5d7a; --yel:#f5c25a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 20px 80px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+  .logo{width:44px;height:44px;border-radius:11px;background:linear-gradient(135deg,#3ecf8e,#1b9e6a);display:grid;place-items:center;font:700 17px var(--mono);color:#fff;flex:none}
+  .ttl h1{font-size:24px;font-weight:800;letter-spacing:.2px}
+  .ttl p{color:var(--muted);font-size:13px;margin-top:2px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 20px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 14px;font-size:12px;color:var(--muted)}
+  .stat b{color:var(--blue2);font:700 15px var(--mono);margin-right:5px}
+  .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+  .nav a{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:13px;padding:8px 14px;border-radius:9px;text-decoration:none;transition:.15s}
+  .nav a:hover{border-color:var(--blue);color:var(--txt)}
+  .nav a.on{background:#3ecf8e;border-color:#3ecf8e;color:#08233b;font-weight:700}
+  .sec{margin-top:28px}
+  .sec-h{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .sec-h .dot{width:10px;height:10px;border-radius:3px;flex:none}
+  .sec-h h2{font-size:16px;font-weight:800}
+  .sec-h .cnt{font:700 12px var(--mono);color:var(--dim);background:var(--panel);border:1px solid var(--line);padding:2px 9px;border-radius:999px}
+  .sec-h .desc{font-size:12.5px;color:var(--muted)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:16px 18px;margin-bottom:10px}
+  .card b{color:var(--blue2)}
+  .card code{font:500 12.5px var(--mono);color:var(--yel);background:rgba(245,194,90,.08);border:1px solid rgba(245,194,90,.2);padding:1px 6px;border-radius:5px}
+  .card p{margin-bottom:8px;font-size:13.5px}
+  .card p:last-child{margin-bottom:0}
+  .card ul{list-style:none;padding-left:0;margin-top:6px}
+  .card li{padding-left:16px;position:relative;font-size:13.5px;margin-bottom:6px}
+  .card li:before{content:"";position:absolute;left:2px;top:8px;width:6px;height:6px;border-radius:2px;background:var(--grn)}
+  .card li b{color:var(--blue2)}
+  .rule{display:flex;gap:10px;padding:7px 0;font-size:13.5px;border-bottom:1px dashed var(--line)}
+  .rule:last-child{border-bottom:0}
+  .rule .num{font:700 13px var(--mono);color:var(--grn);flex:none;min-width:22px}
+  .tree{background:#0e1526;border:1px solid var(--line);border-radius:9px;padding:14px 16px;font:500 12.5px var(--mono);color:#cfe3f8;overflow:auto;line-height:1.9}
+  .tree .c{color:#5a6b8f}
+  .tree .k{color:#7ce8b6}
+  pre{background:#0e1526;border:1px solid var(--line);border-radius:9px;padding:14px 16px;font:500 12.5px var(--mono);color:#cfe3f8;overflow:auto;line-height:1.7}
+  pre .c{color:#5a6b8f}
+  .tbl{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 12px}
+  .tbl th{background:var(--panel2);color:var(--muted);text-align:left;padding:9px 12px;border:1px solid var(--line);font-weight:600}
+  .tbl td{padding:9px 12px;border:1px solid var(--line);color:var(--txt)}
+  .tbl td b{color:var(--blue2)}
+  .tbl td code{font:500 12px var(--mono);color:var(--yel);background:rgba(245,194,90,.08);border:1px solid rgba(245,194,90,.2);padding:1px 5px;border-radius:5px}
+  .hint{background:linear-gradient(90deg,rgba(62,207,142,.10),transparent);border:1px solid rgba(62,207,142,.3);border-radius:10px;padding:12px 16px;font-size:13px;color:var(--txt);margin-top:26px}
+  .hint b{color:#7ce8b6}
+  .hint code{font:500 12px var(--mono);color:#7ce8b6}
+  footer{color:var(--dim);font-size:12px;margin-top:34px;text-align:center}
+  @media(max-width:760px){.wrap{padding:24px 14px 60px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">/</div>
+    <div class="ttl">
+      <h1>OpenBot 开发手册</h1>
+      <p>项目架构 · 目录结构 · 插件清单 · 数据设计 · 开发准则 · 环境搭建</p>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b>双引擎</b>Bot API + MTProto</div>
+    <div class="stat"><b>core</b>系统层</div>
+    <div class="stat"><b>features</b>插件层</div>
+    <div class="stat"><b>data/</b>数据收拢</div>
+  </div>
+
+  <div class="nav">
+    <a href="/cmds">命令手册</a>
+    <a href="/cmds/dev" class="on">开发手册</a>
+    <a href="/cmds/deploy">部署手册</a>
+    <a href="/cmds/guide">使用教程</a>
+    <a href="/cmds/ops">运维备份</a>
+      <a href="/cmds/code">代码总览</a>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#3ecf8e"></span><h2>架构说明</h2><span class="cnt">双引擎</span></div>
+    <div class="card">
+      <p>本系统采用 <b>Bot API</b>（指令交互层）+ <b>MTProto</b>（扫描/下载/登录层）双引擎，支持热重载。</p>
+      <p>核心设计哲学：<b>core = 操作系统，插件 = 应用</b>。插件只依赖 core，插件之间互不 import；一个东西检查（连接/登录统一由 core 提供），其它东西只是问它。</p>
+      <p>Web 服务由 <code>core/web_server.py</code> 统一在 <b>7777</b> 端口单进程内运行，bot 与 web 同进程共享 MTProto；Web 请求经 <code>run_coroutine_threadsafe</code> 投递到主事件循环，无跨进程通信开销。</p>
+      <p>所有收发统一走 <code>client_gate</code> 并发闸门（读发收口），从根上避免命令让行/连接池饿死导致的命令无响应。</p>
+      <p>自动监听转发由 <code>watch_monitor</code> 驱动；公网访问经 <code>features/tunnel</code>（<code>/clweb</code>）穿透。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#58c6f5"></span><h2>目录结构</h2><span class="cnt">完整树</span></div>
+    <div class="tree">/app
+├── main.py          <span class="c">入口：启动 bot（单实例锁保护）</span>
+├── requirements.txt  <span class="c">Python 依赖清单（打包用）</span>
+├── Dockerfile        <span class="c">镜像构建（联网版 / 离线版）</span>
+├── .env              <span class="c">环境变量（挂载覆盖；缺失时自动从 .env.example 生成并备份 .env.bak）</span>
+├── .env.example      <span class="c">配置模板</span>
+├── bootstrap/        <span class="k">启动层</span>
+│   └── launcher.py    <span class="c">启动编排：单实例锁 → 加载 core → 扫插件 → 挂调度 → 拉起子服务 → 同步命令菜单</span>
+├── core/             <span class="k">★ 系统层（23 文件）</span>
+│   ├── client_manager.py   <span class="c">Bot API 引擎（PTB）+ 网络监控 + 自动重连 + 轮询活性自愈</span>
+│   ├── client_gate.py      <span class="c">并发闸门：Telegram 读/发统一收口，防连接池饿死</span>
+│   ├── client_ops.py       <span class="c">客户端统一调用（全局读锁，防 readexactly 撞车）</span>
+│   ├── mtproto_client.py   <span class="c">MTProto 引擎 + ensure_ready()（连接+授权统一检查）</span>
+│   ├── media_scanner.py    <span class="c">扫描底层（服务器媒体过滤 + 全局读锁）</span>
+│   ├── media_cache.py      <span class="c">共享数据缓存（group_files + group_stats）</span>
+│   ├── download_engine.py  <span class="c">下载底层（并发/分块/续传/网络恢复）</span>
+│   ├── download_runner.py  <span class="c">任务执行引擎（扫描→下载→监听编排）</span>
+│   ├── watch_monitor.py    <span class="c">群/频道监听核心（注册表 + 事件分发）</span>
+│   ├── web_bridge.py       <span class="c">Web 请求桥（on-demand 消费 web_requests）</span>
+│   ├── web_server.py       <span class="c">统一 Web 服务（FastAPI + uvicorn 7777）</span>
+│   ├── permission.py       <span class="c">权限核心（三档 + 命令矩阵 + PermGuardHandler 全局网关）</span>
+│   ├── command_registry.py <span class="c">命令注册 + set_my_commands 菜单同步</span>
+│   ├── plugin_scanner.py   <span class="c">插件加载 / 热重载</span>
+│   ├── config_manager.py   <span class="c">配置中心（.env 读取，manager.config.get()）</span>
+│   ├── database.py         <span class="c">数据层（jobs/tasks + 全局去重）</span>
+│   ├── context.py          <span class="c">全局上下文（共享各 manager 实例）</span>
+│   ├── singleton.py / logger.py / utils.py / validator.py / proxy_manager.py
+│   └── task_yield.py       <span class="c">命令让行：大任务期间让命令优先，防僵死</span>
+├── features/         <span class="k">★ 应用层（插件层，每插件一目录）</span>
+│   ├── admin/          <span class="c">用户管理（/admins /add_admin /remove_admin /czbot + 权限矩阵 /admin 页）</span>
+│   ├── autopost/       <span class="c">自动投稿（/setgroup：投稿→审稿→发布）</span>
+│   ├── basic/          <span class="c">基础命令（/start /ping /id）</span>
+│   ├── commands_manual/<span class="c">命令手册插件（/cmds 主页 + /cmds/dev 开发手册）</span>
+│   ├── devverify/      <span class="c">豆包开发插件（AI 桥接层，42+ API，给豆包用）</span>
+│   ├── downloader/     <span class="c">统一下载（/dl（类型词 video/photo）+ /dl me + 转发自动下载）</span>
+│   ├── gfiles/         <span class="c">群文件查看器 + Web 路由（/sc + 6 页面 + 40+ API）</span>
+│   ├── gm/             <span class="c">群管理（/gm /ban /unban /delall /groupinfo /dedup 自动治理）</span>
+│   ├── health/         <span class="c">项目体检（/health：七段只读体检 + 异常处理建议）</span>
+│   ├── help_center/    <span class="c">帮助中心（/help）</span>
+│   ├── mtproto/        <span class="c">MTProto 登录（/mtlogin）</span>
+│   ├── plugin_mgr/     <span class="c">插件管理（/reload_plugins /add_plugin /del_plugin）</span>
+│   ├── task_mgr/       <span class="c">任务管理（/dls /dl_stop /dl_continue /dl_no /dl_clear）</span>
+│   └── tunnel/         <span class="c">公网穿透（/clweb）</span>
+├── data/              <span class="k">★ 运行数据（重置删整个目录）</span>
+├── download/          <span class="c">下载文件存储（{chat_id}/{群名}/{文件名}）</span>
+├── sessions/          <span class="c">MTProto 登录会话（挂载）</span>
+├── logs/ / ai_memory/ / feed_box/ / tmp_plugins/  <span class="c">日志 / AI 记忆 / 投喂箱 / 临时插件（挂载）</span></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#3ecf8e"></span><h2>插件清单</h2><span class="cnt">13+ 插件目录</span></div>
+    <div class="card">
+      <div class="rule"><span class="num">basic</span><span>基础：<code>/start</code> <code>/ping</code> <code>/id</code> 等</span></div>
+      <div class="rule"><span class="num">admin</span><span>管理员：权限 / 重置（<code>/admins</code> /add_admin /remove_admin /czbot + 权限矩阵 /admin 页）</span></div>
+      <div class="rule"><span class="num">commands_manual</span><span>命令手册插件：<code>/cmds</code> 主页 + <code>/cmds/dev</code> 开发手册</span></div>
+      <div class="rule"><span class="num">devverify</span><span>豆包开发插件（AI 桥接层）：<code>/ai</code> 自然语言控制 + <code>/aimodel</code> <code>/aimodels</code> AI 模型管理，自动建群/发消息/发文件/读聊天，可调用其它插件能力</span></div>
+      <div class="rule"><span class="num">downloader</span><span>下载：<code>/dl</code>（类型词 video/photo）/dl me + 转发自动下载</span></div>
+      <div class="rule"><span class="num">gfiles</span><span>群文件：<code>/sc</code> 收藏夹转发，群文件查询/推广走 Web 面板</span></div>
+      <div class="rule"><span class="num">gm</span><span>群管理：<code>/gm</code> /ban /unban /delall /groupinfo /dedup 自动治理</span></div>
+      <div class="rule"><span class="num">autopost</span><span>自动投稿：<code>/setgroup</code> 投稿→审稿→发布</span></div>
+      <div class="rule"><span class="num">task_mgr</span><span>任务管理：<code>/dls</code>（含转发自动下载引擎状态）/ 续扫续传</span></div>
+      <div class="rule"><span class="num">plugin_mgr</span><span>插件管理：<code>/reload_plugins</code> 热重载 / add_plugin / del_plugin</span></div>
+      <div class="rule"><span class="num">health</span><span>项目体检：<code>/health</code> 七段只读体检（运行/网络/插件/空间/库/数据/垃圾）</span></div>
+      <div class="rule"><span class="num">help_center</span><span>帮助中心（/help）</span></div>
+      <div class="rule"><span class="num">mtproto</span><span>MTProto 层插件（扫描/下载/登录）</span></div>
+      <div class="rule"><span class="num">tunnel</span><span>公网穿透：<code>/clweb</code> 内外网映射</span></div>
+      <div class="rule"><span class="num">新建</span><span>新增功能 → 建新插件目录放 features/ 下，plugin_scanner 自动加载</span></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#2AABEE"></span><h2>数据设计</h2><span class="cnt">data/ 收拢</span></div>
+    <div class="card">
+      <p>全部库与权限配置统一收拢在 <code>data/</code> 目录。<b>重置数据 = 删 data/ 目录</b>（扫描缓存 + 下载任务 + 对话/请求队列 + 群管理 + 推广 + 权限配置全清，重启自动重建）。下载文件单独放在 <code>download/</code> 目录。</p>
+      <table class="tbl"><tr><th style="width:28%">文件</th><th style="width:22%">归属</th><th>内容</th></tr>
+      <tr><td><code>media_cache.db</code></td><td>core 共享</td><td>group_files（扫描明细：chat_id+msg_id 唯一）+ group_stats（图/视/音/文 count 聚合）</td></tr>
+      <tr><td><code>download_tasks.db</code></td><td>core 共享</td><td>jobs（任务）+ tasks（子任务：状态/进度/断点/文件信息）</td></tr>
+      <tr><td><code>look.db</code></td><td>gfiles</td><td>web_requests（web→bot 请求队列）+ dialogs（对话列表缓存）</td></tr>
+      <tr><td><code>promote.db</code></td><td>gfiles 推广</td><td>promote_configs（转发配置）+ promote_tasks（执行记录）</td></tr>
+      <tr><td><code>group_manage.db</code></td><td>gm</td><td>gm_groups（每群规则）+ gm_logs（自动管理日志）</td></tr>
+      <tr><td><code>admin_permissions.json</code></td><td>core 权限</td><td>owners / admins / cmds（命令权限矩阵）</td></tr>
+    </table>
+      <p style="color:var(--muted);font-size:12.5px">为什么全部放进 data/：扫描结果、下载任务、对话列表、web 请求队列、群管理、推广、权限配置都是可重置的运行数据，收拢后「重置 = 删一个目录」，不会埋在代码目录里被遗漏；源码目录保持纯净。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#f5c25a"></span><h2>核心数据流</h2><span class="cnt">5 条</span></div>
+    <div class="card">
+      <p><b>① 对话同步</b>：dialog_sync（每 30 分钟 / 手动刷新）→ ensure_ready() → iter_dialogs（全量：群/频道/用户/收藏夹）→ 写 look.db / dialogs</p>
+      <p><b>② 群文件扫描</b>：Web 点[增量扫描]/[重新扫描] → 写 web_requests → group_browse on-demand 消费（串行一次一个）→ ensure_ready() → core.media_scanner（手动分页持全局读锁）→ 写 media_cache.db / group_files（chat_id+msg_id 去重）→ 回写进度</p>
+      <p><b>③ 下载（所有来源共用一个引擎）</b>：命令 /dl → downloader → core.download_runner.start_run_job；Web 批量 → web_requests → web_bridge；转发自动 → at_downloader → create_auto_job；群/频道监听 → watch_monitor → 判重 → 建任务 → 全部写 download_tasks.db → 断点续传 / 重启自动恢复</p>
+      <p><b>④ 权限网关（每个命令执行前）</b>：任意命令 → core.permission.PermGuardHandler（group=-1 先于一切）→ 查矩阵：未配置 → 仅 owner；配置了 → 按 user_level 判三档 → 未授权回复「🔒 无权限」+ 停止</p>
+      <p><b>⑤ 群管理自动治理</b>：gm 监听 MTProto events.NewMessage（已启用群）→ 规则匹配（关键词/防刷屏/发言权限）→ 写 group_manage.db / gm_logs；豁免 bot 自己、群管理员/群主</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#3ecf8e"></span><h2>开发准则</h2><span class="cnt">9 条铁律</span></div>
+    <div class="card">
+      <div class="rule"><span class="num">1</span><span>插件只依赖 core，插件之间互不 import；公共逻辑一律下沉 core，禁止在插件里重复实现。</span></div>
+      <div class="rule"><span class="num">2</span><span>连接 / 登录统一走 core 的 <code>ensure_ready()</code>，插件只「问」，不自已判断。</span></div>
+      <div class="rule"><span class="num">3</span><span>扫描 / 下载 / 监听底层全项目唯一实现（media_scanner / download_engine / watch_monitor / download_runner），禁止插件自己造。</span></div>
+      <div class="rule"><span class="num">4</span><span>MTProto 单次往返请求必须走 core/client_ops（全局读锁），防止 readexactly 撞车。</span></div>
+      <div class="rule"><span class="num">5</span><span>新命令必须写 help.txt（命令菜单 + 权限矩阵清单自动收集）；要限权就勾矩阵，默认仅超管可用。</span></div>
+      <div class="rule"><span class="num">6</span><span>配置统一经 <code>manager.config.get()</code> 读取，不硬编码。</span></div>
+      <div class="rule"><span class="num">7</span><span>数据归属：运行数据统一放 data/（含插件专属库），下载文件放 download/，重置删 data/ 全清。</span></div>
+      <div class="rule"><span class="num">8</span><span>Web 路由注册到 core/web_server.py（单进程内置），不需要独立子进程。</span></div>
+      <div class="rule"><span class="num">9</span><span>核心机制改动尽量下沉 core + 保持接口稳定；插件命令薄壳化，避免「大合集」式插件。</span></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#9aa7ff"></span><h2>插件模板</h2><span class="cnt">V2.5</span></div>
+    <div class="card">
+      <pre>__MODULE_NAME__ = "新功能名称"
+
+async def handle_func(update, context):
+    manager = getattr(handle_func, 'manager', None)
+    await update.message.reply_text('✅ 引擎已就绪')
+
+def register(manager):
+    handle_func.manager = manager
+    register_handler(CommandHandler('cmd', handle_func), __name__)</pre>
+      <p style="color:var(--muted);font-size:12.5px">注入式注册：由 <code>plugin_scanner</code> 自动调用 <code>register(manager)</code>，无需手动挂载。插件目录约定：<code>__init__.py</code>（空）+ <code>xxx_manager.py</code>（register 入口）+ <code>help.txt</code>（/cmd - 描述）+ 其它内部模块（只 import core）。</p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#58c6f5"></span><h2>开发环境搭建</h2><span class="cnt">便携方案</span></div>
+    <div class="card">
+      <p>目标：所有软件 + 项目本体装进移动硬盘一个文件夹，插到任何 Windows 电脑即可开发运行，不装系统盘、不配系统环境变量。</p>
+      <table class="tbl"><tr><th style="width:34%">软件</th><th>便携方式 / 用途</th></tr>
+      <tr><td><b>Python 3.11.x</b></td><td>官方安装版装到盘内目录（如 F:\OpenBotDev\Tools\Python311）；运行时（10 个依赖全有 Windows 包）</td></tr>
+      <tr><td><b>VS Code</b></td><td>官方 zip 解压到盘内，目录建 data 文件夹即便携模式；代码编辑/调试</td></tr>
+      <tr><td><b>Git / Clash Verge / Telegram / DB4S</b></td><td>Portable 包解压即用（可选）；Clash 端口 7897</td></tr>
+      <tr><td><b>豆包</b></td><td>装自定义目录或直接用网页版 web.doubao.com，对话式开发助手</td></tr>
+    </table>
+      <p><b>换机三步</b>：① 插移动硬盘 → ② 双击 安装依赖.bat（首次才要）→ ③ 双击 启动OpenBot.bat → 开始开发。无需装 Python / 配环境变量 / 装数据库 / 拉代码——全在盘里。</p>
+      <p><b>三个一键脚本</b>（放 OpenBotDev 根目录）：<code>安装依赖.bat</code>（pip 装 requirements，清华源）/ <code>启动OpenBot.bat</code>（python main.py）/ <code>重置数据.bat</code>（删 data + sessions 恢复出厂）。</p>
+      <p><b>注意事项</b>：盘内项目与 OneDrive 隔离（防锁文件/密钥上云）；.env 与 sessions/ 是明文密钥建议 BitLocker 加密；单实例锁防双 bot 抢 token；本地 bat 直跑只有 bot 本体（无 tunnel/clash 容器），公网访问用 Docker 三件套。</p>
+    </div>
+  </div>
+
+  <div class="hint"><b>提示：</b>日常开发直接改 <code>项目文件\bot\app</code> 源码，容器挂载实时生效，改完发 <code>/reload_plugins</code> 热重载无需重启。新增插件按「插件模板」5 步走：建目录 → 写 register → 建 help.txt → 重载 → 只调 core。</div>
+
+  <footer>OpenBot 开发手册 · 架构/结构/插件/数据/准则/环境 · 已同步当前版本</footer>
+</div>
+<script>
+(function(){
+  var path = location.pathname;
+  var prefix = (path.indexOf('/7777/') === 0) ? '/7777' : '';
+  if(!prefix){ return; }
+  function fix(sel, attr){
+    document.querySelectorAll(sel).forEach(function(el){
+      var v = el.getAttribute(attr);
+      if(v && v.charAt(0) === '/' && v.indexOf('/7777/') !== 0){ el.setAttribute(attr, prefix + v); }
+    });
+  }
+  fix('a[href^="/cmds"]', 'href');
+  fix('img[src^="/cmds/assets"]', 'src');
+})();
+</script>
+
+<script>
+(function(){
+  var path = location.pathname;
+  var prefix = (path.indexOf('/7777/') === 0) ? '/7777' : '';
+  if(!prefix){ return; }
+  function fix(sel, attr){
+    document.querySelectorAll(sel).forEach(function(el){
+      var v = el.getAttribute(attr);
+      if(v && v.charAt(0) === '/' && v.indexOf('/7777/') !== 0){ el.setAttribute(attr, prefix + v); }
+    });
+  }
+  fix('a[href^="/cmds"]', 'href');
+  fix('img[src^="/cmds/assets"]', 'src');
+})();
+</script>
+
+</body>
+</html>

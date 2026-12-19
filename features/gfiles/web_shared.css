@@ -1,0 +1,98 @@
+/* ============================================================
+   web_shared.css — OpenBot 群文件管理面板 共享组件（统一文件列表）
+   由 files.html（群文件查询扫描）与 promote.html（推广转发）共同引用。
+   唯一实现：改样式只改这里，两页同时生效。
+   类名前缀 gfx-，避免与页面自有样式冲突。
+   ============================================================ */
+
+/* ---------- 统一表格 ---------- */
+.gfx-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gfx-tbl th {
+  background: #2c3e50; color: #fff; padding: 10px 12px; text-align: left;
+  font-size: 13px; position: sticky; top: 0; white-space: nowrap;
+  cursor: pointer; user-select: none;
+}
+.gfx-tbl th:hover { background: #34495e; }
+.gfx-tbl th .arrow { font-size: 11px; opacity: .8; }
+.gfx-tbl th.cbox, .gfx-tbl td.cbox { width: 36px; }
+.gfx-tbl th.n, .gfx-tbl td.n { width: 44px; }
+.gfx-tbl td { padding: 8px 12px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: middle; }
+.gfx-tbl tbody tr:hover td { background: #f0f4ff; }
+.gfx-tbl tr.inv td { background: #fafafa; }
+.gfx-tbl tr.sel td { background: #eaf4fd; }
+.gfx-tbl tr.sel td:first-child { border-left: 3px solid #3498db; }
+.gfx-tbl tr.dup td { background: #fff3e0; }
+.gfx-tbl .fn { max-width: 340px; word-break: break-all; }
+.gfx-tbl .fn.inv { color: #95a5a6; font-style: italic; }
+.gfx-tbl code { background: #f0f0f0; padding: 1px 5px; border-radius: 3px; font-size: 12px; }
+.gfx-tbl input[type=checkbox] { accent-color: #3498db; width: 14px; height: 14px; cursor: pointer; }
+
+/* ---------- 关键词高亮 / 标签 ---------- */
+.gfx-kw { color: #e74c3c; background: #fdeeee; border-radius: 3px; padding: 0 2px; }
+.gfx-tag { background: #eef2fb; color: #0969da; border: 1px solid #c5d9ea; border-radius: 4px; padding: 0 6px; font-size: 12px; }
+
+/* ---------- 状态徽章（统一） ---------- */
+.gfx-st { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
+.gfx-st.ok  { background: #27ae60; color: #fff; }
+.gfx-st.dup { background: #e67e22; color: #fff; cursor: pointer; }
+.gfx-st.dup:hover { background: #d35400; }
+.gfx-st.bad { background: #95a5a6; color: #fff; }
+.gfx-noid { color: #bdc3c7; }
+
+/* ---------- 字段胶囊（方案B：全部/文件名/文件ID/消息ID/标签/对话ID 多选） ---------- */
+.gfx-caps { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 14px 10px; }
+.gfx-caps .lab { font-size: 12px; color: #7f8c8d; margin-right: 2px; }
+.gfx-cap {
+  padding: 4px 14px; border: 1px solid #d0d7de; border-radius: 16px;
+  background: #fff; color: #57606a; cursor: pointer; font-size: 13px;
+  user-select: none; transition: all .15s;
+}
+.gfx-cap:hover { background: #f0f4ff; border-color: #8c959f; }
+.gfx-cap.active { background: #0969da; color: #fff; border-color: #0969da; font-weight: 600; }
+
+/* ---------- 底部操作条（全选本页 / 已选 N / 开始下载·转发） ---------- */
+.gfx-foot {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+  background: #fafbfc; border-top: 1px solid #eef0f3; border-radius: 0 0 8px 8px;
+  font-size: 12px; color: #7f8c8d; flex-wrap: wrap;
+}
+.gfx-btn { background: #3498db; color: #fff; border: none; border-radius: 6px; padding: 5px 14px; font-size: 12px; cursor: pointer; }
+.gfx-btn:hover { background: #2f6fb2; }
+.gfx-btn.on { background: #27ae60; }
+.gfx-btn:disabled { background: #bdc3c7; cursor: not-allowed; }
+.gfx-go {
+  background: #e67e22; color: #fff; border: none; border-radius: 6px;
+  padding: 8px 26px; font-size: 13px; cursor: pointer; font-weight: 600;
+}
+.gfx-go:hover { background: #d35400; }
+.gfx-go:disabled { background: #bdc3c7; cursor: not-allowed; }
+.gfx-go .n { background: rgba(255,255,255,.25); border-radius: 10px; padding: 0 8px; margin-left: 4px; }
+
+/* ---------- 分页条（统一） ---------- */
+.gfx-pager { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 8px; flex-wrap: wrap; font-size: 13px; color: #555; }
+.gfx-page { background: #3498db; color: #fff; border: none; border-radius: 6px; padding: 6px 16px; cursor: pointer; font-size: 13px; margin: 0 4px; }
+.gfx-page:hover { background: #2980b9; }
+.gfx-page:disabled { background: #bdc3c7; cursor: not-allowed; }
+.gfx-pmini { background: #fff; color: #3498db; border: 1px solid #c5d9ea; border-radius: 6px; padding: 5px 9px; cursor: pointer; font-size: 13px; min-width: 28px; }
+.gfx-pmini:hover { background: #eef5fb; }
+.gfx-pmini.on { background: #3498db; color: #fff; border-color: #3498db; cursor: default; }
+.gfx-ellip { padding: 0 4px; color: #95a5a6; }
+.gfx-pinfo { font-size: 13px; color: #555; margin: 0 8px; }
+.gfx-pjump { width: 70px; padding: 5px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; margin: 0 8px; }
+
+/* ---------- 空状态 / 操作按钮 ---------- */
+.gfx-empty { text-align: center; color: #95a5a6; padding: 30px 0; }
+.gfx-ops { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.gfx-op { border: none; border-radius: 6px; padding: 4px 12px; font-size: 12px; cursor: pointer; color: #fff; }
+.gfx-op.dl { background: #27ae60; } .gfx-op.dl:hover { background: #1e8449; }
+.gfx-op.pm { background: #3498db; } .gfx-op.pm:hover { background: #2f6fb2; }
+.gfx-op:disabled { background: #bdc3c7; cursor: not-allowed; }
+
+/* ===== 统一顶部导航（方案B：三功能页共用，当前页高亮） ===== */
+.topnav { display: flex; align-items: center; gap: 4px; background: #fff; border-bottom: 1px solid #e3e8ee; padding: 0 20px; position: sticky; top: 0; z-index: 60; box-shadow: 0 1px 3px rgba(0,0,0,.05); }
+.topnav .brand { font-size: 15px; font-weight: 700; color: #1f2937; padding: 13px 14px 13px 0; margin-right: 10px; border-right: 1px solid #eef1f6; white-space: nowrap; }
+.topnav .ntab { padding: 12px 18px; font-size: 14px; color: #57606a; cursor: pointer; text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; user-select: none; }
+.topnav .ntab:hover { color: #3498db; background: #f7f9fc; }
+.topnav .ntab.active { color: #3498db; font-weight: 600; border-bottom-color: #3498db; }
+/* embed 内嵌模式（如推广转发嵌到别的页面）隐藏顶部导航 */
+body.embed .topnav { display: none; }

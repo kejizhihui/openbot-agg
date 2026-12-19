@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenBot 部署手册 · 三件套</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%232AABEE'/%3E%3Ctext x='12' y='16' font-size='11' fill='%23fff' text-anchor='middle' font-family='monospace'%3E/ %3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0e1526; --panel:#16203a; --panel2:#1b2746; --line:#25335a;
+    --txt:#e7ecf7; --muted:#93a3c8; --dim:#6b7ba3;
+    --blue:#2AABEE; --blue2:#58c6f5; --grn:#3ecf8e; --red:#ff5d7a; --yel:#f5c25a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 20px 80px}
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+  .logo{width:44px;height:44px;border-radius:11px;background:linear-gradient(135deg,#2AABEE,#1b6fd8);display:grid;place-items:center;font:700 17px var(--mono);color:#fff;flex:none}
+  .ttl h1{font-size:24px;font-weight:800;letter-spacing:.2px}
+  .ttl p{color:var(--muted);font-size:13px;margin-top:2px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 20px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 14px;font-size:12px;color:var(--muted)}
+  .stat b{color:var(--blue2);font:700 15px var(--mono);margin-right:5px}
+  .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+  .nav a{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:13px;padding:8px 14px;border-radius:9px;text-decoration:none;transition:.15s}
+  .nav a:hover{border-color:var(--blue);color:var(--txt)}
+  .nav a.on{background:var(--blue);border-color:var(--blue);color:#08233b;font-weight:700}
+  .sec{margin-top:28px}
+  .sec-h{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .sec-h .dot{width:10px;height:10px;border-radius:3px;flex:none}
+  .sec-h h2{font-size:16px;font-weight:800}
+  .sec-h .desc{font-size:12.5px;color:var(--muted)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:15px 17px;margin-bottom:10px}
+  .card h3{font-size:14px;font-weight:800;color:var(--blue2);margin-bottom:8px}
+  .card p,.card li{font-size:13.5px;color:var(--txt);margin-bottom:6px}
+  .card ul{list-style:none;padding-left:0}
+  .card li{padding-left:16px;position:relative}
+  .card li:before{content:"";position:absolute;left:2px;top:8px;width:6px;height:6px;border-radius:2px;background:var(--blue)}
+  pre{background:#0a1120;border:1px solid var(--line);border-radius:9px;padding:13px 15px;font:500 12.5px var(--mono);color:#b8e3ff;overflow-x:auto;margin:8px 0 12px;line-height:1.55;white-space:pre;word-break:normal}
+  pre .c{color:#5a6b8f}
+  code{font:500 12.5px var(--mono);color:var(--yel);background:rgba(245,194,90,.08);border:1px solid rgba(245,194,90,.18);padding:1px 6px;border-radius:5px}
+  .tbl{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 12px}
+  .tbl th{background:var(--panel2);color:var(--muted);text-align:left;padding:9px 12px;border:1px solid var(--line);font-weight:600}
+  .tbl td{padding:9px 12px;border:1px solid var(--line);color:var(--txt)}
+  .tbl td b{color:var(--blue2)}
+  .hint{background:linear-gradient(90deg,rgba(245,194,90,.10),transparent);border:1px solid rgba(245,194,90,.25);border-radius:10px;padding:12px 16px;font-size:13px;color:var(--txt);margin-top:26px}
+  .hint b{color:var(--yel)}
+  .hint code{font:500 12px var(--mono);color:var(--yel)}
+  footer{color:var(--dim);font-size:12px;margin-top:34px;text-align:center}
+  @media(max-width:760px){pre{font-size:11.5px}.wrap{padding:24px 14px 60px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">/</div>
+    <div class="ttl">
+      <h1>OpenBot 部署手册</h1>
+      <p>三件套（bot / tunnel / clash）· 群晖 / 本机 · 从零部署到跑起来</p>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><b>bot</b>Telegram 机器人 · 7777</div>
+    <div class="stat"><b>tunnel</b>Cloudflare 隧道 · 1314 / 20241</div>
+    <div class="stat"><b>clash</b>代理网关 · 7897 / 8888 / 9091</div>
+    <div class="stat"><b>8</b>个 bot 挂载目录</div>
+  </div>
+
+  <div class="nav">
+    <a href="/cmds">命令手册</a>
+    <a href="/cmds/dev">开发手册</a>
+    <a href="/cmds/deploy" class="on">部署手册</a>
+    <a href="/cmds/guide">使用教程</a>
+    <a href="/cmds/ops">运维备份</a>
+      <a href="/cmds/code">代码总览</a>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#2AABEE"></span><h2>概览</h2><span class="desc">三件套各自独立，通过 openbot-net 一个共享网络互联，用容器名互相访问（/clweb 依赖 openbot-tunnel:1314）。只有 .env 需要手动配置，其它挂载目录启动时自动生成。</span></div>
+    <div class="card"><h3>三件套分工</h3><ul>
+      <li><b>bot</b> — Telegram 机器人：下载、转发、群管理、Web 管理面板（7777）。挂 .env / sessions / data / download / logs / tmp_plugins / ai_memory / feed_box 共 8 个目录。</li>
+      <li><b>tunnel</b> — Cloudflare 隧道：分线盒路由层，一个公网域名按路径反代多个服务。挂 shared（targets.json）。端口 1314 / 20241。</li>
+      <li><b>clash</b> — 代理网关：mihomo 内核 + 订阅管理 + 面板。挂 mihomo（config + 订阅 + ui）。端口 7897 / 8888 / 9091。</li>
+    </ul></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#3ecf8e"></span><h2>方式一 · 群晖（Docker Compose 一键）</h2><span class="desc">适用于群晖 Synology / 任意 Docker 主机，镜像版本 bot beta.1.30</span></div>
+    <div class="card"><h3>① 创建挂载目录</h3>
+      <pre>mkdir -p /volume1/docker/openbot/bot/{sessions,data,download,logs,tmp_plugins,ai_memory,feed_box}
+mkdir -p /volume1/docker/openbot/tunnel/shared
+mkdir -p /volume1/docker/openbot/clash/mihomo
+touch /volume1/docker/openbot/bot/.env
+# 目录树：bot/（.env+sessions+data+download+logs+tmp_plugins+ai_memory+feed_box）
+#         tunnel/（shared → targets.json）
+#         clash/（mihomo → config.yaml / providers / ui）</pre>
+    </div>
+    <div class="card"><h3>② 配置 .env（唯一手动项）</h3>
+      <pre>vi /volume1/docker/openbot/bot/.env
+<span class="c"># ===== .env 关键配置 =====</span>
+BOT_TOKEN=123456:ABC-DEF...          <span class="c"># @BotFather 获取，必填</span>
+API_ID=123456                        <span class="c"># my.telegram.org，必填</span>
+API_HASH=xxxxxxxxxxxxxxxxxxxx        <span class="c"># my.telegram.org，必填</span>
+ADMIN_ID=111111111                   <span class="c"># 超级管理员ID，必填</span>
+<span class="c"># 代理（二选一）：外部代理 或 内置订阅</span>
+PROXY=http://192.168.1.212:9777      <span class="c"># 例：指向群晖 clash-web3(9777)</span>
+<span class="c"># SUB_URL=https://你的订阅地址   # 或启用内置 mihomo</span>
+<span class="c"># 隧道地址（三件套同网络，保持容器名，不要改）</span>
+TUNNEL_API_URL=http://openbot-tunnel:1314
+TUNNEL_METRICS_URL=http://openbot-tunnel:20241/metrics
+<span class="c"># TUNNEL_API_URL 必须是 openbot-tunnel:1314。若写成 IP（如 192.168.1.113:11314），/clweb 会报 Connection refused。</span></pre>
+    </div>
+    <div class="card"><h3>③ docker-compose.yml（三件套一体）</h3>
+      <pre>version: "3.8"
+networks:
+  openbot-net:
+    driver: bridge
+services:
+  openbot-tunnel:
+    image: kejizhihui/openbot-tunnel:beta.1.0
+    container_name: openbot-tunnel
+    restart: unless-stopped
+    networks: [openbot-net]
+    ports: ["1314:1314","20241:20241"]
+    volumes: ["/volume1/docker/openbot/tunnel/shared:/app/shared"]
+  openbot-bot:
+    image: kejizhihui/openbot-bot:beta.1.30
+    container_name: openbot-bot
+    restart: unless-stopped
+    networks: [openbot-net]
+    ports: ["7777:7777"]
+    environment: ["TZ=Asia/Shanghai"]
+    volumes:
+      - /volume1/docker/openbot/bot/.env:/app/.env
+      - /volume1/docker/openbot/bot/sessions:/app/sessions
+      - /volume1/docker/openbot/bot/data:/app/data
+      - /volume1/docker/openbot/bot/download:/app/download
+      - /volume1/docker/openbot/bot/logs:/app/logs
+      - /volume1/docker/openbot/bot/tmp_plugins:/app/tmp_plugins
+      - /volume1/docker/openbot/bot/ai_memory:/app/ai_memory
+      - /volume1/docker/openbot/bot/feed_box:/app/feed_box
+  openbot-clash:
+    image: kejizhihui/openbot-clash:beta.2.0
+    container_name: openbot-clash
+    restart: unless-stopped
+    networks: [openbot-net]
+    ports: ["7897:7897","8888:8888","9091:9091"]
+    volumes: ["/volume1/docker/openbot/clash/mihomo:/root/.config/mihomo"]
+# 启动：docker compose up -d（先 tunnel → bot → clash 自动编排）</pre>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#f5c25a"></span><h2>方式二 · 群晖（手动 run 命令）</h2><span class="desc">不用 compose 时逐条执行，按 tunnel → bot → clash 顺序</span></div>
+    <div class="card"><h3>拉取镜像（群晖直连 docker.io 可能被墙，用加速前缀 docker.1panel.live）</h3>
+      <pre>docker pull docker.1panel.live/kejizhihui/openbot-tunnel:beta.1.0
+docker pull docker.1panel.live/kejizhihui/openbot-bot:beta.1.30
+docker pull docker.1panel.live/kejizhihui/openbot-clash:beta.2.0</pre>
+    </div>
+    <div class="card"><h3>创建共享网络（只执行一次）</h3>
+      <pre>docker network create openbot-net</pre>
+    </div>
+    <div class="card"><h3>① 启动 tunnel</h3>
+      <pre>docker run -d --name openbot-tunnel --restart unless-stopped \
+  --network openbot-net -p 1314:1314 -p 20241:20241 \
+  -v /volume1/docker/openbot/tunnel/shared:/app/shared \
+  docker.1panel.live/kejizhihui/openbot-tunnel:beta.1.0</pre>
+    </div>
+    <div class="card"><h3>② 启动 bot</h3>
+      <pre>docker run -d --name openbot-bot --restart unless-stopped \
+  --network openbot-net -p 7777:7777 -e TZ=Asia/Shanghai \
+  -v /volume1/docker/openbot/bot/.env:/app/.env \
+  -v /volume1/docker/openbot/bot/sessions:/app/sessions \
+  -v /volume1/docker/openbot/bot/data:/app/data \
+  -v /volume1/docker/openbot/bot/download:/app/download \
+  -v /volume1/docker/openbot/bot/logs:/app/logs \
+  -v /volume1/docker/openbot/bot/tmp_plugins:/app/tmp_plugins \
+  -v /volume1/docker/openbot/bot/ai_memory:/app/ai_memory \
+  -v /volume1/docker/openbot/bot/feed_box:/app/feed_box \
+  docker.1panel.live/kejizhihui/openbot-bot:beta.1.30</pre>
+    </div>
+    <div class="card"><h3>③ 启动 clash</h3>
+      <pre>docker run -d --name openbot-clash --restart unless-stopped \
+  --network openbot-net -p 7897:7897 -p 8888:8888 -p 9091:9091 \
+  -v /volume1/docker/openbot/clash/mihomo:/root/.config/mihomo \
+  docker.1panel.live/kejizhihui/openbot-clash:beta.2.0</pre>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#58c6f5"></span><h2>方式三 · 本机 Windows（正式套手动 run）</h2><span class="desc">源码目录 C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app；端口 7777 绑定本机回环 127.0.0.1，数据全在挂载目录，重建不丢</span></div>
+    <div class="card"><h3>bot（端口 127.0.0.1:7777，8 挂载）</h3>
+      <pre>docker rm -f openbot-bot
+docker run -d --name openbot-bot --restart unless-stopped --network openbot-net \
+  -p 127.0.0.1:7777:7777 -e TZ=Asia/Shanghai \
+  -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\.env:/app/.env" \
+  -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\sessions:/app/sessions" \
+  -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\data:/app/data" \
+  -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\download:/app/download" \
+  -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\logs:/app/logs" \
+  -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\tmp_plugins:/app/tmp_plugins" \
+  -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\ai_memory:/app/ai_memory" \
+  -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\feed_box:/app/feed_box" \
+  kejizhihui/openbot-bot:beta.1.30</pre>
+    </div>
+    <div class="card"><h3>tunnel / clash（当前无挂载）</h3>
+      <pre>docker run -d --name openbot-tunnel --restart unless-stopped \
+  --network openbot-net -p 1314:1314 -p 20241:20241 \
+  kejizhihui/openbot-tunnel:beta.1.0
+
+docker run -d --name openbot-clash --restart unless-stopped \
+  --network openbot-net -p 7897:7897 -p 8888:8888 -p 9091:9091 \
+  kejizhihui/openbot-clash:beta.2.0</pre>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#9aa7ff"></span><h2>从源码构建新镜像</h2><span class="desc">固化 / 分发 / 备份 / 搬群晖时才做；版本递增，不覆盖旧 tag；日常改代码只需改 app 源码（挂载实时生效），无需打镜像</span></div>
+    <div class="card"><h3>构建（在源码目录）</h3>
+      <pre>cd "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app"
+docker build -t kejizhihui/openbot-bot:beta.1.30 -f Dockerfile .</pre>
+    </div>
+    <div class="card"><h3>导出 / 加载镜像（备份、搬机器用）</h3>
+      <pre>docker save -o "C:\Users\admin\Desktop\OpenBot项目总库\镜像（docker直接使用）\openbot-bot_beta.1.30.tar" kejizhihui/openbot-bot:beta.1.30
+docker load -i "C:\Users\admin\Desktop\OpenBot项目总库\镜像（docker直接使用）\openbot-bot_beta.1.30.tar"</pre>
+    </div>
+    <div class="card"><h3>把容器 /app 拷到本地（初始化 / 同步本地项目目录用）</h3>
+      <pre>docker cp openbot-bot:/app/. "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app"</pre>
+    </div>
+    <div class="card"><h3>红线</h3><p>禁止「部署后改容器再 <code>commit</code> 当镜像」——一律从源码 build，版本递增。</p></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#3ecf8e"></span><h2>验证部署</h2></div>
+    <div class="card">
+      <pre>docker ps   <span class="c"># 三个容器都应 Up</span>
+docker exec openbot-bot python3 -c "import urllib.request; print(urllib.request.urlopen('http://openbot-tunnel:1314',timeout=5).status)"   <span class="c"># 返回 200 = 同网络互通，/clweb 可用</span>
+docker logs openbot-bot 2>&1 | tail -20   <span class="c"># 应看到：Bot 已连接（@你的bot）和 MTProto 已登录</span></pre>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#f5c25a"></span><h2>收尾配置</h2><span class="desc">三件套跑起来后这几步</span></div>
+    <div class="card">
+      <table class="tbl"><tr><th style="width:26%">操作</th><th>说明</th></tr>
+      <tr><td><b>clash 加订阅</b></td><td>浏览器打开 <code>http://群晖IP:8888</code>，粘贴订阅链接点「下载并添加」</td></tr>
+      <tr><td><b>tunnel 加入口</b></td><td>浏览器打开 <code>http://群晖IP:1314/ui</code>，在 targets 加：<code>/8888 → http://openbot-clash:8888</code>、<code>/9091 → http://openbot-clash:9091</code></td></tr>
+      <tr><td><b>clash 面板登录</b></td><td><code>http://群晖IP:9091/ui</code>，密码 <code>change-me-123456</code></td></tr>
+      <tr><td><b>Telegram 登录</b></td><td>给 bot 私聊发 <code>/mtlogin</code>（若未复制 sessions）</td></tr>
+    </table></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#ff5d7a"></span><h2>常用运维命令</h2></div>
+    <div class="card">
+      <pre>docker ps            <span class="c"># 容器状态</span>
+docker logs -f openbot-bot   <span class="c"># 实时看 bot 日志</span>
+docker restart openbot-clash <span class="c"># 重启 clash（改了 config.yaml 后）</span>
+docker exec openbot-bot python3 -c "import urllib.request; print(urllib.request.urlopen('http://openbot-tunnel:1314',timeout=5).status)"   <span class="c"># 查互通</span>
+<span class="c"># 停止并删除（数据在挂载目录，不丢）</span>
+docker stop openbot-bot && docker rm openbot-bot</pre>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#58c6f5"></span><h2>端口说明</h2></div>
+    <div class="card">
+      <table class="tbl"><tr><th style="width:18%">端口</th><th style="width:18%">容器</th><th>用途</th></tr>
+      <tr><td><b>7777</b></td><td>bot</td><td>Bot Web 管理面板（群文件查询/下载/转发）</td></tr>
+      <tr><td><b>1314</b></td><td>tunnel</td><td>分线盒路由层 + 控制台</td></tr>
+      <tr><td><b>20241</b></td><td>tunnel</td><td>隧道状态 metrics（/clweb 读取）</td></tr>
+      <tr><td><b>7897</b></td><td>clash</td><td>HTTP / SOCKS5 混合代理</td></tr>
+      <tr><td><b>8888</b></td><td>clash</td><td>订阅管理页（粘贴订阅）</td></tr>
+      <tr><td><b>9091</b></td><td>clash</td><td>metacubexd 可视化面板</td></tr>
+    </table>
+    <p style="font-size:12.5px;color:var(--muted)">端口被占用时，只改宿主机一侧（如 27897:7897），容器内端口保持不变。</p></div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h"><span class="dot" style="background:#ff5d7a"></span><h2>故障排查</h2></div>
+    <div class="card">
+      <table class="tbl"><tr><th style="width:30%">现象</th><th>处理</th></tr>
+      <tr><td><b>/clweb 报 Connection refused</b></td><td>隧道地址被写成了 IP。打开 .env，把 TUNNEL_API_URL / TUNNEL_METRICS_URL 改成容器名 openbot-tunnel:1314 / openbot-tunnel:20241/metrics，然后 docker restart openbot-bot</td></tr>
+      <tr><td><b>bot 连不上 Telegram</b></td><td>检查 .env 的 PROXY 是否有效。若指向某代理容器（如 192.168.1.212:9777），确认那个容器还在运行；或改用 PROXY=http://openbot-clash:7897（前提：clash 已加好订阅）</td></tr>
+      <tr><td><b>clash 面板打不开 / 端口失效</b></td><td>确认挂载的是 /volume1/docker/openbot/clash/mihomo。ui 面板和 geoip 已内置镜像，首次启动自动恢复。面板密码 change-me-123456</td></tr>
+      <tr><td><b>tunnel 只有 bot 和自身两个入口</b></td><td>分线盒默认 targets 只有 /7777 和 /11314。到 http://群晖IP:1314/ui 手动添加 clash 的 /8888、/9091 两个入口</td></tr>
+      <tr><td><b>MTProto 未登录</b></td><td>首次部署或没复制 sessions 时，给 bot 私聊发 /mtlogin，按提示输入手机号、验证码、两步密码。成功后 sessions 目录生成 session 文件</td></tr>
+      <tr><td><b>bot 命令无响应（轮询僵死）</b></td><td>beta.1.30 已内置轮询活性自愈：get_updates 挂起超过 90 秒自动干净重建轮询，无需手动重启。确认镜像为 beta.1.30 即可</td></tr>
+    </table></div>
+  </div>
+
+  <div class="hint"><b>提示：</b>日常开发直接改 <code>项目文件\bot\app</code> 源码，容器挂载实时生效，无需打镜像；改完投喂 feed_box + 增量日志即可。打镜像仅在固化/分发/备份/搬群晖时做。</div>
+
+  <footer>OpenBot 部署手册 · 三件套 bot/tunnel/clash · 镜像 bot:beta.1.30 / tunnel:beta.1.0 / clash:beta.2.0</footer>
+</div>
+<script>
+(function(){
+  var path = location.pathname;
+  var prefix = (path.indexOf('/7777/') === 0) ? '/7777' : '';
+  if(!prefix){ return; }
+  function fix(sel, attr){
+    document.querySelectorAll(sel).forEach(function(el){
+      var v = el.getAttribute(attr);
+      if(v && v.charAt(0) === '/' && v.indexOf('/7777/') !== 0){ el.setAttribute(attr, prefix + v); }
+    });
+  }
+  fix('a[href^="/cmds"]', 'href');
+  fix('img[src^="/cmds/assets"]', 'src');
+})();
+</script>
+
+<script>
+(function(){
+  var path = location.pathname;
+  var prefix = (path.indexOf('/7777/') === 0) ? '/7777' : '';
+  if(!prefix){ return; }
+  function fix(sel, attr){
+    document.querySelectorAll(sel).forEach(function(el){
+      var v = el.getAttribute(attr);
+      if(v && v.charAt(0) === '/' && v.indexOf('/7777/') !== 0){ el.setAttribute(attr, prefix + v); }
+    });
+  }
+  fix('a[href^="/cmds"]', 'href');
+  fix('img[src^="/cmds/assets"]', 'src');
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenBot 群管理（独立模块）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", -apple-system, sans-serif; background: #f4f6f9; color: #2c3e50; }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .meta { color: #7f8c8d; font-size: 13px; margin-bottom: 14px; }
+  .meta a { color: #3498db; text-decoration: none; }
+
+  .card { background: #fff; border: 1px solid #e3e8ee; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 16px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #eef1f6; flex-wrap: wrap; }
+  .card-title { font-size: 15px; font-weight: bold; }
+  .card-title .cnt { color: #7f8c8d; font-size: 12px; font-weight: normal; }
+  .card-body { padding: 14px 16px; }
+
+  .st { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
+  .st.on  { background: #27ae60; color: #fff; }
+  .st.off { background: #95a5a6; color: #fff; }
+  .st.warn{ background: #e67e22; color: #fff; }
+  .st.red { background: #e74c3c; color: #fff; }
+  .st.blue{ background: #3498db; color: #fff; }
+
+  .btn { display: inline-block; padding: 6px 14px; border-radius: 6px; font-size: 13px; color: #fff; border: none; cursor: pointer; }
+  .btn:hover { opacity: .88; }
+  .btn-blue { background: #3498db; } .btn-green { background: #27ae60; }
+  .btn-orange{ background: #e67e22; } .btn-red { background: #e74c3c; }
+  .btn-gray { background: #95a5a6; } .btn-cyan { background: #1abc9c; }
+  .btn-sm { padding: 3px 10px; font-size: 12px; }
+
+  .toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; padding: 12px 16px; }
+  .toolbar input, .toolbar select { padding: 7px 10px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; background: #fff; color: #2c3e50; }
+  .toolbar input:focus, .toolbar select:focus { outline: none; border-color: #3498db; }
+
+  .mode-row { display: flex; gap: 14px; flex-wrap: wrap; margin: 10px 0 6px; }
+
+  .sub { margin: 12px 0 6px; font-size: 13px; font-weight: 600; color: #2c3e50; }
+  .hint { color: #7f8c8d; font-size: 12px; }
+
+  .wlist { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; background: #eef2fb; border: 1px solid #c5d9ea; color: #0969da; border-radius: 14px; padding: 3px 10px; font-size: 12px; }
+  .chip .x { cursor: pointer; color: #7f8c8d; font-weight: bold; }
+  .chip .x:hover { color: #e74c3c; }
+
+  .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #2c3e50; color: #fff; padding: 9px 10px; text-align: left; font-size: 13px; white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: middle; }
+  tbody tr:hover td { background: #f0f4ff; }
+  .empty { padding: 24px 0; text-align: center; color: #bdc3c7; }
+  input[type=checkbox] { accent-color: #3498db; width: 14px; height: 14px; cursor: pointer; }
+
+  .switch { position: relative; display: inline-block; width: 40px; height: 22px; vertical-align: middle; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; inset: 0; background: #c8cdd4; border-radius: 22px; transition: .15s; cursor: pointer; }
+  .slider:before { content: ""; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; }
+  .switch input:checked + .slider { background: #27ae60; }
+  .switch input:checked + .slider:before { transform: translateX(18px); }
+
+  .grp-item { border-bottom: 1px solid #f3f5f9; padding: 10px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .grp-item:hover { background: #f7f9fc; }
+  .grp-item.sel { background: #eaf4fd; }
+  .grp-item .gn { font-size: 13px; font-weight: 600; }
+  .grp-item .gid { font-size: 11px; color: #bdc3c7; }
+
+  #toast { position: fixed; top: 20px; right: 20px; z-index: 999; display: flex; flex-direction: column; gap: 8px; }
+  .toast-item { background: #2c3e50; color: #fff; padding: 10px 16px; border-radius: 8px; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+  .toast-item.ok { background: #27ae60; } .toast-item.err { background: #e74c3c; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>⚙️ 群管理</h1>
+
+  <!-- ===== Bot 所在群 ===== -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">Bot 所在群 <span class="cnt">点击群即加入管理 / 打开配置 · <b id="botCnt"></b></span></span>
+      <button class="btn btn-gray btn-sm" onclick="loadBotChats(true)">🔄 重新检测</button>
+    </div>
+    <div id="botList"></div>
+    <div class="hint" style="padding:0 16px 12px;">仅列出 bot 实际所在的群；把 bot 拉进群后点「重新检测」即出现。bot 不在的群无法自动治理，故不显示。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">已配置的群 <span class="cnt" id="grpCnt"></span></span>
+    </div>
+    <div id="grpList"></div>
+  </div>
+
+  <!-- ===== 选中群的配置卡 ===== -->
+  <div class="card" id="cfgCard" style="display:none;">
+    <div class="card-head">
+      <span class="card-title" id="cfgTitle">群配置</span>
+      <span class="inline">
+        <span class="st on" id="cfgSt" style="margin-right:8px;">已启用</span>
+        <label class="switch"><input type="checkbox" id="swEnable" onchange="toggleEnable(this)"><span class="slider"></span></label>
+        <button class="btn btn-red btn-sm" onclick="removeGroup()">移除群</button>
+      </span>
+    </div>
+    <div class="card-body">
+      <!-- ① 执行与回复通道 -->
+      <div class="sub">① 执行与回复 <span class="hint">（治理动作与警告消息由谁执行/发送）</span></div>
+      <div class="inline" style="margin:8px 0; gap:14px; flex-wrap:wrap;">
+        <span style="white-space:nowrap;">执行动作：</span>
+        <select id="selExecutor" style="padding:6px 10px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px;">
+          <option value="user">用户账号（权限大）</option>
+          <option value="bot">机器人（不暴露个人账号）</option>
+        </select>
+        <span style="white-space:nowrap;">警告回复：</span>
+        <select id="selReplyBy" style="padding:6px 10px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px;">
+          <option value="bot">机器人回复</option>
+          <option value="user">用户账号回复</option>
+        </select>
+      </div>
+      <div class="inline" style="margin:8px 0; gap:8px; flex-wrap:wrap;">
+        <span style="white-space:nowrap;">机器人名称：</span>
+        <input id="inpBotName" type="text" placeholder="设置机器人显示名称" style="flex:1;min-width:160px; padding:6px 10px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px;">
+        <button class="btn btn-blue btn-sm" onclick="setBotName()">应用</button>
+      </div>
+      <div class="inline" style="margin:8px 0; gap:8px; flex-wrap:wrap;">
+        <span style="white-space:nowrap;">用户账号名称：</span>
+        <input id="inpUserName" type="text" placeholder="设置你本人的显示名称" style="flex:1;min-width:160px; padding:6px 10px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px;">
+        <button class="btn btn-blue btn-sm" onclick="setUserName()">应用</button>
+      </div>
+      <div class="hint" style="margin:0 0 4px;">修改的是机器人 / 你本人账号的显示名称（个人资料），与群无关</div>
+      <div style="height:1px;background:#eef1f6;margin:16px 0;"></div>
+
+      <!-- ② 关键词过滤 -->
+      <div class="sub">② 关键词过滤 <span class="hint">（命中自动执行动作，防广告/刷屏）</span></div>
+      <div class="inline" style="margin:8px 0;">
+        <label class="switch"><input type="checkbox" id="swKw" onchange="toggleKw(this)"><span class="slider"></span></label>
+        <span id="kwSt" class="hint">未启用</span>
+      </div>
+      <div id="kwArea" style="display:none;">
+        <div class="wlist" id="kwList"></div>
+        <div class="inline" style="margin-top:4px;">
+          <input type="text" id="inpKw" placeholder="添加关键词（如：加微信 / 代开 / 刷单）" style="flex:1;min-width:240px; padding:6px 10px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px;">
+          <button class="btn btn-blue btn-sm" onclick="addKw()">添加</button>
+        </div>
+        <div class="inline" style="margin-top:12px;">
+          <span class="hint">命中动作：</span>
+          <select id="kwAct" style="padding:6px 10px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px;">
+            <option value="del">仅删除消息</option>
+            <option value="warn">删除 + 警告成员</option>
+            <option value="mute">删除 + 禁言 60 分钟</option>
+            <option value="ban">删除 + 封禁</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="height:1px;background:#eef1f6;margin:16px 0;"></div>
+
+      <!-- ③ 防刷屏（可选） -->
+      <div class="sub">③ 防刷屏 <span class="hint">（可选，防止连续发多条消息）</span></div>
+      <div class="inline" style="margin:8px 0;">
+        <label class="switch"><input type="checkbox" id="swFlood" onchange="toggleFlood(this)"><span class="slider"></span></label>
+        <span id="floodSt" class="hint">未启用</span>
+      </div>
+      <div id="floodArea" style="display:none;">
+        <div class="inline" style="margin-top:6px;">
+          <span class="hint">同一成员</span>
+          <input type="number" id="inpFloodN" value="5" min="2" style="width:64px; padding:6px 8px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px;">
+          <span class="hint">秒内发送</span>
+          <input type="number" id="inpFloodM" value="10" min="3" style="width:64px; padding:6px 8px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px;">
+          <span class="hint">条 → 删除并禁言</span>
+          <input type="number" id="inpFloodT" value="30" min="1" style="width:80px; padding:6px 8px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px;">
+          <span class="hint">分钟</span>
+        </div>
+      </div>
+
+      <div style="height:1px;background:#eef1f6;margin:16px 0;"></div>
+
+      <!-- ④ 群命令白名单 -->
+      <div class="sub">④ 群命令白名单 <span class="hint">（白名单外的命令群里一律不响应；留空 = 群里所有命令不响应。谁能用由 admin_manager 权限决定）</span></div>
+      <div class="wlist" id="cmdList"></div>
+      <div class="inline" style="margin-top:4px;">
+        <input type="text" id="inpCmd" placeholder="添加命令（如：/ban /unban /groupinfo /delall）" style="flex:1;min-width:240px; padding:6px 10px; border:1px solid #d5dbe3; border-radius:6px; font-size:13px;">
+        <button class="btn btn-blue btn-sm" onclick="addCmd()">添加</button>
+      </div>
+
+      <div style="height:1px;background:#eef1f6;margin:16px 0;"></div>
+
+      <div class="inline" style="justify-content:space-between; margin-top:12px;">
+        <span class="hint">配置保存后立即生效，无需重启</span>
+        <button class="btn btn-green" style="padding:8px 28px;" onclick="saveCfg()">💾 保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 自动管理日志 ===== -->
+  <div class="card">
+    <div class="card-head">
+      <span class="card-title">自动管理日志 <span class="cnt" id="logCnt"></span></span>
+      <span class="inline">
+        <button class="btn btn-gray btn-sm" onclick="loadLogs()">刷新</button>
+        <button class="btn btn-red btn-sm" onclick="clearLogs()">清空日志</button>
+      </span>
+    </div>
+    <div style="padding:0 16px 14px; overflow-x:auto;">
+      <table>
+        <thead><tr><th>时间</th><th>群</th><th>成员</th><th>消息内容</th><th>触发规则</th><th>动作</th><th>结果</th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+      <div class="inline" style="justify-content:space-between; margin-top:10px;">
+        <span class="hint" id="logPage">第 1 / 1 页 · 共 0 条</span>
+        <span class="inline">
+          <button class="btn btn-gray btn-sm" onclick="logPagePrev()">上一页</button>
+          <button class="btn btn-gray btn-sm" onclick="logPageNext()">下一页</button>
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   群管理（独立模块）— 真实数据版
+   接口：
+     GET  /api/gm/groups         已配置群列表
+     GET  /api/gm/bot_chats      Bot 所在群 + 权限（无结果时返回 pending，自动探测）
+     GET  /api/gm/logs           自动管理日志
+     POST /api/gm/add            添加群 {chat_id, name?}
+     POST /api/gm/save           保存配置 {chat_id, enabled, mode, whitelist[], kw[], kw_action, flood_enabled, flood_n/m/t, no_forwards, slow_enabled, slow_sec, perms{}, set_title, set_desc}
+     POST /api/gm/delete         移除群 {chat_id}
+     POST /api/gm/action         成员操作 {action: del_all|ban|unban|kick, chat_id, user_id?}
+     GET  /api/gm/req?id=        轮询 gm_action 请求结果
+===================================================================== */
+
+var groups = [];
+var cur = null;
+var _tmp = null;
+
+/* [FIX-20261213-D2] 本页原来完全没有转义：群名/成员昵称/被拦截的消息正文都直接拼进 innerHTML，
+   这些内容全来自 Telegram（群主改个群名、群员发条消息即可）→ 打开本页就被执行 JS。
+   这里补 esc（HTML 文本）与 jsq（拼进 onclick 单引号串）。 */
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function jsq(s) { return String(s == null ? '' : s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"); }
+
+function toast(msg, type) {
+  var t = document.createElement('div');
+  t.className = 'toast-item ' + (type || '');
+  t.textContent = msg;
+  document.getElementById('toast').appendChild(t);
+  setTimeout(function () { t.remove(); }, 2600);
+}
+
+function apiPath(p) {
+  // 通过隧道(/7777/qungl)访问时自动补 /7777 前缀，否则相对请求被隧道拦截
+  var m = location.pathname.match(/^\/(\d+)(?=\/)/);
+  return (m ? '/' + m[1] : '') + p;
+}
+function apiGet(path) {
+  return fetch(apiPath(path)).then(function (r) { return r.json(); });
+}
+function apiPost(path, body) {
+  return fetch(apiPath(path), {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body || {}),
+  }).then(function (r) { return r.json(); });
+}
+
+/* ===== 群列表 ===== */
+function renderGroupList() {
+  var el = document.getElementById('grpList');
+  document.getElementById('grpCnt').textContent = groups.length + ' 个';
+  if (!groups.length) { el.innerHTML = '<div class="empty">还没有配置群，从上方 Bot 所在群点击加入</div>'; return; }
+  el.innerHTML = groups.map(function (g) {
+    var kwTxt = g.kw_enabled && g.kw && g.kw.length ? ('关键词 ' + g.kw.length + ' 个') : '无关键词';
+    return '<div class="grp-item' + (cur && cur.chat_id === g.chat_id ? ' sel' : '') + '" onclick="openCfg(' + g.chat_id + ')">' +
+      '<span class="' + (g.enabled ? 'st on' : 'st off') + '">' + (g.enabled ? '自动管理中' : '已停用') + '</span>' +
+      '<div style="flex:1;min-width:0;"><div class="gn">' + esc(g.name) + '</div><div class="gid">' + g.chat_id + '</div></div>' +
+      '<span class="hint">' + kwTxt + '</span>' +
+      '</div>';
+  }).join('');
+}
+
+function loadGroups() {
+  return apiGet('/api/gm/groups').then(function (res) {
+    groups = (res && res.groups) || [];
+    // 若当前编辑群被删除，关闭卡片
+    if (cur && !groups.some(function (g) { return g.chat_id === cur.chat_id; })) {
+      cur = null; _tmp = null;
+      document.getElementById('cfgCard').style.display = 'none';
+    }
+    renderGroupList();
+    loadLogs();
+  }).catch(function (e) { toast('加载群列表失败: ' + e.message, 'err'); });
+}
+
+/* ===== Bot 所在群 ===== */
+function loadBotChats(refresh) {
+  apiGet('/api/gm/bot_chats' + (refresh ? '?refresh=1' : '')).then(function (res) {
+    if (res && res.pending) {
+      document.getElementById('botCnt').textContent = '探测中…';
+      setTimeout(loadBotChats, 2500);
+      return;
+    }
+    renderBotChats((res && res.bot_chats) || []);
+  }).catch(function () {
+    document.getElementById('botCnt').textContent = '加载失败，点重试';
+  });
+}
+function renderBotChats(list) {
+  document.getElementById('botCnt').textContent = '共 ' + list.length + ' 个';
+  var el = document.getElementById('botList');
+  if (!list.length) { el.innerHTML = '<div class="empty">未检测到 bot 加入的群（确认 bot 已被拉进群）</div>'; return; }
+  el.innerHTML = list.map(function (b) {
+    var st, stCls;
+    if (b.perm === 'admin') { st = '✅ 管理员'; stCls = 'st on'; }
+    else if (b.perm === 'restricted') { st = '⛔ 受限'; stCls = 'st warn'; }
+    else { st = '⚪ 普通成员'; stCls = 'st off'; }
+    var managed = groups.some(function (g) { return String(g.chat_id) === String(b.chat_id); });
+    var permTxt = '';
+    if (b.perm === 'admin' && b.rights && b.rights.indexOf('err:') !== 0) {
+      permTxt = '<div class="gid" style="color:#3b82f6;">权限：' + esc(b.rights) + '</div>';
+    } else if (b.perm === 'member') {
+      permTxt = '<div class="gid" style="color:#8896a8;">' + esc(b.rights || '普通成员，无管理权限') + '</div>';
+    }
+    return '<div class="grp-item' + (managed ? ' sel' : '') + '" onclick="openBotChat(' + b.chat_id + ')">' +
+      '<span class="' + stCls + '">' + st + '</span>' +
+      '<div style="flex:1;min-width:0;"><div class="gn">' + esc(b.name) + '</div><div class="gid">' + b.chat_id + '</div>' + permTxt + '</div>' +
+      '<span class="hint">' + (managed ? '已管理 · 点击配置' : '点击加入管理') + '</span>' +
+      '</div>';
+  }).join('');
+}
+/* ===== 访问连接加入 ===== */
+function joinChat() {
+  var link = document.getElementById('joinLink').value.trim();
+  if (!link) { toast('请粘贴群邀请链接', 'err'); return; }
+  apiPost('/api/gm/join_chat', {link: link}).then(function (res) {
+    if (!res.ok) { toast('提交失败: ' + (res.error || '未知错误'), 'err'); return; }
+    toast('已提交，正在通过链接加入群…', 'ok');
+    pollReq(res.req_id, function (d) {
+      if (d.chat_id) {
+        toast((d.already ? '该群已在管理：' : '已加入并纳入管理：') + (d.name || d.chat_id), 'ok');
+        document.getElementById('joinLink').value = '';
+        loadGroups();
+        setTimeout(function () { loadBotChats(true); }, 300);
+      } else {
+        toast(d.result || '加入完成', 'ok');
+      }
+    });
+  }).catch(function (e) { toast('提交失败: ' + e.message, 'err'); });
+}
+
+/* ===== 入群权限：查询邀请链接/群状态 + 复制/重新生成 ===== */
+function setBotName() {
+  var v = document.getElementById('inpBotName').value.trim();
+  if (!v) { toast('请输入机器人名称', 'err'); return; }
+  apiPost('/api/gm/set_bot_name', {name: v}).then(function (res) {
+    if (!res.ok) { toast('提交失败：' + (res.error || '未知错误'), 'err'); return; }
+    toast('正在设置机器人名称…', 'ok');
+    pollReq(res.req_id, function (d) { toast((typeof d === 'string' && d) ? d : '机器人名称已设置', 'ok'); });
+  }).catch(function (e) { toast('提交失败：' + e.message, 'err'); });
+}
+function setUserName() {
+  var v = document.getElementById('inpUserName').value.trim();
+  if (!v) { toast('请输入用户账号名称', 'err'); return; }
+  apiPost('/api/gm/set_user_name', {name: v}).then(function (res) {
+    if (!res.ok) { toast('提交失败：' + (res.error || '未知错误'), 'err'); return; }
+    toast('正在设置用户账号名称…', 'ok');
+    pollReq(res.req_id, function (d) { toast((typeof d === 'string' && d) ? d : '用户账号名称已设置', 'ok'); });
+  }).catch(function (e) { toast('提交失败：' + e.message, 'err'); });
+}
+function openBotChat(chatId) {
+  var g = groups.find(function (x) { return String(x.chat_id) === String(chatId); });
+  if (!g) {
+    apiPost('/api/gm/add', {chat_id: chatId}).then(function (res) {
+      if (!res.ok) { toast('加入管理失败: ' + (res.error || '未知错误'), 'err'); return; }
+      toast('✅ 已加入管理', 'ok');
+      loadGroups();
+      setTimeout(function () { openCfg(chatId); }, 300);
+    }).catch(function (e) { toast('加入管理失败: ' + e.message, 'err'); });
+    return;
+  }
+  openCfg(chatId);
+}
+
+/* ===== 打开配置 ===== */
+function openCfg(chatId) {
+  var g = groups.find(function (x) { return String(x.chat_id) === String(chatId); });
+  if (!g) return;
+  cur = g;
+  _tmp = JSON.parse(JSON.stringify(g));
+  document.getElementById('cfgCard').style.display = 'block';
+  document.getElementById('cfgTitle').textContent = '📋 ' + (g.name || g.chat_id) + ' 配置';
+  document.getElementById('cfgSt').textContent = g.enabled ? '已启用' : '已停用';
+  document.getElementById('cfgSt').className = 'st ' + (g.enabled ? 'on' : 'off');
+  document.getElementById('swEnable').checked = !!g.enabled;
+  renderGroupList();
+  document.getElementById('selExecutor').value = _tmp.executor || 'user';
+  document.getElementById('selReplyBy').value = _tmp.reply_by || 'bot';
+  // 关键词
+  document.getElementById('swKw').checked = !!_tmp.kw_enabled;
+  toggleKw(document.getElementById('swKw'));
+  renderKw();
+  document.getElementById('kwAct').value = _tmp.kw_action || 'del';
+  renderCmd();
+  // 防刷屏
+  document.getElementById('swFlood').checked = !!_tmp.flood_enabled;
+  toggleFlood(document.getElementById('swFlood'));
+  document.getElementById('inpFloodN').value = _tmp.flood_n || 5;
+  document.getElementById('inpFloodM').value = _tmp.flood_m || 10;
+  document.getElementById('inpFloodT').value = _tmp.flood_t || 30;
+  document.getElementById('cfgCard').scrollIntoView({behavior: 'smooth'});
+}
+
+/* ===== 模式选择 ===== */
+/* ===== 关键词 ===== */
+function toggleKw(cb) { document.getElementById('kwArea').style.display = cb.checked ? 'block' : 'none'; document.getElementById('kwSt').textContent = cb.checked ? '已启用' : '未启用'; }
+function renderKw() {
+  var list = _tmp.kw || [];
+  document.getElementById('kwList').innerHTML = list.length ? list.map(function (k) {
+    return '<span class="chip">' + esc(k) + '<span class="x" onclick="delKw(\'' + esc(jsq(k)) + '\')">✕</span></span>';
+  }).join('') : '<span class="hint">暂无关键词</span>';
+}
+function addKw() {
+  var v = document.getElementById('inpKw').value.trim();
+  if (!v) { toast('请输入关键词', 'err'); return; }
+  _tmp.kw = _tmp.kw || [];
+  if (_tmp.kw.indexOf(v) >= 0) { toast('关键词已存在', 'err'); return; }
+  _tmp.kw.push(v);
+  document.getElementById('inpKw').value = '';
+  renderKw();
+  toast('已添加关键词：' + v, 'ok');
+}
+function delKw(k) { _tmp.kw = (_tmp.kw || []).filter(function (x) { return String(x) !== String(k); }); renderKw(); }
+
+/* ===== 群命令白名单 ===== */
+function renderCmd() {
+  var list = _tmp.cmds || [];
+  document.getElementById('cmdList').innerHTML = list.length ? list.map(function (c) {
+    return '<span class="chip">/' + esc(c) + '<span class="x" onclick="delCmd(\'' + esc(jsq(c)) + '\')">✕</span></span>';
+  }).join('') : '<span class="hint">暂无允许命令（群里所有命令不响应）</span>';
+}
+function addCmd() {
+  var v = document.getElementById('inpCmd').value.trim();
+  if (!v) { toast('请输入命令，如 /ban', 'err'); return; }
+  v = v.split('@')[0];                       // 去掉 @bot 后缀
+  if (v.charAt(0) === '/') v = v.substring(1); // 存不带斜杠
+  if (!v) { toast('命令格式不对', 'err'); return; }
+  _tmp.cmds = _tmp.cmds || [];
+  if (_tmp.cmds.indexOf(v) >= 0) { toast('命令已存在', 'err'); return; }
+  _tmp.cmds.push(v);
+  document.getElementById('inpCmd').value = '';
+  renderCmd();
+  toast('已添加命令：/' + v, 'ok');
+}
+function delCmd(c) { _tmp.cmds = (_tmp.cmds || []).filter(function (x) { return String(x) !== String(c); }); renderCmd(); }
+
+/* ===== 防刷屏 ===== */
+function toggleFlood(cb) { document.getElementById('floodArea').style.display = cb.checked ? 'block' : 'none'; document.getElementById('floodSt').textContent = cb.checked ? '已启用' : '未启用'; }
+
+/* ===== 开关 ===== */
+function toggleEnable(cb) {
+  _tmp.enabled = cb.checked ? 1 : 0;
+  document.getElementById('cfgSt').textContent = cb.checked ? '已启用' : '已停用';
+  document.getElementById('cfgSt').className = 'st ' + (cb.checked ? 'on' : 'off');
+}
+
+/* ===== 保存 ===== */
+function saveCfg() {
+  if (!_tmp) return;
+  var body = JSON.parse(JSON.stringify(_tmp));
+  body.kw_enabled = document.getElementById('swKw').checked ? 1 : 0;
+  body.kw_action = document.getElementById('kwAct').value;
+  body.cmds = _tmp.cmds || [];
+  body.flood_enabled = document.getElementById('swFlood').checked ? 1 : 0;
+  body.flood_n = parseInt(document.getElementById('inpFloodN').value) || 5;
+  body.flood_m = parseInt(document.getElementById('inpFloodM').value) || 10;
+  body.flood_t = parseInt(document.getElementById('inpFloodT').value) || 30;
+  body.executor = document.getElementById('selExecutor').value || 'user';
+  body.reply_by = document.getElementById('selReplyBy').value || 'bot';
+  body.enabled = _tmp.enabled ? 1 : 0;
+  body.apply_settings = 1; // 配置变化 → bot 执行同步（关键词/防刷屏）
+  apiPost('/api/gm/save', body).then(function (res) {
+    if (!res.ok) { toast('保存失败: ' + (res.error || '未知错误'), 'err'); return; }
+    toast('✅ 配置已保存，立即生效', 'ok');
+    loadGroups();
+  }).catch(function (e) { toast('保存失败: ' + e.message, 'err'); });
+}
+
+/* ===== 移除群 ===== */
+function removeGroup() {
+  if (!cur) return;
+  if (!confirm('确认移除群「' + cur.name + '」的自动管理配置？')) return;
+  apiPost('/api/gm/delete', {chat_id: cur.chat_id}).then(function (res) {
+    if (!res.ok) { toast('移除失败', 'err'); return; }
+    cur = null; _tmp = null;
+    document.getElementById('cfgCard').style.display = 'none';
+    toast('已移除群配置', 'ok');
+    loadGroups();
+    loadBotChats();
+  });
+}
+
+/* ===== 请求轮询 ===== */
+function pollReq(reqId, onDone, tries) {
+  tries = tries || 0;
+  if (tries > 20) { toast('操作超时', 'err'); return; }
+  apiGet('/api/gm/req?id=' + reqId).then(function (r) {
+    if (r.status === 2) {
+      var d = r.result;
+      try { d = JSON.parse(r.result || '{}'); } catch (e) { d = r.result || ''; }
+      onDone(d);
+    }
+    else if (r.status === 3) { toast('操作失败: ' + (r.result || ''), 'err'); }
+    else setTimeout(function () { pollReq(reqId, onDone, tries + 1); }, 1500);
+  }).catch(function () { setTimeout(function () { pollReq(reqId, onDone, tries + 1); }, 1500); });
+}
+var LOG_PAGE = 1;
+var LOG_PAGE_SIZE = 20;
+function loadLogs() {
+  apiGet('/api/gm/logs?page=' + LOG_PAGE + '&page_size=' + LOG_PAGE_SIZE).then(function (res) {
+    var list = (res && res.list) || [];
+    var total = (res && res.total) || 0;
+    var pages = Math.max(1, Math.ceil(total / LOG_PAGE_SIZE));
+    if (LOG_PAGE > pages) LOG_PAGE = pages;
+    document.getElementById('logCnt').textContent = total + ' 条';
+    document.getElementById('logBody').innerHTML = list.length ? list.map(function (l) {
+      return '<tr><td>' + esc(l.created_at) + '</td><td>' + esc(l.chat_name) + '</td><td>' + esc(l.user_name) + ' (' + esc(l.user_id) + ')</td><td>' + esc(l.content) + '</td><td>' + esc(l.rule) + '（' + esc(l.times || 1) + '次）</td><td>' + esc(l.action) + '</td><td>' + esc(l.result) + '</td></tr>';
+    }).join('') : '<tr><td colspan="7" class="empty">暂无自动管理记录</td></tr>';
+    document.getElementById('logPage').textContent = '第 ' + LOG_PAGE + ' / ' + pages + ' 页 · 共 ' + total + ' 条';
+  }).catch(function () {});
+}
+function logPagePrev() { if (LOG_PAGE > 1) { LOG_PAGE--; loadLogs(); } }
+function logPageNext() {
+  apiGet('/api/gm/logs?page=1&page_size=1').then(function (res) {
+    var pages = Math.max(1, Math.ceil(((res && res.total) || 0) / LOG_PAGE_SIZE));
+    if (LOG_PAGE < pages) { LOG_PAGE++; loadLogs(); }
+  }).catch(function () {});
+}
+function clearLogs() {
+  if (!confirm('确定清空全部自动管理日志？此操作不可恢复')) return;
+  apiPost('/api/gm/logs_clear', {}).then(function (res) {
+    if (res && res.ok) { LOG_PAGE = 1; loadLogs(); toast('日志已清空', 'ok'); }
+    else toast('清空失败：' + ((res && res.error) || '未知错误'), 'err');
+  }).catch(function (e) { toast('清空失败：' + e.message, 'err'); });
+}
+
+/* ===== 初始化 ===== */
+loadGroups();
+loadBotChats();
+loadLogs();
+setInterval(function () { if (document.visibilityState === 'visible') { loadLogs(); } }, 10000);
+</script>
+</body>
+</html>

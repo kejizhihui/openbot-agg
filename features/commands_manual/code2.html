@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代码文件总览 · 代码明细</title>
+<style>
+:root{--bg:#f5f7f9;--ink:#15202b;--sub:#5c6b7a;--line:#e4e9ef;--big:#d9822b;--warn:#c0392b;
+ --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;font-size:15px;line-height:1.65;-webkit-font-smoothing:antialiased}
+header{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hd{max-width:1040px;margin:0 auto;padding:12px 16px 10px}
+.hd .t{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+h1{font-size:16px;margin:0;font-weight:700}
+.hd .s{font-size:12px;color:var(--sub)}
+#q{width:100%;margin-top:9px;padding:9px 13px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:#fff;outline:none}
+#q:focus{border-color:#9cc0ff;box-shadow:0 0 0 3px #e8f0ff}
+main{max-width:1040px;margin:0 auto;padding:16px 16px 60px}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-bottom:14px}
+@media(max-width:700px){.stats{grid-template-columns:repeat(3,1fr)}}
+.stat{background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px 12px}
+.stat b{display:block;font-size:18px;font-weight:700;letter-spacing:.3px;font-family:var(--mono)}
+.stat span{font-size:12px;color:var(--sub)}
+.note{background:#eef4ff;border:1px solid #d6e3ff;border-radius:11px;padding:11px 14px;font-size:13.2px;margin-bottom:16px}
+.layer{margin-bottom:22px}
+.lHead{border-left:4px solid #1f6feb;padding-left:9px;margin:0 0 10px}
+.lHead h2{font-size:15.5px;margin:0;font-weight:700}
+.lHead .m{font-size:12.2px;color:var(--sub);margin-top:1px}
+.sub{margin:10px 0 6px;font-size:12.4px;color:#43536b;font-weight:600;font-family:var(--mono)}
+.row{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:6px}
+.row .l{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.row .p{font-family:var(--mono);font-size:12.9px;font-weight:600;word-break:break-all}
+.row .n{font-family:var(--mono);font-size:11.5px;color:var(--sub);margin-left:auto;white-space:nowrap}
+.row .d{font-size:13.2px;color:#3a4754;margin-top:2px}
+.big{color:var(--big);font-weight:700}
+.tag{display:inline-block;font-size:10.5px;border-radius:4px;padding:0 5px;line-height:1.7;white-space:nowrap}
+.k-py{background:#e8f6ee;color:#0b7a45}
+.k-web{background:#f1ecff;color:#5b32d6}
+.k-doc{background:#fff3e0;color:#a35c00}
+.k-etc{background:#eef1f5;color:#54637a}
+code{font-family:var(--mono);font-size:12.4px;background:#f1f4f8;border-radius:4px;padding:1px 4px}
+footer{max-width:1040px;margin:0 auto;padding:0 16px 40px;color:#8a94a6;font-size:12px}
+.hide{display:none}
+
+.sw{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.sw a,.sw span{font-size:12.5px;padding:4px 12px;border:1px solid var(--line);background:#fff;
+ border-radius:20px;text-decoration:none;display:inline-block}
+.sw a{color:var(--sub)}
+.sw span.on{background:#1f6feb;border-color:#1f6feb;color:#fff;font-weight:600;cursor:default}
+.sw a.on{background:#1f6feb;border-color:#1f6feb;color:#fff;font-weight:600}
+.sw a:hover{border-color:#9cc0ff}
+</style>
+</head>
+<body>
+<header><div class="hd">
+  <div class="t"><h1>OpenBot 代码文件总览 · 代码明细</h1><span class="s">app 全量 145 个文件 · 按架构分层 · 可搜索 · 2026-12-14 实测</span></div>
+  <div class="sw"><a href="/cmds">← 命令手册</a><a href="/cmds/code">代码结构</a><span class="on">代码明细</span></div>
+  <input id="q" placeholder="搜文件名或用途，例如 help、下载、/ai、code">
+</div></header>
+<main>
+<div class="stats">
+  <div class="stat"><b>145</b><span>代码仓库文件</span></div>
+  <div class="stat"><b>96</b><span>个 .py / 26,364 行</span></div>
+  <div class="stat"><b>15</b><span>个 .html</span></div>
+  <div class="stat"><b>15</b><span>个 help.txt / 文档</span></div>
+  <div class="stat"><b>14</b><span>个插件</span></div>
+</div>
+<div class="note"><b>怎么读：</b>①~⑦ 是仓库 <code>bot/app</code> 里的文件，每个只出现一次，按“进程怎么起来 → 谁编排 → 核心能力 → 业务功能 → 临时插件 → 文档 → 前端页面”排。<br>
+<b>口径：</b>扫全目录，只排 <code>.git</code>／<code>__pycache__</code>／<code>data</code>／<code>logs</code>／<code>sessions</code>／<code>download</code>／<code>feed_box</code>／<code>ai_memory</code>／<code>shared</code>；py 显示行数（≥500 标橙），其余显示体积。<br>
+<b>数据：</b>2026-12-14 实测，镜像 beta.2.21。行数取文件行数，说明取模块 docstring 首行。</div>
+<div class="layer"><div class="lHead"><h2>① 入口 · 镜像 · 依赖</h2><div class="m">进程怎么起来：只有启动、镜像、依赖和仓库配置，没有业务　·　9 文件 / 6 行 py</div></div>
+<div class="row" data-k=".dockerignore 构建上下文排除规则"><div class="l"><span class="p">.dockerignore</span><span class="tag k-etc">配置</span><span class="n"><span>71 行</span></span></div><div class="d">构建上下文排除规则</div></div>
+<div class="row" data-k="README.md OpenBot v3.0 - Telegram多功能机器人"><div class="l"><span class="p">README.md</span><span class="tag k-doc">文档</span><span class="n"><span>73 行</span></span></div><div class="d">OpenBot v3.0 - Telegram多功能机器人</div></div>
+<div class="row" data-k=".gitignore Git 忽略规则（排除 data / logs / download / sessions）"><div class="l"><span class="p">.gitignore</span><span class="tag k-etc">配置</span><span class="n"><span>54 行</span></span></div><div class="d">Git 忽略规则（排除 data / logs / download / sessions）</div></div>
+<div class="row" data-k="requirements.txt openbot\requirements.txt"><div class="l"><span class="p">requirements.txt</span><span class="tag k-doc">文档</span><span class="n"><span>46 行</span></span></div><div class="d">openbot\requirements.txt</div></div>
+<div class="row" data-k="main.py OpenBot 启动入口（main.py 只负责调用bootstrap，所有启动编排都在 bootstrap 层）"><div class="l"><span class="p">main.py</span><span class="tag k-py">Python</span><span class="n"><span>6 行</span></span></div><div class="d">OpenBot 启动入口（main.py 只负责调用bootstrap，所有启动编排都在 bootstrap 层）</div></div>
+<div class="row" data-k=".env.example 环境变量模板：键名 + 注释，值全空（/czbot 重置用）"><div class="l"><span class="p">.env.example</span><span class="tag k-etc">配置</span><span class="n"><span>7.3 KB</span></span></div><div class="d">环境变量模板：键名 + 注释，值全空（/czbot 重置用）</div></div>
+<div class="row" data-k="Dockerfile 镜像构建：FROM 上一版 + COPY 干净 app"><div class="l"><span class="p">Dockerfile</span><span class="tag k-etc">配置</span><span class="n"><span>5.5 KB</span></span></div><div class="d">镜像构建：FROM 上一版 + COPY 干净 app</div></div>
+<div class="row" data-k="Dockerfile.prod 生产镜像构建：FROM openbot-base:py311-r1 + COPY . /app + sha256 校验"><div class="l"><span class="p">Dockerfile.prod</span><span class="tag k-etc">配置</span><span class="n"><span>9 行</span></span></div><div class="d">生产镜像构建：FROM openbot-base:py311-r1 + COPY . /app + sha256 校验（群晖 build_prod.sh 用它）</div></div>
+</div>
+
+<div class="layer"><div class="lHead"><h2>② 启动编排层 bootstrap/</h2><div class="m">按顺序把 PTB、MTProto、Web 起起来；重置标记在这层执行　·　3 文件 / 245 行 py</div></div>
+<div class="row" data-k="launcher.py 打印启动后的汇总信息"><div class="l"><span class="p">launcher.py</span><span class="tag k-py">Python</span><span class="n"><span>220 行</span></span></div><div class="d">打印启动后的汇总信息</div></div>
+<div class="row" data-k="web_server.py Web服务 + Cloudflare隧道启动封装（bootstrap层负责编排，main.py不关心细节）"><div class="l"><span class="p">web_server.py</span><span class="tag k-py">Python</span><span class="n"><span>25 行</span></span></div><div class="d">Web服务 + Cloudflare隧道启动封装（bootstrap层负责编排，main.py不关心细节）</div></div>
+<div class="row" data-k="__init__.py 包标记文件（空或只做导出）"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>0 行</span></span></div><div class="d">包标记文件（空或只做导出）</div></div>
+</div>
+
+<div class="layer"><div class="lHead"><h2>③ 系统核心层 core/</h2><div class="m">跟业务无关的基础设施，改一处影响全局　·　29 文件 / 7,995 行 py</div></div>
+<div class="sub">客户端 / 命令分发</div>
+<div class="row" data-k="client_manager.py 轮询层错误拦截：网络类错误只提示一句，不打印整段 traceback 堆栈。"><div class="l"><span class="p">client_manager.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">670 行</span></span></div><div class="d">轮询层错误拦截：网络类错误只提示一句，不打印整段 traceback 堆栈。</div></div>
+<div class="row" data-k="command_registry.py 登记某 handler 应挂载的 PTB 组（幂等，热重载按最新值覆盖）。"><div class="l"><span class="p">command_registry.py</span><span class="tag k-py">Python</span><span class="n"><span>344 行</span></span></div><div class="d">登记某 handler 应挂载的 PTB 组（幂等，热重载按最新值覆盖）。</div></div>
+<div class="row" data-k="client_ops.py 【core 统一 Telegram 客户端调用】"><div class="l"><span class="p">client_ops.py</span><span class="tag k-py">Python</span><span class="n"><span>122 行</span></span></div><div class="d">【core 统一 Telegram 客户端调用】</div></div>
+<div class="row" data-k="client_gate.py 【core 全局客户端闸门】统一限流打 Telegram 的瞬时往返请求。"><div class="l"><span class="p">client_gate.py</span><span class="tag k-py">Python</span><span class="n"><span>111 行</span></span></div><div class="d">【core 全局客户端闸门】统一限流"打 Telegram 的瞬时往返"请求。</div></div>
+<div class="sub">下载引擎</div>
+<div class="row" data-k="download_engine.py 【core 下载引擎】全项目唯一的下载执行层（插件只依赖本模块，不互相依赖）。"><div class="l"><span class="p">download_engine.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">1,041 行</span></span></div><div class="d">【core 下载引擎】全项目唯一的下载执行层（插件只依赖本模块，不互相依赖）。</div></div>
+<div class="row" data-k="media_scanner.py 【core 扫描底层】全项目唯一的消息遍历 + 媒体提取能力（插件只依赖本模块，不互相依赖）。"><div class="l"><span class="p">media_scanner.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">667 行</span></span></div><div class="d">【core 扫描底层】全项目唯一的"消息遍历 + 媒体提取"能力（插件只依赖本模块，不互相依赖）。</div></div>
+<div class="row" data-k="download_runner.py 下载任务执行引擎（系统层）"><div class="l"><span class="p">download_runner.py</span><span class="tag k-py">Python</span><span class="n"><span>425 行</span></span></div><div class="d">下载任务执行引擎（系统层）</div></div>
+<div class="row" data-k="media_cache.py 全项目共享数据缓存（data/media_cache.db）："><div class="l"><span class="p">media_cache.py</span><span class="tag k-py">Python</span><span class="n"><span>279 行</span></span></div><div class="d">全项目共享数据缓存（data/media_cache.db）：</div></div>
+<div class="row" data-k="watch_monitor.py core/watch_monitor.py —— 群/频道自动监听核心（core 系统层）"><div class="l"><span class="p">watch_monitor.py</span><span class="tag k-py">Python</span><span class="n"><span>287 行</span></span></div><div class="d">core/watch_monitor.py —— 群/频道自动监听核心（core 系统层）</div></div>
+<div class="row" data-k="proxy_manager.py 【core 内置代理管理器】自动拉起 mihomo，实现解压即用，不依赖外部 Clash Verge。"><div class="l"><span class="p">proxy_manager.py</span><span class="tag k-py">Python</span><span class="n"><span>250 行</span></span></div><div class="d">【core 内置代理管理器】自动拉起 mihomo，实现"解压即用"，不依赖外部 Clash Verge。</div></div>
+<div class="row" data-k="mtproto_client.py 解析代理 URL 为 Telethon 所需的元组格式。"><div class="l"><span class="p">mtproto_client.py</span><span class="tag k-py">Python</span><span class="n"><span>160 行</span></span></div><div class="d">解析代理 URL 为 Telethon 所需的元组格式。</div></div>
+<div class="sub">Web 层</div>
+<div class="row" data-k="web_bridge.py 【core Web 下载请求桥】消费 data/look.db 中 web_requests 表的下载请求（[2026-12-07] 修正旧注释：原写 down"><div class="l"><span class="p">web_bridge.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">980 行</span></span></div><div class="d">【core Web 下载请求桥】消费 data/look.db 中 web_requests 表的下载请求（[2026-12-07] 修正旧注释：原写 down</div></div>
+<div class="row" data-k="web_server.py 判断是否为本机回环。"><div class="l"><span class="p">web_server.py</span><span class="tag k-py">Python</span><span class="n"><span>112 行</span></span></div><div class="d">判断是否为本机回环。</div></div>
+<div class="sub">数据</div>
+<div class="row" data-k="database.py 【core 数据层】全项目统一数据库入口（插件只依赖本模块，不互相依赖）。"><div class="l"><span class="p">database.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">668 行</span></span></div><div class="d">【core 数据层】全项目统一数据库入口（插件只依赖本模块，不互相依赖）。</div></div>
+<div class="row" data-k="reconcile.py 启动对账：数据库记录 vs 磁盘文件（补缺失记录、清孤儿残片，下载中的 .temp 保留续传）"><div class="l"><span class="p">reconcile.py</span><span class="tag k-py">Python</span><span class="n"><span>135 行</span></span></div><div class="d">启动对账：数据库记录 vs 磁盘文件（补缺失记录、清孤儿残片，下载中的 .temp 保留续传）</div></div>
+<div class="row" data-k="atomic_io.py 统一的原子写文件（临时文件 + os.replace），避免写一半断电留半截"><div class="l"><span class="p">atomic_io.py</span><span class="tag k-py">Python</span><span class="n"><span>54 行</span></span></div><div class="d">统一的原子写文件（临时文件 + os.replace），避免写一半断电留半截</div></div>
+<div class="sub">权限 / 配置 / 插件</div>
+<div class="row" data-k="plugin_scanner.py 【沙盒第一层：静态语法校验】"><div class="l"><span class="p">plugin_scanner.py</span><span class="tag k-py">Python</span><span class="n"><span>423 行</span></span></div><div class="d">【沙盒第一层：静态语法校验】</div></div>
+<div class="row" data-k="permission.py 【core 权限核心】（系统层：所有命令执行前的权限限制）"><div class="l"><span class="p">permission.py</span><span class="tag k-py">Python</span><span class="n"><span>268 行</span></span></div><div class="d">【core 权限核心】（系统层：所有命令执行前的权限限制）</div></div>
+<div class="row" data-k="config_manager.py 使用 python-dotenv 读取 .env（支持引号、注释、转义等标准格式）"><div class="l"><span class="p">config_manager.py</span><span class="tag k-py">Python</span><span class="n"><span>149 行</span></span></div><div class="d">使用 python-dotenv 读取 .env（支持引号、注释、转义等标准格式）</div></div>
+<div class="row" data-k="reload_registry.py 热重载登记表：reload 前统一清理插件留下的后台循环 / 回调 / 定时器"><div class="l"><span class="p">reload_registry.py</span><span class="tag k-py">Python</span><span class="n"><span>144 行</span></span></div><div class="d">热重载登记表：reload 前统一清理插件留下的后台循环 / 回调 / 定时器</div></div>
+<div class="row" data-k="validator.py 校验所有必要配置项，返回 (是否通过, 错误明细列表)。"><div class="l"><span class="p">validator.py</span><span class="tag k-py">Python</span><span class="n"><span>63 行</span></span></div><div class="d">校验所有必要配置项，返回 (是否通过, 错误明细列表)。</div></div>
+<div class="sub">重置 / 运维</div>
+<div class="row" data-k="reset_worker.py 【重置执行器】/czbot 重置的两段式实现。"><div class="l"><span class="p">reset_worker.py</span><span class="tag k-py">Python</span><span class="n"><span>145 行</span></span></div><div class="d">【重置执行器】/czbot 重置的两段式实现。</div></div>
+<div class="row" data-k="health_probe.py core/health_probe.py —— 共用体检读数（“体温计”）"><div class="l"><span class="p">health_probe.py</span><span class="tag k-py">Python</span><span class="n"><span>84 行</span></span></div><div class="d">core/health_probe.py —— 共用体检读数（“体温计”）</div></div>
+<div class="sub">基础工具</div>
+<div class="row" data-k="logger.py 网络断连类警告限流：同一 logger 的同一消息在窗口期内只放行一次，"><div class="l"><span class="p">logger.py</span><span class="tag k-py">Python</span><span class="n"><span>109 行</span></span></div><div class="d">网络断连类警告限流：同一 logger 的同一消息在窗口期内只放行一次，</div></div>
+<div class="row" data-k="utils.py 权限模块不可用而走 .env 回退时告警一次（不抛出、不影响返回值）。"><div class="l"><span class="p">utils.py</span><span class="tag k-py">Python</span><span class="n"><span>100 行</span></span></div><div class="d">权限模块不可用而走 .env 回退时告警一次（不抛出、不影响返回值）。</div></div>
+<div class="row" data-k="singleton.py 【core 单实例锁】保证整个项目同一时间只有一个主进程(main.py)在运行。"><div class="l"><span class="p">singleton.py</span><span class="tag k-py">Python</span><span class="n"><span>71 行</span></span></div><div class="d">【core 单实例锁】保证整个项目同一时间只有一个主进程(main.py)在运行。</div></div>
+<div class="row" data-k="context.py core层全局上下文：存主进程manager引用，供所有插件使用。"><div class="l"><span class="p">context.py</span><span class="tag k-py">Python</span><span class="n"><span>72 行</span></span></div><div class="d">core层全局上下文：存主进程manager引用，供所有插件使用。</div></div>
+<div class="row" data-k="task_yield.py 后台任务「让行命令」协调器 —— 根治「转发/下载/扫描占满连接池，命令饿死无响应」。"><div class="l"><span class="p">task_yield.py</span><span class="tag k-py">Python</span><span class="n"><span>58 行</span></span></div><div class="d">后台任务「让行命令」协调器 —— 根治「转发/下载/扫描占满连接池，命令饿死无响应」。</div></div>
+<div class="row" data-k="__init__.py openbot\core__init__.py 核心层模块导出"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>4 行</span></span></div><div class="d">openbot\core__init__.py 核心层模块导出</div></div>
+</div>
+
+<div class="layer"><div class="lHead"><h2>④ 功能层 features/（14 个插件）</h2><div class="m">插件 = 命令 + 自己的网页，register() 把路由挂到 7777　·　14 个插件 / 102 文件 / 18,101 行 py</div></div>
+<div class="sub">devverify/　21 文件 / 5,660 行 py</div>
+<div class="row" data-k="ai_tools.py AI工具定义：把devverify的所有接口包装成function calling的工具"><div class="l"><span class="p">ai_tools.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">2,375 行</span></span></div><div class="d">AI工具定义：把devverify的所有接口包装成function calling的工具</div></div>
+<div class="row" data-k="devverify_bridge.py 【devverify 请求桥】主进程 on-demand 消费（无轮询）"><div class="l"><span class="p">devverify_bridge.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">628 行</span></span></div><div class="d">【devverify 请求桥】主进程 on-demand 消费（无轮询）</div></div>
+<div class="row" data-k="memory_store.py devverify 记忆库读写（ai_memory 挂载目录）"><div class="l"><span class="p">memory_store.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">526 行</span></span></div><div class="d">devverify 记忆库读写（ai_memory 挂载目录）</div></div>
+<div class="row" data-k="web_routes.py 【devverify web 路由】挂到 core 统一 web（7777），替代原独立子进程 web_server.py。"><div class="l"><span class="p">web_routes.py</span><span class="tag k-py">Python</span><span class="n"><span>365 行</span></span></div><div class="d">【devverify web 路由】挂到 core 统一 web（7777），替代原独立子进程 web_server.py。</div></div>
+<div class="row" data-k="ai_client.py AI客户端（OpenAI兼容接口）"><div class="l"><span class="p">ai_client.py</span><span class="tag k-py">Python</span><span class="n"><span>314 行</span></span></div><div class="d">AI客户端（OpenAI兼容接口）</div></div>
+<div class="row" data-k="ai_commands.py /ai命令处理：用户说人话，AI自动执行"><div class="l"><span class="p">ai_commands.py</span><span class="tag k-py">Python</span><span class="n"><span>266 行</span></span></div><div class="d">/ai命令处理：用户说人话，AI自动执行</div></div>
+<div class="row" data-k="self_check.py features/devverify/self_check.py —— 自主巡检（AI 调教第2项）"><div class="l"><span class="p">self_check.py</span><span class="tag k-py">Python</span><span class="n"><span>171 行</span></span></div><div class="d">features/devverify/self_check.py —— 自主巡检（AI 调教第2项）</div></div>
+<div class="row" data-k="capability_scanner.py 【devverify 能力扫描器】自动读懂整个项目"><div class="l"><span class="p">capability_scanner.py</span><span class="tag k-py">Python</span><span class="n"><span>169 行</span></span></div><div class="d">【devverify 能力扫描器】自动读懂整个项目</div></div>
+<div class="row" data-k="verify.py 自动验证模块（主进程内，直接读数据库）"><div class="l"><span class="p">verify.py</span><span class="tag k-py">Python</span><span class="n"><span>169 行</span></span></div><div class="d">自动验证模块（主进程内，直接读数据库）</div></div>
+<div class="row" data-k="logic_db.py 数据库相关接口（只读）"><div class="l"><span class="p">logic_db.py</span><span class="tag k-py">Python</span><span class="n"><span>153 行</span></span></div><div class="d">数据库相关接口（只读）</div></div>
+<div class="row" data-k="logic_download.py 下载相关接口（主进程内，直接读数据库）"><div class="l"><span class="p">logic_download.py</span><span class="tag k-py">Python</span><span class="n"><span>127 行</span></span></div><div class="d">下载相关接口（主进程内，直接读数据库）</div></div>
+<div class="row" data-k="logic_logs.py 日志相关接口"><div class="l"><span class="p">logic_logs.py</span><span class="tag k-py">Python</span><span class="n"><span>89 行</span></span></div><div class="d">日志相关接口</div></div>
+<div class="row" data-k="logic_promote.py 转发相关接口（主进程内，直接读数据库）"><div class="l"><span class="p">logic_promote.py</span><span class="tag k-py">Python</span><span class="n"><span>87 行</span></span></div><div class="d">转发相关接口（主进程内，直接读数据库）</div></div>
+<div class="row" data-k="logic_scan.py 扫描相关接口（主进程内，直接读数据库）"><div class="l"><span class="p">logic_scan.py</span><span class="tag k-py">Python</span><span class="n"><span>63 行</span></span></div><div class="d">扫描相关接口（主进程内，直接读数据库）</div></div>
+<div class="row" data-k="plugin.py 【豆包验证插件】devverify"><div class="l"><span class="p">plugin.py</span><span class="tag k-py">Python</span><span class="n"><span>73 行</span></span></div><div class="d">【豆包验证插件】devverify</div></div>
+<div class="row" data-k="README.md DevVerify 豆包开发验证插件说明"><div class="l"><span class="p">README.md</span><span class="tag k-doc">文档</span><span class="n"><span>52 行</span></span></div><div class="d">DevVerify 豆包开发验证插件说明</div></div>
+<div class="row" data-k="path_guard.py AI 最底层写路径守卫 —— 硬性只读不写保护。"><div class="l"><span class="p">path_guard.py</span><span class="tag k-py">Python</span><span class="n"><span>43 行</span></span></div><div class="d">AI 最底层写路径守卫 —— 硬性"只读不写"保护。</div></div>
+<div class="row" data-k="logic_config.py 配置相关接口"><div class="l"><span class="p">logic_config.py</span><span class="tag k-py">Python</span><span class="n"><span>41 行</span></span></div><div class="d">配置相关接口</div></div>
+<div class="row" data-k="help.txt 豆包验证插件（devverify）："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>21 行</span></span></div><div class="d">豆包验证插件（devverify）：</div></div>
+<div class="row" data-k="__init__.py openbot\features\devverify\__init__.py"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>1 行</span></span></div><div class="d">openbot\features\devverify\__init__.py</div></div>
+<div class="row" data-k="init_table.sql 建表语句（初始化库结构）"><div class="l"><span class="p">init_table.sql</span><span class="tag k-etc">配置</span><span class="n"><span>10 行</span></span></div><div class="d">建表语句（初始化库结构）</div></div>
+<div class="sub">gfiles/　25 文件 / 6,525 行 py</div>
+<div class="row" data-k="files.html OpenBot 群文件查询扫描"><div class="l"><span class="p">files.html</span><span class="tag k-web">HTML</span><span class="n"><span>1,628 行</span></span></div><div class="d">OpenBot 群文件查询扫描</div></div>
+<div class="row" data-k="nav.html gfiles 各页面共用的顶部导航条"><div class="l"><span class="p">nav.html</span><span class="tag k-web">HTML</span><span class="n"><span>176 行</span></span></div><div class="d">gfiles 各页面共用的顶部导航条</div></div>
+<div class="row" data-k="promote_engine.py 推广转发执行器：清单（media_cache.group_files）→ get_messages 取媒体 → send_file 重发 → 推广插入"><div class="l"><span class="p">promote_engine.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">1,390 行</span></span></div><div class="d">推广转发执行器：清单（media_cache.group_files）→ get_messages 取媒体 → send_file 重发 → 推广插入</div></div>
+<div class="row" data-k="promote.html OpenBot 推广转发"><div class="l"><span class="p">promote.html</span><span class="tag k-web">HTML</span><span class="n"><span>1,173 行</span></span></div><div class="d">OpenBot 推广转发</div></div>
+<div class="row" data-k="promote_db.py 推广转发插件专属库（download/promote.db）：promote_configs + promote_tasks"><div class="l"><span class="p">promote_db.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">965 行</span></span></div><div class="d">推广转发插件专属库（download/promote.db）：promote_configs + promote_tasks</div></div>
+<div class="row" data-k="logic_files.py 逻辑2：群文件查询扫描 — 群列表 / 文件分页 / 扫描 / 统计 / 下载请求"><div class="l"><span class="p">logic_files.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">643 行</span></span></div><div class="d">逻辑2：群文件查询扫描 — 群列表 / 文件分页 / 扫描 / 统计 / 下载请求</div></div>
+<div class="row" data-k="auto_promote.html 监听推广转发 · OpenBot"><div class="l"><span class="p">auto_promote.html</span><span class="tag k-web">HTML</span><span class="n"><span>626 行</span></span></div><div class="d">监听推广转发 · OpenBot</div></div>
+<div class="row" data-k="promote_manager.py 推广转发插件入口：命令 /promote + JobQueue 5 秒轮询 promote_tasks + 自动监听（events.NewMessage）"><div class="l"><span class="p">promote_manager.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">553 行</span></span></div><div class="d">推广转发插件入口：命令 /promote + JobQueue 5 秒轮询 promote_tasks + 自动监听（events.NewMessage）</div></div>
+<div class="row" data-k="group_browse.py 群文件查询 + Web 请求中转（配合 7777 Web 查看器的群文件查询视图）。"><div class="l"><span class="p">group_browse.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">561 行</span></span></div><div class="d">群文件查询 + Web 请求中转（配合 7777 Web 查看器的"群文件查询"视图）。</div></div>
+<div class="row" data-k="logic_download.py 逻辑1：下载任务 — download_tasks.db 读取（/api/data）+ 任务操作（停止/重试/删除）"><div class="l"><span class="p">logic_download.py</span><span class="tag k-py">Python</span><span class="n"><span>484 行</span></span></div><div class="d">逻辑1：下载任务 — download_tasks.db 读取（/api/data）+ 任务操作（停止/重试/删除）</div></div>
+<div class="row" data-k="logic_promote.py 逻辑3：推广转发 — 配置/任务/预览/发送写操作（/api/promote/*）"><div class="l"><span class="p">logic_promote.py</span><span class="tag k-py">Python</span><span class="n"><span>432 行</span></span></div><div class="d">逻辑3：推广转发 — 配置/任务/预览/发送写操作（/api/promote/*）</div></div>
+<div class="row" data-k="download.html OpenBot 下载任务"><div class="l"><span class="p">download.html</span><span class="tag k-web">HTML</span><span class="n"><span>423 行</span></span></div><div class="d">OpenBot 下载任务</div></div>
+<div class="row" data-k="routes.py gfiles 插件路由，注册到 core 统一 Web 服务。"><div class="l"><span class="p">routes.py</span><span class="tag k-py">Python</span><span class="n"><span>382 行</span></span></div><div class="d">gfiles 插件路由，注册到 core 统一 Web 服务。</div></div>
+<div class="row" data-k="sc_command.py /sc 收藏转发命令（归入推广转发插件，复用 promote_engine 能力）"><div class="l"><span class="p">sc_command.py</span><span class="tag k-py">Python</span><span class="n"><span>304 行</span></span></div><div class="d">/sc 收藏转发命令（归入推广转发插件，复用 promote_engine 能力）</div></div>
+<div class="row" data-k="index.html OpenBot 群文件查看器"><div class="l"><span class="p">index.html</span><span class="tag k-web">HTML</span><span class="n"><span>196 行</span></span></div><div class="d">OpenBot 群文件查看器</div></div>
+<div class="row" data-k="logic_auto_promote.py 自动推广转发 管理逻辑（Web /ztzf）。"><div class="l"><span class="p">logic_auto_promote.py</span><span class="tag k-py">Python</span><span class="n"><span>186 行</span></span></div><div class="d">自动推广转发 管理逻辑（Web /ztzf）。</div></div>
+<div class="row" data-k="web_shared.js 脚本"><div class="l"><span class="p">web_shared.js</span><span class="tag k-etc">配置</span><span class="n"><span>157 行</span></span></div><div class="d">脚本</div></div>
+<div class="row" data-k="dialog_sync.py 对话列表自动同步（供 Web 面板显示全部群聊）。"><div class="l"><span class="p">dialog_sync.py</span><span class="tag k-py">Python</span><span class="n"><span>234 行</span></span></div><div class="d">对话列表自动同步（供 Web 面板显示"全部群聊"）。</div></div>
+<div class="row" data-k="context.py 主进程上下文：供 web 逻辑直接调用 bot 的 manager / 事件循环。"><div class="l"><span class="p">context.py</span><span class="tag k-py">Python</span><span class="n"><span>183 行</span></span></div><div class="d">主进程上下文：供 web 逻辑直接调用 bot 的 manager / 事件循环。</div></div>
+<div class="row" data-k="shared_db.py 【插件】/look Web 服务 - OpenBot 群文件查看器（端口 7777）"><div class="l"><span class="p">shared_db.py</span><span class="tag k-py">Python</span><span class="n"><span>111 行</span></span></div><div class="d">【插件】/look Web 服务 - OpenBot 群文件查看器（端口 7777）</div></div>
+<div class="row" data-k="web_shared.css 样式表"><div class="l"><span class="p">web_shared.css</span><span class="tag k-etc">配置</span><span class="n"><span>98 行</span></span></div><div class="d">样式表</div></div>
+<div class="row" data-k="db.py 连接 look.db（WAL + busy_timeout + 自动建目录）。"><div class="l"><span class="p">db.py</span><span class="tag k-py">Python</span><span class="n"><span>57 行</span></span></div><div class="d">连接 look.db（WAL + busy_timeout + 自动建目录）。</div></div>
+<div class="row" data-k="gfiles_manager.py 【插件】/look - 群文件查看器（HTML 表格导出）"><div class="l"><span class="p">gfiles_manager.py</span><span class="tag k-py">Python</span><span class="n"><span>39 行</span></span></div><div class="d">【插件】/look - 群文件查看器（HTML 表格导出）</div></div>
+<div class="row" data-k="help.txt /sc [链接] - 💾 转发相册/消息到收藏夹（保留#标签，仅管理员）"><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>1 行</span></span></div><div class="d">/sc [链接] - 💾 转发相册/消息到收藏夹（保留#标签，仅管理员）</div></div>
+<div class="row" data-k="__init__.py openbot\features\gfiles\__init__.py"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>1 行</span></span></div><div class="d">openbot\features\gfiles\__init__.py</div></div>
+<div class="sub">gm/　7 文件 / 1,939 行 py</div>
+<div class="row" data-k="gm_manager.py 【群管理插件】独立模块 — 自动群管引擎"><div class="l"><span class="p">gm_manager.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">1,232 行</span></span></div><div class="d">【群管理插件】独立模块 — 自动群管引擎</div></div>
+<div class="row" data-k="gm.html OpenBot 群管理（独立模块）"><div class="l"><span class="p">gm.html</span><span class="tag k-web">HTML</span><span class="n"><span>559 行</span></span></div><div class="d">OpenBot 群管理（独立模块）</div></div>
+<div class="row" data-k="gm_db.py 【群管理插件数据层】独立模块（download/group_manage.db）"><div class="l"><span class="p">gm_db.py</span><span class="tag k-py">Python</span><span class="n"><span>266 行</span></span></div><div class="d">【群管理插件数据层】独立模块（download/group_manage.db）</div></div>
+<div class="row" data-k="logic_gm.py 【群管理 web 逻辑层】供 web_server（7777）调用，无 MTProto 依赖。"><div class="l"><span class="p">logic_gm.py</span><span class="tag k-py">Python</span><span class="n"><span>238 行</span></span></div><div class="d">【群管理 web 逻辑层】供 web_server（7777）调用，无 MTProto 依赖。</div></div>
+<div class="row" data-k="dedup_command.py /dedup 群内查重清理：按文件指纹（文件ID）去重，删除最旧重复、保留最新一份"><div class="l"><span class="p">dedup_command.py</span><span class="tag k-py">Python</span><span class="n"><span>203 行</span></span></div><div class="d">/dedup 群内查重清理：按文件指纹（文件ID）去重，删除最旧重复、保留最新一份</div></div>
+<div class="row" data-k="help.txt /gm - 群管理配置（Web 端 http://127.0.0.1:7777/qungl）"><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>9 行</span></span></div><div class="d">/gm - 群管理配置（Web 端 http://127.0.0.1:7777/qungl）</div></div>
+<div class="row" data-k="__init__.py 包标记文件（空或只做导出）"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>0 行</span></span></div><div class="d">包标记文件（空或只做导出）</div></div>
+<div class="sub">admin/　5 文件 / 639 行 py</div>
+<div class="row" data-k="admin_manager.py 【Admin 插件】用户管理（V4.0 权限体系版）"><div class="l"><span class="p">admin_manager.py</span><span class="tag k-py">Python</span><span class="n"><span>473 行</span></span></div><div class="d">【Admin 插件】用户管理（V4.0 权限体系版）</div></div>
+<div class="row" data-k="admin.html 🛡️ Admin 权限管理"><div class="l"><span class="p">admin.html</span><span class="tag k-web">HTML</span><span class="n"><span>374 行</span></span></div><div class="d">🛡️ Admin 权限管理</div></div>
+<div class="row" data-k="logic_admin.py 【Admin Web 逻辑】权限管理页数据层（单进程内运行，bot 与 web 同进程："><div class="l"><span class="p">logic_admin.py</span><span class="tag k-py">Python</span><span class="n"><span>164 行</span></span></div><div class="d">【Admin Web 逻辑】权限管理页数据层（单进程内运行，bot 与 web 同进程：</div></div>
+<div class="row" data-k="help.txt 管理命令："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>5 行</span></span></div><div class="d">管理命令：</div></div>
+<div class="row" data-k="__init__.py openbot\features\admin\__init__.py"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>2 行</span></span></div><div class="d">openbot\features\admin\__init__.py</div></div>
+<div class="sub">commands_manual/　17 文件 / 146 行 py</div>
+<div class="row" data-k="deploy.html OpenBot 部署手册 · 三件套"><div class="l"><span class="p">deploy.html</span><span class="tag k-web">HTML</span><span class="n"><span>331 行</span></span></div><div class="d">OpenBot 部署手册 · 三件套</div></div>
+<div class="row" data-k="commands.html OpenBot 命令手册"><div class="l"><span class="p">commands.html</span><span class="tag k-web">HTML</span><span class="n"><span>321 行</span></span></div><div class="d">OpenBot 命令手册</div></div>
+<div class="row" data-k="dev.html OpenBot 开发手册"><div class="l"><span class="p">dev.html</span><span class="tag k-web">HTML</span><span class="n"><span>284 行</span></span></div><div class="d">OpenBot 开发手册</div></div>
+<div class="row" data-k="code2.html 代码文件总览 · 代码明细"><div class="l"><span class="p">code2.html</span><span class="tag k-web">HTML</span><span class="n"><span>279 行</span></span></div><div class="d">代码文件总览 · 代码明细</div></div>
+<div class="row" data-k="guide.html OpenBot 使用教程 · Web 面板"><div class="l"><span class="p">guide.html</span><span class="tag k-web">HTML</span><span class="n"><span>255 行</span></span></div><div class="d">OpenBot 使用教程 · Web 面板</div></div>
+<div class="row" data-k="code.html OpenBot 代码文件总览"><div class="l"><span class="p">code.html</span><span class="tag k-web">HTML</span><span class="n"><span>272 行</span></span></div><div class="d">OpenBot 代码文件总览</div></div>
+<div class="row" data-k="ops.html OpenBot 运维备份手册"><div class="l"><span class="p">ops.html</span><span class="tag k-web">HTML</span><span class="n"><span>174 行</span></span></div><div class="d">OpenBot 运维备份手册</div></div>
+<div class="row" data-k="routes.py commands_manual 插件路由：6 本手册 Web 页面（7777 统一端口）。"><div class="l"><span class="p">routes.py</span><span class="tag k-py">Python</span><span class="n"><span>85 行</span></span></div><div class="d">commands_manual 插件路由：6 本手册 Web 页面（7777 统一端口）。</div></div>
+<div class="row" data-k="commands_manual.py 【命令手册插件】commands_manual"><div class="l"><span class="p">commands_manual.py</span><span class="tag k-py">Python</span><span class="n"><span>61 行</span></span></div><div class="d">【命令手册插件】commands_manual</div></div>
+<div class="row" data-k="help.txt 📖 OpenBot 命令手册"><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>4 行</span></span></div><div class="d">📖 OpenBot 命令手册</div></div>
+<div class="row" data-k="__init__.py 包标记文件（空或只做导出）"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>0 行</span></span></div><div class="d">包标记文件（空或只做导出）</div></div>
+<div class="row" data-k="admin.png 手册 / 页面截图（guide 与 assets 引用）"><div class="l"><span class="p">admin.png</span><span class="tag k-etc">配置</span><span class="n"><span>62.2 KB</span></span></div><div class="d">手册 / 页面截图（guide 与 assets 引用）</div></div>
+<div class="row" data-k="home.png 手册 / 页面截图（guide 与 assets 引用）"><div class="l"><span class="p">home.png</span><span class="tag k-etc">配置</span><span class="n"><span>33.9 KB</span></span></div><div class="d">手册 / 页面截图（guide 与 assets 引用）</div></div>
+<div class="row" data-k="promote.png 手册 / 页面截图（guide 与 assets 引用）"><div class="l"><span class="p">promote.png</span><span class="tag k-etc">配置</span><span class="n"><span>29.6 KB</span></span></div><div class="d">手册 / 页面截图（guide 与 assets 引用）</div></div>
+<div class="row" data-k="qungl.png 手册 / 页面截图（guide 与 assets 引用）"><div class="l"><span class="p">qungl.png</span><span class="tag k-etc">配置</span><span class="n"><span>26.6 KB</span></span></div><div class="d">手册 / 页面截图（guide 与 assets 引用）</div></div>
+<div class="row" data-k="xzrw.png 手册 / 页面截图（guide 与 assets 引用）"><div class="l"><span class="p">xzrw.png</span><span class="tag k-etc">配置</span><span class="n"><span>27.0 KB</span></span></div><div class="d">手册 / 页面截图（guide 与 assets 引用）</div></div>
+<div class="row" data-k="ztzf.png 手册 / 页面截图（guide 与 assets 引用）"><div class="l"><span class="p">ztzf.png</span><span class="tag k-etc">配置</span><span class="n"><span>27.6 KB</span></span></div><div class="d">手册 / 页面截图（guide 与 assets 引用）</div></div>
+<div class="sub">downloader/　4 文件 / 992 行 py</div>
+<div class="row" data-k="mt_downloader.py 统一下载插件（业务层）：/dl 一次性下载命令"><div class="l"><span class="p">mt_downloader.py</span><span class="tag k-py">Python</span><span class="n"><span class="big">738 行</span></span></div><div class="d">统一下载插件（业务层）：/dl 一次性下载命令</div></div>
+<div class="row" data-k="at_downloader.py 转发自动下载引擎 V3.0"><div class="l"><span class="p">at_downloader.py</span><span class="tag k-py">Python</span><span class="n"><span>254 行</span></span></div><div class="d">转发自动下载引擎 V3.0</div></div>
+<div class="row" data-k="help.txt 下载命令（统一下载引擎 V3.1）："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>62 行</span></span></div><div class="d">下载命令（统一下载引擎 V3.1）：</div></div>
+<div class="row" data-k="__init__.py 包标记文件（空或只做导出）"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>0 行</span></span></div><div class="d">包标记文件（空或只做导出）</div></div>
+<div class="sub">basic/　3 文件 / 147 行 py</div>
+<div class="row" data-k="basic_manager.py /start - 入口欢迎"><div class="l"><span class="p">basic_manager.py</span><span class="tag k-py">Python</span><span class="n"><span>147 行</span></span></div><div class="d">/start - 入口欢迎</div></div>
+<div class="row" data-k="help.txt 基础命令："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>4 行</span></span></div><div class="d">基础命令：</div></div>
+<div class="row" data-k="__init__.py 包标记文件（空或只做导出）"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>0 行</span></span></div><div class="d">包标记文件（空或只做导出）</div></div>
+<div class="sub">health/　2 文件 / 498 行 py</div>
+<div class="row" data-k="plugin.py 正式插件 health —— /health 项目体检（只读，不删任何文件）"><div class="l"><span class="p">plugin.py</span><span class="tag k-py">Python</span><span class="n"><span>498 行</span></span></div><div class="d">正式插件 health —— /health 项目体检（只读，不删任何文件）；[2026-12-14] 由 tmp_plugins 迁入 features/，随镜像发布</div></div>
+<div class="row" data-k="help.txt 命令："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>4 行</span></span></div><div class="d">命令：</div></div>
+<div class="sub">help_center/　3 文件 / 226 行 py</div>
+<div class="row" data-k="help_manager.py [2026-12-08] /help plugins：插件视角的指令映射表（原 /plugins 的职责）"><div class="l"><span class="p">help_manager.py</span><span class="tag k-py">Python</span><span class="n"><span>223 行</span></span></div><div class="d">[2026-12-08] /help plugins：插件视角的指令映射表（原 /plugins 的职责）</div></div>
+<div class="row" data-k="help.txt 自动扫描命令："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>4 行</span></span></div><div class="d">自动扫描命令：</div></div>
+<div class="row" data-k="__init__.py 帮助模块初始化文件"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>3 行</span></span></div><div class="d">帮助模块初始化文件</div></div>
+<div class="sub">mtproto/　3 文件 / 206 行 py</div>
+<div class="row" data-k="login_manager.py 清理内存中的登录中间状态"><div class="l"><span class="p">login_manager.py</span><span class="tag k-py">Python</span><span class="n"><span>206 行</span></span></div><div class="d">清理内存中的登录中间状态</div></div>
+<div class="row" data-k="help.txt 机器人对话登录命令："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>2 行</span></span></div><div class="d">机器人对话登录命令：</div></div>
+<div class="row" data-k="__init__.py 包标记文件（空或只做导出）"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>0 行</span></span></div><div class="d">包标记文件（空或只做导出）</div></div>
+<div class="sub">plugin_mgr/　3 文件 / 331 行 py</div>
+<div class="row" data-k="plugin_manager.py HTML 模式下的特殊字符转义（复用标准库 html.escape，比手写更全：额外转义引号）"><div class="l"><span class="p">plugin_manager.py</span><span class="tag k-py">Python</span><span class="n"><span>331 行</span></span></div><div class="d">HTML 模式下的特殊字符转义（复用标准库 html.escape，比手写更全：额外转义引号）</div></div>
+<div class="row" data-k="help.txt 插件管理命令："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>5 行</span></span></div><div class="d">插件管理命令：</div></div>
+<div class="row" data-k="__init__.py 包标记文件（空或只做导出）"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>0 行</span></span></div><div class="d">包标记文件（空或只做导出）</div></div>
+<div class="sub">task_mgr/　3 文件 / 269 行 py</div>
+<div class="row" data-k="task_manager.py 任务管理插件（独立插件）"><div class="l"><span class="p">task_manager.py</span><span class="tag k-py">Python</span><span class="n"><span>269 行</span></span></div><div class="d">任务管理插件（独立插件）</div></div>
+<div class="row" data-k="help.txt 任务管理（独立插件）："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>14 行</span></span></div><div class="d">任务管理（独立插件）：</div></div>
+<div class="row" data-k="__init__.py 包标记文件（空或只做导出）"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>0 行</span></span></div><div class="d">包标记文件（空或只做导出）</div></div>
+<div class="sub">（公共）/　1 文件 / 2 行 py</div>
+<div class="row" data-k="__init__.py openbot\features\__init__.py"><div class="l"><span class="p">__init__.py</span><span class="tag k-py">Python</span><span class="n"><span>0 行</span></span></div><div class="d">openbot\features\__init__.py</div></div>
+<div class="sub">autopost/　3 文件 / 286 行 py</div>
+<div class="row" data-k="plugin.py 自动投稿机器人插件（改造自 telegbot.org 源码）"><div class="l"><span class="p">plugin.py</span><span class="tag k-py">Python</span><span class="n"><span>286 行</span></span></div><div class="d">自动投稿机器人插件（改造自 telegbot.org 源码）</div></div>
+<div class="row" data-k="submission_data.json JSON 配置/数据"><div class="l"><span class="p">submission_data.json</span><span class="tag k-etc">配置</span><span class="n"><span>15 行</span></span></div><div class="d">JSON 配置/数据</div></div>
+<div class="row" data-k="help.txt /setgroup - 设置审稿群(sg)或发布频道(fs)，仅管理员可用"><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>1 行</span></span></div><div class="d">/setgroup - 设置审稿群(sg)或发布频道(fs)，仅管理员可用</div></div>
+<div class="sub">tunnel/　2 文件 / 235 行 py</div>
+<div class="row" data-k="plugin.py 目标返回了 HTML 登录页（被访问口令门禁挡住），不是真实数据。"><div class="l"><span class="p">plugin.py</span><span class="tag k-py">Python</span><span class="n"><span>235 行</span></span></div><div class="d">目标返回了 HTML 登录页（被访问口令门禁挡住），不是真实数据。</div></div>
+<div class="row" data-k="help.txt 命令："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>30 行</span></span></div><div class="d">命令：</div></div>
+</div>
+
+<div class="layer"><div class="lHead"><h2>⑤ 临时插件与杂项</h2><div class="m">挂载卷里的插件与不进正式代码的零散文件　·　2 文件 / 17 行 py</div></div>
+<div class="row" data-k="plugin.py 临时插件 zztest —— /zztime（常驻模板插件，新插件照它复制，禁止删除）"><div class="l"><span class="p">plugin.py</span><span class="tag k-py">Python</span><span class="n"><span>17 行</span></span></div><div class="d">临时插件 zztest —— /zztime（常驻模板插件，新插件照它复制，禁止删除）</div></div>
+<div class="row" data-k="help.txt 命令："><div class="l"><span class="p">help.txt</span><span class="tag k-doc">文档</span><span class="n"><span>2 行</span></span></div><div class="d">命令：</div></div>
+<div class="row" data-k=".env 运行时环境变量（token / 代理 / 管理员），不进镜像也不进 Git，本页只列名"><div class="l"><span class="p">.env</span><span class="tag k-etc">配置</span><span class="n"><span>7.8 KB</span></span></div><div class="d">运行时环境变量（token / 代理 / 管理员），不进镜像也不进 Git，本页只列名</div></div>
+</div>
+
+</main>
+<footer>OpenBot 代码文件总览 · 2026-12-14 实测 · 镜像 beta.2.21</footer>
+<script>
+(function(){
+  var q=document.getElementById('q');
+  q.addEventListener('input',function(){
+    var kw=q.value.trim().toLowerCase();
+    var rows=document.querySelectorAll('.row');
+    for(var i=0;i<rows.length;i++){
+      var r=rows[i];
+      r.classList.toggle('hide', !!kw && r.getAttribute('data-k').toLowerCase().indexOf(kw)<0);
+    }
+    var subs=document.querySelectorAll('.sub');
+    for(var j=0;j<subs.length;j++){
+      var s=subs[j], nxt=s.nextElementSibling, any=false;
+      while(nxt && !nxt.classList.contains('sub') && !nxt.classList.contains('layer')){
+        if(nxt.classList.contains('row') && !nxt.classList.contains('hide')){any=true;break;}
+        nxt=nxt.nextElementSibling;
+      }
+      s.classList.toggle('hide', !!kw && !any);
+    }
+  });
+})();
+</script>
+</body>
+</html>

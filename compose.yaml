@@ -1,0 +1,55 @@
+# OpenBot 最小部署编排
+#
+# 用法（在仓库根目录）：
+#   1) mkdir -p bot && cp .env.example bot/.env   然后按 README 填值
+#   2) docker compose up -d
+#
+# 重点：下面 8 个挂载必须分开，不要用 -v ./app:/app 把整个目录挂进去。
+#       挂整个 /app 会让镜像里的代码被宿主覆盖，升级镜像无效，也会丢登录态。
+
+services:
+  bot:
+    image: kejizhihui/openbot-bot:beta.2.26
+    container_name: openbot-bot
+    restart: unless-stopped
+    networks:
+      - openbot-net
+    ports:
+      - "7777:7777"
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./bot/.env:/app/.env
+      - ./bot/sessions:/app/sessions
+      - ./bot/data:/app/data
+      - ./bot/download:/app/download
+      - ./bot/logs:/app/logs
+      - ./bot/tmp_plugins:/app/tmp_plugins
+      - ./bot/ai_memory:/app/ai_memory
+      - ./bot/feed_box:/app/feed_box
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --noproxy '*' -o /dev/null http://127.0.0.1:7777/ || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  openbot-net:
+    name: openbot-net
+    driver: bridge
+
+# ---------------------------------------------------------------
+# 可选：如果你需要一个代理容器给 bot 用，可以起一个 clash/mihomo，
+# 容器名必须是 openbot-clash，.env 里 PROXY 才能写成
+#   http://openbot-clash:7897
+# 这里不内置代理镜像（各人的订阅和节点不一样），按你自己的方案起即可：
+#
+#  clash:
+#    image: <你的 mihomo/clash 镜像>
+#    container_name: openbot-clash
+#    restart: unless-stopped
+#    networks: [openbot-net]
+#    volumes:
+#      - ./clash/config.yaml:/root/.config/mihomo/config.yaml
+# ---------------------------------------------------------------
