@@ -867,13 +867,14 @@ async function loadTasks(){
     let h='';
     tasks.forEach(t=>{
       const st=t.status;
-      const b = st===0?'<span class="badge b-wait">⏳ 等待</span>':st===1?'<span class="badge b-run">🟢 执行中</span>':st===2?'<span class="badge b-done">✅ 完成</span>':st===3?'<span class="badge b-fail">❌ 失败</span>':'<span class="badge b-stop">⏹ 已停止</span>';
+      // [FIX-20261228-S1] 状态只表达"在跑/跑完/被终止/已停止"，具体毛病（卡死提示、失败）走详情错误清单
+      const b = st===0?'<span class="badge b-wait">⏳ 等待</span>':st===1?'<span class="badge b-run">🟢 执行中</span>':st===2?'<span class="badge b-done">✅ 完成</span>':st===3?'<span class="badge b-fail">❌ 异常终止</span>':'<span class="badge b-stop">⏹ 已停止</span>';
       const total=t.total||0, done=(t.success_files||t.success||0)+(t.skipped||0)+(t.failed||0);
       const pct = total? Math.round(done/total*100):0;
-      const progColor = st===2?'#27ae60':st===3?'#e67e22':'#3498db';
+      const progColor = st===2?'#27ae60':st===3?'#e74c3c':st===4?'#95a5a6':'#3498db';
       h += `<tr><td>#T-${t.id}</td><td>${b}</td><td>${esc(grpName(t.src_chat_id)||t.src_chat_id)} → ${esc(grpName(t.dst_chat_id)||t.dst_chat_id)}</td>
         <td><div class="prog"><div class="prog-track"><div class="prog-bar" style="width:${pct}%;background:${progColor};"></div></div><span class="prog-txt">${done}/${total||'?'}</span></div></td>
-        <td class="hint">${esc(t.result||'')}</td>
+        <td class="hint" style="white-space:pre-line;">${esc(t.result||'')}</td>
         <td><div class="op">
           <button class="g-btn g-btn-mini" onclick="showTask(${t.id})">📋 详情</button>
           ${(st===0||st===1)?`<button class="g-btn g-btn-stop" onclick="stopTask(${t.id})">⏹ 停止</button>`:''}
@@ -1040,7 +1041,7 @@ function taskModalHtml(t){
   const cfg = (CFGS||[]).find(c=>c.id===t.cfg_id);
   const mids = (t.msg_ids||'').split(',').filter(x=>x).map(x=>+x);
   const sendN = t.send_count||0;
-  const stTxt = t.status===0?'⏳ 等待':t.status===1?'🟢 执行中':t.status===2?'✅ 完成':t.status===3?'❌ 失败':'⏹ 已停止';
+  const stTxt = t.status===0?'⏳ 等待':t.status===1?'🟢 执行中':t.status===2?'✅ 完成':t.status===3?'❌ 异常终止':'⏹ 已停止';
   let promo = '<div class="v" style="color:#95a5a6;">未配置（勾选直转）</div>';
   if(cfg && (cfg.promo_every||0)>0){
     promo = '<div class="v">每 '+(cfg.promo_every||0)+' 条成功插入 1 条推广<br>模式：'+(PROMO_MODES[cfg.promo_mode]||cfg.promo_mode)+'<br>' +
@@ -1069,7 +1070,7 @@ function taskModalHtml(t){
     <div class="sect"><div class="sect-t">执行结果</div><div class="kv">
       <div class="k">进度</div><div class="v">总数 ${t.total||0} · 转发文件 ${t.success_files||0} · 转发次数 ${t.success||0} · 失败 ${t.failed||0} · 跳过 ${t.skipped||0}${sendN?(' · 已发记录 '+sendN):''}</div>
       <div class="k">结果</div><div class="v" style="white-space:pre-line;">${esc(t.result||'—')}</div>
-      <div class="k">错误</div><div class="v" style="color:${t.error?'#c0392b':'#95a5a6'};">${esc(t.error||'无')}</div>
+      <div class="k">错误</div><div class="v" style="white-space:pre-line;color:${t.error?'#c0392b':'#95a5a6'};">${esc(t.error||'无')}</div>
     </div></div>${detailHtml(t)}`;
 }
 // [FIX-20261115-SF] 明细行小工具：大小格式化、Telegram 消息链接、文件名单元格

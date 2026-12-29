@@ -141,6 +141,16 @@ def register_routes(app):
             offset=_first(qs, "offset", "0"),
         )
 
+    @app.get("/api/dl_files")
+    async def api_dl_files(request: Request):
+        """[FIX-20261229-C2] 任务详情·文件明细分页（200 唯一文件/页），替代原来"仅显示前 200 条"的死截断"""
+        qs = _qs(request)
+        return logic_download.load_job_files(
+            _first(qs, "jid"),
+            page=_first(qs, "page", "1"),
+            size=_first(qs, "size", "200"),
+        )
+
     @app.get("/api/status")
     async def api_status():
         """读取主进程真实 MTProto 连接状态（与 bot 同进程）。
@@ -348,6 +358,7 @@ def register_routes(app):
         "/api/auto_promote/reset_count": logic_auto_promote.reset_count,
         "/api/auto_promote/logs_clear": logic_auto_promote.clear_logs,
         "/api/dl_task/stop": logic_download.post_stop,
+        "/api/dl_task/continue": logic_download.post_continue,
         "/api/dl_task/retry": logic_download.post_retry,
         "/api/dl_task/delete": logic_download.post_delete,
         "/api/dl_task/batch": logic_download.post_batch,

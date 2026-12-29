@@ -60,10 +60,25 @@
   .b-fail { background: #c0392b; color: #fff; }
   .b-del { background: #bdc3c7; color: #333; }
   .b-skip { background: #e67e22; color: #fff; }
+  .b-pause { background: #7f8c8d; color: #fff; }
+  .b-stop { background: #8e44ad; color: #fff; }
+  .b-scan { background: #16a085; color: #fff; }
+  .b-listen { background: #1a7f37; color: #fff; }
   .prog { display: flex; align-items: center; gap: 8px; min-width: 140px; }
   .prog-track { flex: 1; height: 8px; background: #ecf0f1; border-radius: 4px; overflow: hidden; min-width: 80px; }
   .prog-bar { height: 100%; border-radius: 4px; transition: width .3s; }
   .prog-txt { font-size: 12px; color: #555; white-space: nowrap; }
+  /* 行内实时信息（第二行小字）：速度 / 当前文件 / 剩余 / ETA */
+  .live { font-size: 11px; color: #3498db; margin-top: 3px; line-height: 1.5; word-break: break-all; }
+  .live .eta { color: #e67e22; }
+  .live.off { color: #a8b2bd; }
+  .op .g-btn:disabled { opacity: .65; cursor: not-allowed; }
+  .g-btn-cont { background: #2980b9; } .g-btn-cont:hover { background: #21618c; }
+  #opNotice { display: none; position: relative; margin-bottom: 12px; padding: 10px 40px 10px 14px;
+    border-radius: 8px; font-size: 13px; line-height: 1.6; }
+  #opNotice.err { background: #fff0f0; border: 1px solid #e0a0a0; color: #b03030; }
+  #opNotice.ok { background: #eafaf1; border: 1px solid #a9dfbf; color: #1e7e45; }
+  #opNotice .x { position: absolute; right: 10px; top: 8px; cursor: pointer; color: #95a5a6; font-size: 16px; }
   .res { color: #7f8c8d; font-size: 12px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .res.done { color: #27ae60; }
   .res.fail { color: #c0392b; }
@@ -89,10 +104,33 @@
   .kv .k { color: #7f8c8d; }
   .kv .v { word-break: break-all; }
   .kv .v.mono { font-family: Consolas, monospace; font-size: 12px; }
-  .dlist { background: #f8fafc; border: 1px solid #e5eaf0; border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #555; max-height: 180px; overflow-y: auto; line-height: 1.9; }
-  .dlist .st { float: right; }
+  /* 文件明细：每条两行（第一行文件名，第二行大小/msg/增量+状态），条间虚线分隔 */
+  .dlist { background: #f8fafc; border: 1px solid #e5eaf0; border-radius: 6px; padding: 4px 10px; font-size: 12px; color: #555; max-height: 46vh; overflow-y: auto; }
+  .ditem { display: block; padding: 7px 0; border-bottom: 1px dashed #e2e8f0; line-height: 1.65; }
+  .ditem:last-child { border-bottom: none; }
+  .ditem .l1 { display: block; color: #2c3e50; word-break: break-all; }
+  .ditem .l2 { display: block; margin-top: 2px; font-size: 11px; color: #8b95a1; }
+  .ditem .l2 .badge { margin-left: 6px; }
+  .ditem .dlp { color: #3498db; }
+  /* [FIX-20261228-E6] 按"唯一文件"合并后的行：文件名+状态标在第一行，重复消息/盘上位置挂在下面 */
+  .ditem.grp { background: #fff; border: 1px solid #e5eaf0; border-left: 3px solid #27ae60;
+    border-radius: 6px; padding: 7px 9px; margin: 5px 0; }
+  .ditem.grp.wait { border-left-color: #95a5a6; }
+  .ditem.grp .l1 { font-weight: 600; }
+  .ditem.grp .l1 .badge { margin-left: 6px; font-weight: 400; }
+  .ditem .l3 { display: block; margin-top: 3px; font-size: 10.5px; color: #b9770e; word-break: break-all; line-height: 1.6; }
+  .ditem .l3.gray { color: #8b95a1; }
+  .chip { display: inline-block; background: #eef6ff; color: #2471a3; border: 1px solid #cfe3f7;
+    border-radius: 4px; padding: 0 5px; font-size: 10px; margin-right: 3px; }
+  .chip.dup { background: #fdf1e3; color: #b9770e; border-color: #f5d6ae; }
   .tmodal-f { padding: 12px 18px; border-top: 1px solid #ecf0f1; text-align: right; position: sticky; bottom: 0; background: #fff; }
   .tmodal-f button { border: none; border-radius: 6px; padding: 6px 16px; font-size: 13px; cursor: pointer; background: #f2f3f4; color: #555; }
+  /* [FIX-20261229-C2] 明细分页条：每页 200 个唯一文件，可翻页（旧版到 200 条就没了、也没法翻） */
+  .dpager { display: flex; align-items: center; gap: 6px; justify-content: flex-end; margin: 6px 0 8px; font-size: 12px; color: #7f8c8d; flex-wrap: wrap; }
+  .dpager button { border: 1px solid #d6dde6; background: #fff; color: #34495e; border-radius: 5px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+  .dpager button:hover:not(:disabled) { border-color: #3498db; color: #2471a3; }
+  .dpager button:disabled { opacity: .45; cursor: not-allowed; }
+  .dpager .pg { color: #2c3e50; font-weight: 600; }
   .hint { color: #7f8c8d; font-size: 12px; }
   #toastBox { position: fixed; top: 70px; right: 20px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
   .toast { background: #2c3e50; color: #fff; padding: 9px 16px; border-radius: 8px; font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,.2); animation: fadeIn .2s; }
@@ -119,16 +157,21 @@
 
 <p class="meta" id="meta">加载中...</p>
 
+<div id="opNotice"><span class="x" onclick="hideNotice()">✕</span><span id="opNoticeTxt"></span></div>
+
 <div class="toolbar">
   <input id="q" type="text" placeholder="🔍 搜索任务号 / 文件名 / 来源群..." oninput="render()">
   <label>状态</label>
   <select id="fst" onchange="render()">
     <option value="">全部</option>
-    <option value="0">⏳ 待下载</option>
-    <option value="1">⬇️ 下载中</option>
-    <option value="2">✅ 已下载</option>
-    <option value="3">❌ 失败</option>
-    <option value="4">⚠️ 已删除</option>
+    <option value="0">⏳ 待扫描</option>
+    <option value="1">🔍 扫描中</option>
+    <option value="2">📥 待下载</option>
+    <option value="3">⬇️ 下载中</option>
+    <option value="4">✅ 已完成</option>
+    <option value="5">⏸ 已暂停</option>
+    <option value="6">❌ 已取消</option>
+    <option value="7">🔁 监听中</option>
   </select>
 </div>
 
@@ -140,8 +183,9 @@
 <!-- ===== 任务列表（原有） ===== -->
 <div class="batch-bar">
   <span class="batch-h">批量操作</span>
-  <button class="g-btn g-btn-mini" onclick="batchAction('stop')">⏹ 停止选中</button>
-  <button class="g-btn g-btn-mini" onclick="batchAction('retry')">↻ 重试选中</button>
+  <button class="g-btn g-btn-stop" onclick="batchAction('stop')">⏹ 停止选中</button>
+  <button class="g-btn g-btn-cont" onclick="batchAction('continue')">▶️ 继续选中</button>
+  <button class="g-btn g-btn-retry" onclick="batchAction('retry')">↻ 重试选中</button>
   <button class="g-btn g-btn-del" onclick="batchAction('delete')">🗑 删除选中</button>
   <span class="batch-sel" id="batchSel">已选 0 个</span>
   <span style="flex:1"></span>
@@ -182,7 +226,24 @@
 </script>
 <script>
 var TASKS = [];
-var STATUS = {
+var CUR_JID = null;      // 详情弹窗打开的任务号（用于跟随刷新）
+var _inflight = {};      // jid -> 正在提交的动作，防连点
+// [FIX-20261229-C2] 任务详情·明细分页状态：每页 200 个唯一文件，翻页只换明细、不动列表
+var DETAIL = { jid: null, page: 1, size: 200, data: null, loading: false, err: "" };
+
+// 任务状态（jobs.status，8 项）与文件状态（tasks.status，6 项）是两套编号，
+// 数值相同含义不同，必须分开映射 —— 混用就会出现"暂停显示成待下载"、按钮错位。
+var JOB_STATUS = {
+  0: ["⏳ 待扫描", "b-wait"],
+  1: ["🔍 扫描中", "b-scan"],
+  2: ["📥 待下载", "b-wait"],
+  3: ["⬇️ 下载中", "b-run"],
+  4: ["✅ 已完成", "b-done"],
+  5: ["⏸ 已暂停", "b-pause"],
+  6: ["❌ 已取消", "b-fail"],
+  7: ["🔁 监听中", "b-listen"]
+};
+var FILE_STATUS = {
   0: ["⏳ 待下载", "b-wait"],
   1: ["⬇️ 下载中", "b-run"],
   2: ["✅ 已下载", "b-done"],
@@ -190,6 +251,22 @@ var STATUS = {
   4: ["⚠️ 已删除", "b-del"],
   5: ["⏭️ 重复跳过", "b-skip"]
 };
+var STATUS = FILE_STATUS;  // 兼容旧引用（明细行仍用文件语义）
+
+// 任务徽章：已暂停且还有文件在中断中 → "停止中"
+function jobBadge(t) {
+  if (t.jstatus === 5 && t.busy) return ["⏸ 停止中…", "b-stop"];
+  if (t.jstatus === null || t.jstatus === undefined) return ["❓ 未知", "b-wait"];
+  return JOB_STATUS[t.jstatus] || ["❓ 未知", "b-wait"];
+}
+function fmtDur(sec) {
+  if (!sec || sec <= 0) return "";
+  var m = Math.round(sec / 60);
+  if (m < 60) return "约 " + m + " 分钟";
+  var h = m / 60;
+  if (h < 24) return "约 " + (h >= 10 ? h.toFixed(0) : h.toFixed(1)) + " 小时";
+  return "约 " + (h / 24).toFixed(1) + " 天";
+}
 
 function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function fmtSize(b) {
@@ -205,6 +282,19 @@ function toast(msg) {
   el.textContent = msg;
   box.appendChild(el);
   setTimeout(function () { el.remove(); }, 2600);
+}
+// 持久操作结果条：成功 8 秒后自己收，失败一直留着直到点 ✕（浮条 2.6 秒就没了，用户常说"点了没反应"）
+var _noticeTimer = null;
+function notice(msg, isErr) {
+  var box = document.getElementById("opNotice");
+  document.getElementById("opNoticeTxt").textContent = msg;
+  box.className = isErr ? "err" : "ok";
+  box.style.display = "block";
+  if (_noticeTimer) { clearTimeout(_noticeTimer); _noticeTimer = null; }
+  if (!isErr) _noticeTimer = setTimeout(hideNotice, 8000);
+}
+function hideNotice() {
+  document.getElementById("opNotice").style.display = "none";
 }
 function apiPost(url, body) {
   return fetch(url, {
@@ -236,6 +326,7 @@ function downloadByLink() {
 }
 
 // ===== 任务列表（2 秒轮询） =====
+// ===== 任务列表（3 秒轮询；操作后额外快刷） =====
 async function loadTasks() {
   try {
     var r = await fetch("/api/data?limit=200");
@@ -246,8 +337,9 @@ async function loadTasks() {
     var total = d.total_tasks || TASKS.length;
     document.getElementById("meta").textContent =
       "显示 " + TASKS.length + " / 共 " + total + " 个任务 / " + gCnt + " 个群有任务" +
-      (dCnt ? " / 全部对话 " + dCnt + " 个（2 秒自动刷新）" : "（2 秒自动刷新）");
+      (dCnt ? " / 全部对话 " + dCnt + " 个（3 秒自动刷新）" : "（3 秒自动刷新）");
     render();
+    if (CUR_JID !== null) loadDetail(null, true);   // 详情弹窗跟着活（只刷当前页，翻页状态不丢）
   } catch (e) {
     document.getElementById("meta").textContent = "❌ 数据加载失败: " + e;
   }
@@ -258,52 +350,114 @@ function render() {
   var st = document.getElementById("fst").value;
   var rows = TASKS.filter(function (t) {
     if (q && ("#" + t.jid).toLowerCase().indexOf(q) < 0 &&
-        (t.chat_name || "").toLowerCase().indexOf(q) < 0) return false;
-    if (st && String(t.status) !== st) return false;
+        (t.chat_name || "").toLowerCase().indexOf(q) < 0 &&
+        (t.cur_file || "").toLowerCase().indexOf(q) < 0) return false;
+    // 按任务状态筛选（jobs.status），不是文件状态
+    if (st !== "" && String(t.jstatus) !== st) return false;
     return true;
   });
-  // 统计卡（含重复跳过）
-  var c = { total: rows.length, wait: 0, running: 0, done: 0, failed: 0, del: 0, skip: 0 };
+  // 统计卡按任务状态口径
+  var c = { total: rows.length, pend: 0, scan: 0, wait: 0, running: 0, done: 0, pause: 0, cancel: 0, listen: 0, skip: 0 };
   rows.forEach(function (t) {
-    if (t.status === 0) c.wait++; else if (t.status === 1) c.running++;
-    else if (t.status === 2) c.done++; else if (t.status === 3) c.failed++; else c.del++;
+    var js = t.jstatus;
+    if (js === 0) c.pend++;
+    else if (js === 1) c.scan++;
+    else if (js === 2) c.wait++;
+    else if (js === 3) c.running++;
+    else if (js === 4) c.done++;
+    else if (js === 5) c.pause++;
+    else if (js === 6) c.cancel++;
+    else if (js === 7) c.listen++;
     c.skip += (t.skipped || 0);
   });
   document.getElementById("stats").innerHTML =
     '<div class="stat"><span>任务总数</span><b>' + c.total + '</b></div>' +
-    '<div class="stat"><span>⏳ 待下载</span><b>' + c.wait + '</b></div>' +
+    '<div class="stat"><span>⏳ 待扫描</span><b>' + c.pend + '</b></div>' +
+    '<div class="stat"><span>🔍 扫描中</span><b>' + c.scan + '</b></div>' +
+    '<div class="stat"><span>📥 待下载</span><b>' + c.wait + '</b></div>' +
     '<div class="stat"><span>⬇️ 下载中</span><b>' + c.running + '</b></div>' +
-    '<div class="stat"><span>✅ 已下载</span><b>' + c.done + '</b></div>' +
-    '<div class="stat"><span>❌ 失败</span><b>' + c.failed + '</b></div>' +
-    '<div class="stat"><span>⚠️ 已删除</span><b>' + c.del + '</b></div>' +
+    '<div class="stat"><span>⏸ 已暂停</span><b>' + c.pause + '</b></div>' +
+    '<div class="stat"><span>✅ 已完成</span><b>' + c.done + '</b></div>' +
     '<div class="stat s-skip"><span>⏭️ 重复跳过</span><b>' + c.skip + '</b></div>';
 
   var tb = document.getElementById("tbody");
   if (!rows.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">📭 没有匹配的任务</td></tr>'; return; }
   var h = "";
   rows.forEach(function (t) {
-    var b = STATUS[t.status] || ["❓ 未知", "b-wait"];
+    var b = jobBadge(t);
     var fin = (t.done || 0) + (t.failed || 0) + (t.skipped || 0);
     var pct = t.total ? Math.round(fin / t.total * 100) : 0;
-    var progColor = t.status === 2 ? "#27ae60" : t.status === 3 ? "#e67e22" : "#3498db";
-    var resCls = t.status === 2 ? "done" : (t.status === 3 || t.status === 4) ? "fail" : "";
-    var op = '<button class="g-btn g-btn-mini" onclick="showTask(' + t.jid + ')">📋 详情</button>';
-    if (t.status === 0 || t.status === 1) op += '<button class="g-btn g-btn-stop" onclick="postStop(' + t.jid + ')">⏹ 停止</button>';
-    if (t.status === 3 || t.status === 4) op += '<button class="g-btn g-btn-retry" onclick="postRetry(' + t.jid + ')">↻ 重试</button>';
-    op += '<button class="g-btn g-btn-del" onclick="postDelete(' + t.jid + ')">🗑 删除</button>';
+    // 进度条颜色只跟任务阶段走：失败明细进详情，不把整条变红/变橙
+    var progColor = (t.jstatus === 4) ? "#27ae60"
+      : (t.jstatus === 3) ? "#3498db"
+      : (t.jstatus === 5) ? "#e67e22"
+      : (t.jstatus === 6) ? "#c0392b" : "#95a5a6";
+    var resCls = (t.jstatus === 4) ? "done" : (t.jstatus === 6) ? "fail" : "";
+    var live = liveLine(t);
     h += '<tr>' +
-      '<td class="cbox"><input type="checkbox" data-jid="'+t.jid+'" '+(TASK_SEL.has(t.jid)?'checked':'')+' onchange="toggleSel('+t.jid+',this)"></td>' +
+      '<td class="cbox"><input type="checkbox" data-jid="' + t.jid + '" ' + (TASK_SEL.has(t.jid) ? 'checked' : '') + ' onchange="toggleSel(' + t.jid + ',this)"></td>' +
       '<td class="tmono">#' + t.jid + '</td>' +
       '<td><span class="badge ' + b[1] + '">' + b[0] + '</span></td>' +
       '<td class="src-cell" title="' + esc(t.chat_id) + '">' + esc(t.chat_name) +
         (t.type === "watch" ? ' <span class="tag-watch" title="自动监听：来源群有新内容自动下载">🔁 自动监听中</span>' : '') +
         (t.source ? ' <span class="hint">[' + esc(t.source) + ']</span>' : '') + '</td>' +
-      '<td><div class="prog"><div class="prog-track"><div class="prog-bar" style="width:' + pct + '%;background:' + progColor + ';"></div></div><span class="prog-txt">' + fin + '/' + t.total + '</span></div></td>' +
+      '<td><div class="prog"><div class="prog-track"><div class="prog-bar" style="width:' + pct + '%;background:' + progColor + ';"></div></div><span class="prog-txt">' + fin + '/' + t.total + '</span></div>' +
+        (live ? live : '') + '</td>' +
       '<td class="res ' + resCls + '" title="' + esc(t.res) + '">' + esc(t.res) + '</td>' +
-      '<td><div class="op">' + op + '</div></td>' +
+      '<td>' + opsHtml(t) + '</td>' +
       '</tr>';
   });
   tb.innerHTML = h;
+}
+
+// 行内实时：速度 · 当前文件 · 剩余 · ETA（没有速度时显示剩余量）
+function liveLine(t) {
+  var parts = [];
+  if (t.queueing) {
+    // 并发被别的任务占满：如实说在排队，别让用户以为点了没反应
+    return '<div class="live off">⏳ 排队中：同时下载已满 6 个，前面的文件下完就自动接力（还剩 ' +
+      t.pending + ' 个）</div>';
+  }
+  if (t.speed > 0) parts.push("⚡ " + (t.speed_text || fmtSize(t.speed) + "/s"));
+  if (t.jstatus === 3 && t.cur_file) {
+    var cf = t.cur_file.length > 26 ? t.cur_file.slice(0, 26) + "…" : t.cur_file;
+    var prog = (t.cur_downloaded > 0 && t.cur_size > 0)
+      ? "（" + fmtSize(t.cur_downloaded) + "/" + fmtSize(t.cur_size) + "）" : "";
+    // 引擎是 6 个文件并发，cur_file 只是"最近开始的那个"，多文件时要写明并行数
+    var par = (t.downloading > 1) ? t.downloading + " 个并行 · " : "";
+    parts.push("📄 " + par + esc(cf) + prog);
+  }
+  if (t.remain_size > 0) parts.push("剩余 " + fmtSize(t.remain_size));
+  if (t.eta_sec > 0) parts.push('<span class="eta">' + fmtDur(t.eta_sec) + '</span>');
+  if (!parts.length) {
+    if (t.jstatus === 5) return '<div class="live off">⏸ 已暂停' + (t.pending ? '，还剩 ' + t.pending + ' 个待下载' : '') + '</div>';
+    return "";
+  }
+  return '<div class="live">' + parts.join(" · ") + '</div>';
+}
+
+// 按钮完全按后端给的 actions 渲染：规则只在一处（logic_download._job_actions）
+var ACT_LABEL = {
+  detail: ["📋 详情", "g-btn-mini", "showTask"],
+  stop: ["⏹ 停止", "g-btn-stop", "actStop"],
+  continue: ["▶️ 继续", "g-btn-cont", "actContinue"],
+  retry: ["↻ 重试", "g-btn-retry", "actRetry"],
+  "delete": ["🗑 删除", "g-btn-del", "actDelete"]
+};
+function opsHtml(t) {
+  var acts = t.actions || ["detail", "delete"];
+  var h = '<div class="op">';
+  acts.forEach(function (a) {
+    var L = ACT_LABEL[a];
+    if (!L) return;
+    var busy = _inflight[t.jid] ? " disabled" : "";
+    var txt = L[0];
+    if (_inflight[t.jid] === a) {
+      txt = a === "stop" ? "停止中…" : a === "continue" ? "启动中…" : a === "retry" ? "提交中…" : txt;
+    }
+    h += '<button class="g-btn ' + L[1] + '"' + busy + ' onclick="' + L[2] + '(' + t.jid + ',this)">' + txt + '</button>';
+  });
+  return h + '</div>';
 }
 
 // ===== 批量选择与操作 =====
@@ -323,80 +477,190 @@ function updateSelCount() {
 async function batchAction(action) {
   var jids = Array.from(TASK_SEL);
   if (!jids.length) { toast("请先勾选任务"); return; }
-  var label = action === "stop" ? "停止" : action === "retry" ? "重试" : "删除";
+  var label = { stop: "停止", continue: "继续", retry: "重试", delete: "删除" }[action] || action;
   if (!confirm("确认批量" + label + " " + jids.length + " 个任务？")) return;
   try {
     var d = await apiPost("/api/dl_task/batch", { action: action, jids: jids });
-    toast(d.msg || "✅ 批量操作完成");
+    notice(d.msg || "✅ 批量操作完成", false);
     if (action === "delete") { TASK_SEL.clear(); updateSelCount(); }
-    setTimeout(loadTasks, 1500);
-  } catch (e) { toast("❌ " + e.message); }
+    setTimeout(loadTasks, 400); setTimeout(loadTasks, 1500);
+  } catch (e) { notice("❌ " + e.message, true); }
 }
 async function cleanupTasks() {
   if (!confirm("清理所有已完成/已取消的任务并释放 id 序号？（已下载文件保留在磁盘）")) return;
   try {
     var d = await apiPost("/api/dl_task/cleanup", {});
-    toast(d.msg || "✅ 清理完成");
-    setTimeout(loadTasks, 1200);
-  } catch (e) { toast("❌ " + e.message); }
+    notice(d.msg || "✅ 清理完成", false);
+    setTimeout(loadTasks, 600);
+  } catch (e) { notice("❌ " + e.message, true); }
 }
 
 // ===== 任务操作 =====
-async function postStop(jid) {
-  if (!confirm("确认停止任务 #" + jid + "？下载中的文件会中断，可稍后重试继续。")) return;
+// 点下去立刻锁按钮（防连点），结果走顶部持久提示；行内状态靠 300ms/1s/2.5s 三连快刷
+function _lock(jid, action) { _inflight[jid] = action; render(); if (CUR_JID === jid) renderDetail(); }
+function _unlock(jid) { delete _inflight[jid]; render(); if (CUR_JID === jid) renderDetail(); }
+async function _do(action, jid) {
+  if (_inflight[jid]) return;
+  if (action === "delete" && !confirm("确认删除任务 #" + jid + "？只删任务记录，已下载的文件保留在磁盘。")) return;
+  _lock(jid, action);
   try {
-    var d = await apiPost("/api/dl_task/stop", { jid: jid });
-    toast(d.msg || "✅ 已提交停止");
-    setTimeout(loadTasks, 1200);
-  } catch (e) { toast("❌ " + e.message); }
+    var d = await apiPost("/api/dl_task/" + action, { jid: jid });
+    notice(d.msg || "✅ 已提交", false);
+    setTimeout(loadTasks, 300); setTimeout(loadTasks, 1000); setTimeout(loadTasks, 2500);
+  } catch (e) {
+    notice("❌ " + e.message, true);
+  } finally {
+    setTimeout(function () { _unlock(jid); }, 2500);
+  }
 }
-async function postRetry(jid) {
-  if (!confirm("确认重试任务 #" + jid + "？失败/已删除的文件将重新加入下载队列。")) return;
-  try {
-    var d = await apiPost("/api/dl_task/retry", { jid: jid });
-    toast(d.msg || "✅ 已提交重试");
-    setTimeout(loadTasks, 2000);
-  } catch (e) { toast("❌ " + e.message); }
-}
-async function postDelete(jid) {
-  if (!confirm("确认删除任务 #" + jid + "？会删除任务记录（已下载的文件保留在磁盘）。")) return;
-  try {
-    var d = await apiPost("/api/dl_task/delete", { jid: jid });
-    toast(d.msg || "🗑 已删除");
-    setTimeout(loadTasks, 1200);
-  } catch (e) { toast("❌ " + e.message); }
-}
+function actStop(jid) { _do("stop", jid); }          // 停止可随手点：能随时继续，不再弹确认
+function actContinue(jid) { _do("continue", jid); }
+function actRetry(jid) { _do("retry", jid); }
+function actDelete(jid) { _do("delete", jid); }
 
-// ===== 任务详情 =====
+// ===== 任务详情（打开期间跟随列表刷新，不做死快照） =====
 function showTask(jid) {
   var t = TASKS.find(function (x) { return x.jid === jid; });
   if (!t) { toast("任务不存在"); return; }
+  CUR_JID = jid;
+  DETAIL = { jid: jid, page: 1, size: 200, data: null, loading: true, err: "" };
   document.getElementById("tdTitle").textContent = "任务详情 #" + jid;
-  var files = t.files || [];
-  var dl = files.length ? files.map(function (f, k) {
-    var stB = STATUS[f.st] || ["❓", "b-wait"];
-    // 去重跳过（st=5）→ 重复跳过；源已删除（st=4）→ 已删除（STATUS 已含）
-    var isDup = f.st === 5 || f.skip;
-    var stLabel = isDup ? "⏭️ 重复跳过" : stB[0];
-    var stCls = isDup ? "b-skip" : stB[1];
-    return '<div>' + (k + 1) + '. ' + esc(f.n) + ' <span class="hint">' + fmtSize(f.size) +
-      (f.msg_id ? ' · msg:' + esc(f.msg_id) : '') + '</span><span class="st"><span class="badge ' + stCls + '">' + stLabel + '</span></span></div>';
-  }).join("") : '<div class="hint">（无明细记录）</div>';
-  var b = STATUS[t.status] || ["❓ 未知", "b-wait"];
+  document.getElementById("taskMask").classList.add("on");
+  renderDetail();          // 先出"加载中"
+  loadDetail(1, false);
+}
+function closeTask() { CUR_JID = null; DETAIL = { jid: null, page: 1, size: 200, data: null, loading: false, err: "" }; document.getElementById("taskMask").classList.remove("on"); }
+
+// [FIX-20261229-C2] 取某一页明细（200 个唯一文件/页）
+function loadDetail(page, silent) {
+  if (CUR_JID === null) return Promise.resolve();
+  if (silent && DETAIL.loading) return Promise.resolve();   // 轮询防叠请求
+  var jid = CUR_JID;
+  if (page) DETAIL.page = page;
+  DETAIL.loading = true;
+  DETAIL.err = "";
+  var url = "/api/dl_files?jid=" + jid + "&page=" + (DETAIL.page || 1) + "&size=" + (DETAIL.size || 200);
+  return fetch(url).then(function (r) { return r.json(); }).then(function (d) {
+    if (CUR_JID !== jid) return;
+    DETAIL.loading = false;
+    if (d && d.error) { DETAIL.err = d.error; }
+    else { DETAIL.data = d; DETAIL.page = d.page || DETAIL.page; }
+    renderDetail();
+  }).catch(function (e) {
+    if (CUR_JID !== jid) return;
+    DETAIL.loading = false;
+    DETAIL.err = "明细加载失败：" + (e && e.message ? e.message : e);
+    renderDetail();
+  });
+}
+function dlPage(p) { DETAIL.jumpTop = true; loadDetail(p, false); }
+
+function renderDetail() {
+  if (CUR_JID === null) return;
+  var _mask = document.getElementById("taskMask");
+  // [FIX-20261228-E7] 3 秒轮询会整块重写 tdBody，DOM 一重建滚动就归零 → 看着像"拉到底自己跳回顶部"。
+  //   渲染前存两层滚动位置（弹窗 .tmodal + 明细 .dlist），写完再还原。
+  var _sc = _mask.querySelector(".tmodal");
+  var _dlOld = _mask.querySelector(".dlist");
+  var _scTop = _sc ? _sc.scrollTop : 0;
+  // 翻页时回到顶部（否则翻到下一页还停在上一页的底部位置，看着像没换页）
+  var _dlTop = DETAIL.jumpTop ? 0 : (_dlOld ? _dlOld.scrollTop : 0);
+  DETAIL.jumpTop = false;
+
+  var t = TASKS.find(function (x) { return x.jid === CUR_JID; });
+  if (!t) { document.getElementById("tdBody").innerHTML = '<div class="hint">任务已不在列表中（可能已删除）</div>'; return; }
+  // [FIX-20261229-C2] 明细改走 /api/dl_files（按唯一文件分页），不再用 /api/data 里被截断的 t.files
+  var d = DETAIL.data;
+  var files = (d && d.files) || [];
+  var _start = d ? (d.start_index || 0) : 0;
+  // [FIX-20261228-E6] 只渲染"代表行"，被重复掉的消息挂到它下面做小标签，不再单独占一行
+  var rows = files.filter(function (f) { return f.canon !== false; });
+  var dl = !d
+    ? '<div class="hint">' + (DETAIL.err ? '❌ ' + esc(DETAIL.err) : '明细加载中…') + '</div>'
+    : (rows.length ? rows.map(function (f, k) {
+    var stB = FILE_STATUS[f.st] || ["❓", "b-wait"];
+    var onDisk = (f.st === 0 && f.on_disk);
+    var stLabel = onDisk ? "✅ 已在盘" : (f.st === 5 ? "⏭️ 重复跳过" : stB[0]);
+    var stCls = onDisk ? "b-done" : (f.st === 5 ? "b-skip" : stB[1]);
+    var prog = (f.st === 1 && f.dl > 0 && f.size > 0)
+      ? ' <span class="dlp">' + fmtSize(f.dl) + '/' + fmtSize(f.size) + '</span>' : '';
+    var l2 = fmtSize(f.size) + (f.size ? '（' + Number(f.size).toLocaleString() + ' 字节）' : '') + prog +
+      (f.msg_id ? ' · 当前代表消息 msg:' + esc(f.msg_id) : '');
+    var dups = f.dups || [];
+    var l3 = "";
+    if (dups.length) {
+      l3 += dups.map(function (d) {
+        var ds = (d.st === 5) ? "已判重复跳过" : ((FILE_STATUS[d.st] || ["❓"])[0]);
+        return '<span class="chip dup">重复 msg:' + esc(d.msg_id) + '</span>同一文件 · ' + ds;
+      }).join(" ｜ ");
+    }
+    if (onDisk) {
+      l3 += (l3 ? '<br>' : '') + '<span class="chip">盘上已存在</span>' +
+        esc(t.chat_id) + '/' + esc(t.chat_name) + '/ · 同名同大小，轮到直接判完成、不重下';
+    }
+    var l3Html = l3 ? '<span class="l3' + (onDisk && !dups.length ? ' gray' : '') + '">' + l3 + '</span>' : "";
+    return '<div class="ditem' + ((dups.length || onDisk) ? ' grp' : '') + ((f.st === 0) ? ' wait' : '') + '">' +
+      '<span class="l1">' + (_start + k + 1) + '. ' + esc(f.n) + ' <span class="badge ' + stCls + '">' + stLabel + '</span></span>' +
+      '<span class="l2">' + l2 + '</span>' + l3Html +
+      '</div>';
+  }).join("") : '<div class="hint">（无明细记录）</div>');
+
+  var b = jobBadge(t);
+  // 文件账用整任务的真实口径（分页接口给的 total_files / total_msgs），不是当前页
+  var uniq = d ? (d.total_files || 0) : (t.uniq_total || 0);
+  var msgs = d ? (d.total_msgs || 0) : (t.msg_total || t.total || 0);
+  var dups = d ? (d.dup_total || 0) : (t.dup_total || 0);
+  var fileLedger = '<span class="k">文件账</span><span class="v">唯一文件 <b>' + uniq + '</b> 个 ｜ 消息 <b>' + msgs + '</b> 条' +
+    (dups ? ' ｜ 重复消息 <b>' + dups + '</b> 条（已并入，不是丢失）' : '') + '</span>';
+  var liveSect = "";
+  if (t.jstatus === 3 || t.speed > 0) {
+    liveSect = '<div class="sect"><div class="sect-t">实时下载</div><div class="kv">' +
+      '<span class="k">当前文件' + (t.downloading > 1 ? '（' + t.downloading + ' 个并行）' : '') + '</span><span class="v">' + esc(t.cur_file || "—") + '</span>' +
+      '<span class="k">下载速度</span><span class="v">' + (t.speed > 0 ? "⚡ " + esc(t.speed_text) : (t.jstatus === 3 ? "刚开始，采样中…" : "—")) + '</span>' +
+      '<span class="k">本文件已下</span><span class="v">' + fmtSize(t.cur_downloaded) + (t.cur_size ? " / " + fmtSize(t.cur_size) : "") + '</span>' +
+      '<span class="k">剩余总量</span><span class="v">' + fmtSize(t.remain_size) + (t.eta_sec > 0 ? '（' + fmtDur(t.eta_sec) + '）' : '') + '</span>' +
+      '</div></div>';
+  }
+  if (t.jstatus === 5) {
+    liveSect += '<div class="sect"><div class="sect-t">暂停信息</div><div class="kv">' +
+      '<span class="k">还没下</span><span class="v">' + (t.pending || 0) + ' 个文件 / ' + fmtSize(t.pending_size) + '</span>' +
+      '<span class="k">怎么继续</span><span class="v">点下方「▶️ 继续」，或 Telegram 发 /dl_continue #' + t.jid + '</span>' +
+      '</div></div>';
+  }
+
+  // [FIX-20261229-C2] 明细分页头 + 翻页条：200 个唯一文件/页，超出就翻页看，不再"仅显示前 200 条"
+  var pgNo = d ? (d.page || 1) : 1, pgCnt = d ? (d.pages || 1) : 1;
+  var dHead = '文件明细（第 ' + pgNo + ' / ' + pgCnt + ' 页 · 本页 ' + rows.length + ' 个 ｜ 唯一文件 ' + uniq + ' 个 · 消息 ' + msgs + ' 条' +
+    (DETAIL.loading ? ' · 刷新中…' : '') + '）';
+  var pager = "";
+  if (pgCnt > 1) {
+    pager = '<div class="dpager">' +
+      '<button onclick="dlPage(1)"' + (pgNo <= 1 ? ' disabled' : '') + '>‹ 首页</button>' +
+      '<button onclick="dlPage(' + (pgNo - 1) + ')"' + (pgNo <= 1 ? ' disabled' : '') + '>上一页</button>' +
+      '<span class="pg">第 ' + pgNo + ' / ' + pgCnt + ' 页</span><span>每页 ' + (DETAIL.size || 200) + ' 个文件</span>' +
+      '<button onclick="dlPage(' + (pgNo + 1) + ')"' + (pgNo >= pgCnt ? ' disabled' : '') + '>下一页</button>' +
+      '<button onclick="dlPage(' + pgCnt + ')"' + (pgNo >= pgCnt ? ' disabled' : '') + '>末页 ›</button>' +
+      '</div>';
+  }
+
   document.getElementById("tdBody").innerHTML =
     '<div class="sect"><div class="sect-t">任务信息</div><div class="kv">' +
       '<span class="k">任务号</span><span class="v mono">#' + t.jid + '</span>' +
       '<span class="k">状态</span><span class="v"><span class="badge ' + b[1] + '">' + b[0] + '</span></span>' +
       '<span class="k">来源群</span><span class="v">' + esc(t.chat_name) + ' <span class="hint">[' + esc(t.chat_id) + ']</span></span>' +
       '<span class="k">来源类型</span><span class="v">' + esc(t.source || "—") + '</span>' +
-      '<span class="k">进度</span><span class="v">' + ((t.done || 0) + (t.failed || 0) + (t.skipped || 0)) + ' / ' + t.total + ' 个文件（重复跳过 ' + (t.skipped || 0) + '）</span>' +
+      fileLedger +
+      '<span class="k">消息进度</span><span class="v">' + ((t.done || 0) + (t.failed || 0) + (t.skipped || 0)) + ' / ' + (t.total || 0) + ' 条（其中已下载 ' + (t.done || 0) + '、失败 ' + (t.failed || 0) + '、跳过 ' + (t.skipped || 0) + '）</span>' +
       '<span class="k">结果</span><span class="v">' + esc(t.res) + '</span>' +
       '<span class="k">最近更新</span><span class="v">' + esc(t.updated_at || "—") + '</span>' +
-    '</div></div>' +
-    '<div class="sect"><div class="sect-t">文件明细（' + files.length + (files.length >= 200 ? '，仅显示前 200 条' : '') + '）</div><div class="dlist">' + dl + '</div></div>';
-  document.getElementById("taskMask").classList.add("on");
+    '</div></div>' + liveSect +
+    '<div class="sect"><div class="sect-t">' + dHead + '</div>' + pager + '<div class="dlist">' + dl + '</div>' + pager + '</div>';
+
+  // 还原滚动位置（内容变短时浏览器自动夹到合法范围）
+  if (_sc) _sc.scrollTop = _scTop;
+  var _dlNew = _mask.querySelector(".dlist");
+  if (_dlNew) _dlNew.scrollTop = _dlTop;
 }
-function closeTask() { document.getElementById("taskMask").classList.remove("on"); }
 
 // MTProto 登录状态检查（每 5 秒轮询，登录后自动消失）
 function checkMtStatus() {

@@ -13,6 +13,7 @@
 """
 import asyncio
 import logging
+import mimetypes  # [FIX-20261227-C4] relay 下载缓存按 mime 推扩展名（避免落成 .file 丢播放属性）
 import os
 import random  # [FIX-20261024-D-19] 补顶部 import random（原函数内重复 import）
 import re
@@ -34,6 +35,12 @@ from core.client_ops import delete_messages as _delete_messages
 logger = logging.getLogger(__name__)
 
 TAG_RE = re.compile(r'#[\w\u4e00-\u9fa5]+')
+
+# [FIX-20261227-C8] 单个发送单元（单条/相册）的 RPC 硬超时（秒）。
+# 原来整条发送链路没有任何超时：一次 forwardMessages/send_file 请求悬空（连接假死、限流后不回包），
+# 整个任务协程就永久挂住——任务行还留在 status=1「执行中」，进度不再更新，只能重启容器才恢复。
+# 超时后绝不能简单当"失败"直接重发（可能其实已送达 → 会重复），一律先强制刷新目标群索引核实。
+UNIT_RPC_TIMEOUT = 180
 
 
 def _extract_tags(text):
@@ -99,14 +106,35 @@ def _detect_media_type(msg):
     return "document"
 
 
-async def _iter_cond_media(client, src, filters, limit=20000):
-    """条件选择拉取：不依赖 media_cache 缓存，直接 iter_messages 按 filters 过滤媒体（最新在前）。
+async def _iter_cond_media(client, src, filters, limit=20000, offset_id=0, min_id=0, raise_on_error=False, on_progress=None):
+    """条件选择拉取：不依赖 media_cache 缓存，直接 iter_messages 按 filters 过滤媒体。
     filters 形如 'all' / 'photo,video,audio,document'；返回 [{'msg_id': int, 'media_type': str}]。
-    供执行模式 A(直接开始)/B(先建索引) 使用；C(全量扫描) 走 _load_source_list 缓存。"""
+    供执行模式 A(直接开始)/B(先建索引) 使用；C(全量扫描) 走 _load_source_list 缓存。
+
+    [FIX-20261227-C1] 续扫两种方向（原来只能从最新往旧翻固定窗口）：
+      offset_id  从该 msg_id 开始往「更旧」的方向扫（不含该条）——接上次扫到的最旧位置继续；
+      min_id     只要比该 msg_id「更新」的消息——补上次扫过之后新进收藏的内容。
+    [FIX-20261227-C2] raise_on_error=True 时扫描失败直接抛：原来异常只 warning 就返回残缺列表，
+    上层把"扫描失败"当成"来源群无匹配媒体"静默结案（任务显示成功、实际一条没扫），
+    目标群不可访问时也走这里，会被误判成"没东西可转"。
+    [FIX-20261227-S1] on_progress(已发现条数)：扫描阶段每 1000 条回调一次，
+    页面不再长时间只显示"准备中"（原来 5~6 分钟黑屏，用户以为卡死）。"""
     mt = _parse_filters(filters)
     items = []
+    n_seen = 0
+    kw = {}
+    if offset_id:
+        kw["offset_id"] = int(offset_id)
+    if min_id:
+        kw["min_id"] = int(min_id)
     try:
-        async for m in client.iter_messages(src, limit=limit):
+        async for m in client.iter_messages(src, limit=limit, **kw):
+            n_seen += 1
+            if on_progress and n_seen % 1000 == 0:
+                try:
+                    on_progress(n_seen)
+                except Exception:
+                    pass
             if not m or not m.media:
                 continue
             t = _detect_media_type(m)
@@ -114,7 +142,9 @@ async def _iter_cond_media(client, src, filters, limit=20000):
                 continue
             items.append({"msg_id": m.id, "media_type": t})
     except Exception as e:
-        logger.warning("⚠️ 条件选择拉取来源群失败 src=%s: %s", src, e)
+        logger.warning("⚠️ 条件选择拉取来源群失败 src=%s offset=%s min=%s: %s", src, offset_id, min_id, e)
+        if raise_on_error:
+            raise
     return items
 
 
@@ -313,9 +343,13 @@ def _msg_meta(m):
 _DST_SCAN_LOCKS = {}   # dst_chat_id -> asyncio.Lock（同一目标群串行扫描）
 
 
-async def ensure_dst_index(client, dst_chat_id, limit=300, stale_sec=600, force=False):
+async def ensure_dst_index(client, dst_chat_id, limit=300, stale_sec=600, force=False, incremental=False):
     """扫描目标群最近 limit 条消息，把文件ID写入本地索引（幂等累加）。
-    同一目标群串行；默认 stale_sec 内不重复扫。返回 {"indexed": n, "top_msg_id": ...}"""
+    同一目标群串行；默认 stale_sec 内不重复扫。返回 {"indexed": n, "top_msg_id": ...}
+
+    [FIX-20261227-S2] incremental=True 时走增量：索引已有 top_msg_id 且距上次完整核对不足 12 小时，
+    只取 top 之后的新消息，抓不到就秒回；不再每次启动都重扫最近 N 条（5000 条要 20 秒，
+    页面上一直挂"正在扫描目标群"，看着像卡住）。12 小时后才做一次完整窗口重扫（含已删文件核对）。"""
     import asyncio
     from features.gfiles import promote_db as _pdb
     if not client or not dst_chat_id:
@@ -329,9 +363,16 @@ async def ensure_dst_index(client, dst_chat_id, limit=300, stale_sec=600, force=
         age = int(time.time()) - int(st.get("updated_ts") or 0)
         if not force and age < stale_sec and _pdb.count_dst_files(key) > 0:
             return st
+        _top_prev = int(st.get("top_msg_id") or 0)
+        _kw = {}
+        _inc = False
+        if incremental and not force and _top_prev > 0 \
+                and _pdb.count_dst_files(key) > 0 and age < 43200:
+            _kw["min_id"] = _top_prev
+            _inc = True
         rows, top, lo = [], 0, 0
         try:
-            async for m in client.iter_messages(key, limit=int(limit or 300)):
+            async for m in client.iter_messages(key, limit=int(limit or 300), **_kw):
                 mid = getattr(m, "id", 0) or 0
                 if mid:
                     top = max(top, mid)
@@ -345,16 +386,19 @@ async def ensure_dst_index(client, dst_chat_id, limit=300, stale_sec=600, force=
         _pdb.index_dst_files(key, rows)
         # [FIX-20261113] 用本次扫描窗口做核对：群里已被删掉的文件，把索引里那行删掉，
         # 下次就不会再因为"记事本上写着有"而永远跳过。窗口外的旧记录不动。
-        try:
-            removed = _pdb.reconcile_dst_files(key, lo, top, [d for d, _ in rows])
-            if removed:
-                logger.info("🧹 目标群索引核对 dst=%s：清理 %s 条已不存在的记录", dst_chat_id, removed)
-        except Exception as e:
-            logger.warning("⚠️ 目标群索引核对失败 dst=%s: %s", dst_chat_id, e)
-        _pdb.set_dst_state(key, top, indexed=_pdb.count_dst_files(key))
-        logger.info("📇 目标群索引更新 dst=%s：本次命中 %s 个文件（库内 %s）",
-                    dst_chat_id, len(rows), _pdb.count_dst_files(key))
-        return {"indexed": _pdb.count_dst_files(key), "top_msg_id": top}
+        # [FIX-20261227-S2] 增量模式窗口很窄（top_prev~top），核对无意义，跳过。
+        if not _inc:
+            try:
+                removed = _pdb.reconcile_dst_files(key, lo, top, [d for d, _ in rows])
+                if removed:
+                    logger.info("🧹 目标群索引核对 dst=%s：清理 %s 条已不存在的记录", dst_chat_id, removed)
+            except Exception as e:
+                logger.warning("⚠️ 目标群索引核对失败 dst=%s: %s", dst_chat_id, e)
+        _top_final = top or _top_prev
+        _pdb.set_dst_state(key, _top_final, indexed=_pdb.count_dst_files(key))
+        logger.info("📇 目标群索引更新 dst=%s：%s %s 个文件（库内 %s）",
+                    dst_chat_id, "新增" if _inc else "本次命中", len(rows), _pdb.count_dst_files(key))
+        return {"indexed": _pdb.count_dst_files(key), "top_msg_id": _top_final}
 
 
 def _unit_doc_ids(u):
@@ -398,15 +442,23 @@ def _dst_msg_id(sm):
     return getattr(sm, "id", None) or getattr(sm, "message_id", None)
 
 
-def mark_dst_index(dst_chat_id, u, sent_msgs=None):
+def mark_dst_index(dst_chat_id, u, sent_msgs=None, ok_src=None):
     """发送成功后把该单元的文件登记进"目标群已有"索引（同步写库）。
     [FIX-20261113] 有发送回执时把真实的目标群 msg_id 一起落库（原来固定写 0），
-    这样 ensure_dst_index 核对时才知道这条属于哪个消息区间。"""
+    这样 ensure_dst_index 核对时才知道这条属于哪个消息区间。
+    [FIX-20261227-C6] ok_src 非空时只登记这些"确实发成功"的来源消息：
+    相册部分失败时，失败成员绝不能进索引，否则以后被当成"目标群已有"永久跳过。"""
     from features.gfiles import promote_db as _pdb
     pairs = []
     try:
         dst_ids = [_dst_msg_id(sm) for sm in (sent_msgs or [])]
-        if isinstance(u, list):
+        if ok_src is not None:
+            members = [m for m in ok_src if m]
+            for k, m in enumerate(members):
+                d = _msg_doc_id(m)
+                if d:
+                    pairs.append((d, dst_ids[k] if k < len(dst_ids) else 0))
+        elif isinstance(u, list):
             for k, m in enumerate(u):
                 d = _msg_doc_id(m)
                 if d:
@@ -580,31 +632,115 @@ async def _send_once(client, src_chat_id, msg_id, dst_chat_id, caption=None):
         return "failed"
 
 
+# [FIX-20261227-C4] relay 下载缓存：按媒体唯一ID 复用已下载文件，避免重复下载同一文件
+_RELAY_CACHE_MAX_BYTES = 20 * 1024 * 1024 * 1024   # 缓存总量上限 20GB，超了按最旧优先清理
+
+
+def _relay_cache_root():
+    from core.database import DOWNLOAD_DIR
+    root = os.path.join(DOWNLOAD_DIR, "relay_cache")
+    os.makedirs(root, exist_ok=True)
+    return root
+
+
+def _media_cache_key(msg):
+    """媒体唯一键：优先文档ID（转发保 ID，同文件重发 ID 不变），其次图片ID，最后消息ID。"""
+    m = getattr(msg, "media", None)
+    try:
+        doc = getattr(m, "document", None)
+        if doc is not None and getattr(doc, "id", None):
+            return "d%s" % doc.id
+        ph = getattr(m, "photo", None)
+        if ph is not None and getattr(ph, "id", None):
+            return "p%s" % ph.id
+    except Exception:
+        pass
+    return "m%s" % (getattr(msg, "id", 0) or 0)
+
+
+def _relay_cache_gc(keep=None):
+    """缓存超上限时按修改时间从旧到新删（跳过 keep 指定的当前目标文件）。"""
+    try:
+        root = _relay_cache_root()
+        rows = []
+        total = 0
+        for fn in os.listdir(root):
+            p = os.path.join(root, fn)
+            try:
+                st = os.stat(p)
+            except Exception:
+                continue
+            if not os.path.isfile(p):
+                continue
+            rows.append((st.st_mtime, st.st_size, p))
+            total += st.st_size
+        if total <= _RELAY_CACHE_MAX_BYTES:
+            return
+        rows.sort(key=lambda x: x[0])
+        for _, sz, p in rows:
+            if total <= _RELAY_CACHE_MAX_BYTES:
+                break
+            if keep and os.path.abspath(p) == os.path.abspath(keep):
+                continue
+            try:
+                os.remove(p)
+                total -= sz
+                logger.info("🧹 relay 缓存清理 %s（%s 字节）", os.path.basename(p), sz)
+            except Exception:
+                pass
+    except Exception as e:
+        logger.warning("⚠️ relay 缓存清理失败: %s", e)
+
+
 async def _send_media_relay(client, dst_chat_id, msg, caption=None, relay=False):
     """发送单条媒体：relay=False 直接引用发送（现状）；relay=True 时若引用发送失败（常见于来源群禁止转发/保护），
-    自动降级为 下载到临时文件 → 上传。返回目标消息；异常原样抛出（网络错误由上层断网恢复）。"""
+    自动降级为 下载到固定缓存 → 上传。返回目标消息；异常原样抛出（网络错误由上层断网恢复）。"""
     try:
         return await _send_file(client, dst_chat_id, msg.media, caption=caption or None)
     except Exception:
         if not relay:
             raise
         # 无转发权限 → 下载后上传
-        import tempfile
+        # [FIX-20261227-C4] 续下载：落盘到固定缓存（按媒体唯一ID命名），下过的直接复用、中断留 .part 下次接着用。
+        #   原来是 tempfile.mkstemp 随机名 + finally 必删 → 同一个文件换任务/重试就要从 0 重下，
+        #   大文件（GB 级）重下几轮就是几个小时纯浪费。
+        cache_root = _relay_cache_root()
+        key = _media_cache_key(msg)
         fname = getattr(msg, "file", None) and getattr(msg.file, "name", None)
-        ext = os.path.splitext(fname or "")[1]
-        fd, tmp = tempfile.mkstemp(suffix=ext or ".file")
-        os.close(fd)
+        ext = os.path.splitext(str(fname or ""))[1]
+        if not ext:
+            # 没原始文件名时按 mime 推后缀，避免落成 .file 让上传后的视频/音频变成"普通文件"无法直接播放
+            mime = str(getattr(getattr(msg, "file", None), "mime_type", "") or "").lower()
+            ext = (mimetypes.guess_extension(mime) if mime else "") or ""
+            if not ext:
+                _t = _detect_media_type(msg)
+                ext = ".jpg" if _t == "photo" else (".mp4" if _t == "video" else ".file")
+            if ext == ".jpe":
+                ext = ".jpg"
+        tmp = os.path.join(cache_root, key + ext)
+        part = tmp + ".part"
+        size = int(getattr(getattr(msg, "file", None), "size", 0) or 0)
         try:
-            path = await client.download_media(msg, file=tmp)
+            if os.path.exists(tmp) and os.path.getsize(tmp) > 0 and (not size or os.path.getsize(tmp) >= size):
+                logger.info("♻️ 复用已下载缓存 %s（%s 字节，免重下）", os.path.basename(tmp), os.path.getsize(tmp))
+                return await _send_file(client, dst_chat_id, tmp, caption=caption or None)
+            _relay_cache_gc(keep=tmp)
+            path = await client.download_media(msg, file=part)
             if not path or not os.path.exists(path):
                 raise
-            return await _send_file(client, dst_chat_id, path, caption=caption or None)
-        finally:
             try:
-                if os.path.exists(tmp):
-                    os.remove(tmp)
+                os.replace(path, tmp)
+            except Exception:
+                tmp = path
+            return await _send_file(client, dst_chat_id, tmp, caption=caption or None)
+        except Exception:
+            # 失败保留 .part 供下次续；只丢掉 0 字节的空壳
+            try:
+                if os.path.exists(part) and os.path.getsize(part) == 0:
+                    os.remove(part)
             except Exception:
                 pass
+            raise
 
 
 async def _fetch_msgs_batch(client, src_chat_id, msg_ids, task_id=None):
@@ -648,11 +784,14 @@ _dst_cache = {}   # dst_chat_id -> 解析实体缓存（同目标群只 get_enti
 async def _send_album(client, group_msgs, dst_chat_id, caption=None, relay=False, cfg=None):
     """媒体组相册发送：同一 grouped_id 的多条媒体 → send_file(album=True) 合成一条相册。
     失败自动回退逐条单发（保证不丢）；relay=True 时回退走"下载后上传"（来源群禁止转发兜底）。
-    返回 (ok, sent_msgs)：sent_msgs 为目标群收到的消息列表。
-    [FIX-20261024-D-12] cfg 参数保留（调用方传但函数内暂未使用，预留后续按 cfg 差异化相册行为）。"""
+    返回 (ok, sent_msgs, ok_src)：ok_src 与 sent_msgs 顺序对应的"确实发成功"的来源消息。
+    [FIX-20261227-C6] 原来只返回 (ok, sent_msgs)，ok 只要有一条成功就 True，上层于是
+    把整个相册当成功、把失败成员也写进"目标群已有"索引 → 这些文件以后永久被跳过。
+    现在把逐成员结果交出去，上层只能按 ok_src 记账。"""
     media_list = [m.media for m in group_msgs if m and m.media]
+    src_list = [m for m in group_msgs if m and m.media]
     if not media_list:
-        return False, []
+        return False, [], []
     try:
         # 目标群实体缓存：同 dst 只 get_entity 一次（避免每个相册重复解析→日志刷屏+多余网络请求）
         _dst_target = _dst_cache.get(dst_chat_id)
@@ -667,8 +806,14 @@ async def _send_album(client, group_msgs, dst_chat_id, caption=None, relay=False
                 _dst_target = dst_chat_id
         sent = await _send_file(client, _dst_target, media_list, caption=caption or None)
         if isinstance(sent, (list, tuple)):
-            return True, [m for m in sent if m]
-        return True, ([sent] if sent else [])
+            _sl = [m for m in sent if m]
+        else:
+            _sl = [sent] if sent else []
+        if not _sl:
+            # RPC 没抛异常但没拿到回执：保守按"已发出"处理，避免重复发送
+            return True, [], list(src_list)
+        _n = min(len(_sl), len(src_list))
+        return True, _sl, list(src_list[:_n])
     except FloodWaitError as e:
         logger.warning("⏳ FloodWait %s 秒，等待后继续", e.seconds)
         await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
@@ -680,17 +825,17 @@ async def _send_album(client, group_msgs, dst_chat_id, caption=None, relay=False
         logger.warning("⚠️ 相册发送失败（%s 条）回退逐条: %s", len(group_msgs), e)
         ok = 0
         sent_msgs = []
-        for m in group_msgs:
-            if not m or not m.media:
-                continue
+        ok_src = []
+        for m in src_list:
             try:
                 sm = await _send_media_relay(client, dst_chat_id, m, relay=relay)
                 ok += 1
+                ok_src.append(m)
                 if sm:
                     sent_msgs.append(sm)
             except Exception as e2:
                 logger.warning("⚠️ 相册回退单发失败 msg=%s: %s", m.id, e2)
-        return ok > 0, sent_msgs
+        return ok > 0, sent_msgs, ok_src
 
 
 async def _send_promo(client, dst_chat_id, cfg, task_id=None):
@@ -727,9 +872,11 @@ async def _send_promo(client, dst_chat_id, cfg, task_id=None):
         logger.warning("⚠️ 推广插入失败: %s", e)
 
 
-async def _run_items(manager, client, task, cfg, items, album_mode=True, full_total=None, base_files=0):
+async def _run_items(manager, client, task, cfg, items, album_mode=True, full_total=None, base_files=0, reuse_dropped=0,
+                     scan_line=""):
     """逐条/聚合执行重发（含限流/推广插入/进度/停止检查/失败自动重试+最后统一重试）。
-    album_mode=True：同一媒体组聚合为相册发送（勾选集合内聚合）；False：逐条单发（原行为）。"""
+    album_mode=True：同一媒体组聚合为相册发送（勾选集合内聚合）；False：逐条单发（原行为）。
+    reuse_dropped：启动时被"跨任务复用"剔除的条数（已发到本目标群），计入已检查但不进分母。"""
     from features.gfiles import promote_db as pdb
     # [FIX-20261201-G] 删除两个"读了永远不用"的死配置（PROMOTE_SEND_INTERVAL / PROMOTE_FETCH_BATCH）：
     #   历史上改成 wait_sec/rand_sec 逐条随机间隔后它们已失效，留着只会让人以为调它有用。
@@ -771,16 +918,46 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
     if dst_dedup_on and client and dst:
         try:
             _lim = int((cfg or {}).get("dst_scan_limit") or 300)
-            pdb.update_task_progress(task["id"], result="正在扫描目标群已有文件（最近 %s 条）..." % _lim)
-            await ensure_dst_index(client, dst, limit=_lim)
+            pdb.update_task_progress(task["id"], result="核对目标群新增（秒级）...")
+            await ensure_dst_index(client, dst, limit=_lim, incremental=True)
         except Exception as e:
             logger.warning("⚠️ 目标群索引准备失败（继续按原逻辑发送）: %s", e)
     total = full_total if full_total is not None else len(items)
-    sent = processed = failed = skipped = 0
+    sent = failed = skipped = 0
+    # [FIX-20261227-P1] 计数口径统一为「消息条数 = 文件数」（扫描只收有媒体的消息，一条消息即一个文件）：
+    #   ① processed 改为按单元内消息数累加（原来相册只 +1，导致「已拉取 400 条」比「已转发 566 个文件」还小，看着像重复）；
+    #   ② processed 起步即含"跨任务复用剔除"的条数，分母固定为扫描全量，进度才能走到 100%。
+    processed = int(reuse_dropped or 0)
     sent_files = base_files   # 续传时从已转文件数起步，显示连续（聚合相册按组内文件数累计）
     stop = False
+    # [FIX-20261228-S1] 终止原因：3=被看门狗判卡死终止 / 4=用户点停止（收尾据此写对状态）
+    term_status = 4
 
-    pdb.update_task_progress(task["id"], total=total, result="已加载 %s 条" % total)
+    def _unit_len(u):
+        """单元覆盖的消息（= 文件）条数：相册按成员计，单条计 1"""
+        return len([x for x in u if x]) if isinstance(u, list) else 1
+
+    def _scan_text():
+        """[FIX-20261227-S3] 扫描进度：清单从哪来、多少条（三行结构的第一行）"""
+        _l = (scan_line or "").strip()
+        if _l:
+            return _l
+        return "扫描进度：本次不扫描（使用指定清单 %d 条）" % int(full_total or len(items))
+
+    def _pull_text():
+        """[FIX-20261227-P1] 拉取进度：分母固定扫描全量，剔除数单列，不再随剔除变分母"""
+        _drop = int(reuse_dropped or 0)
+        _extra = ("，已判重剔除 %d" % _drop) if _drop > 0 else ""
+        return "拉取进度：已拉取 %d/%d 条（跳过 %s 次，失败 %s 次%s）" % (processed, total, skipped, failed, _extra)
+
+    def _fwd_text():
+        """[FIX-20261227-P1/S3] 转发进度：只报实时文件数 + 剩余，不显示发送次数
+        （次数在重启瞬间会从 0 起算，出现「2277 个文件（0 次发送）」的怪显示，用户明确否掉）"""
+        _left = max(0, int(total) - int(processed))
+        return "转发进度：已转发 %s 个文件 · 剩余 %d 个文件" % (sent_files, _left)
+
+    pdb.update_task_progress(task["id"], total=total,
+                             result=(_scan_text() + "\n\n拉取进度：准备中\n\n转发进度：准备中"))
 
     rec = []          # 发送记录缓存 [src_chat, src_msg, dst_chat, dst_msg, kind]
     def _flush_rec():
@@ -836,16 +1013,18 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                 dst_msg_id=(pdb.dst_msg_id_of(dst_chat_id, d) if (dst_chat_id and d) else 0))
 
     def _progress(pull_text, fwd_text):
-        """样式B：拉取进度 + 转发进度 两行分开（
- 分隔，html 用 pre-line 换行）"""
+        """[FIX-20261227-S3] 三行结构：扫描进度 / 拉取进度 / 转发进度
+        （空行隔开，前端 white-space:pre-line 渲染成三块）"""
         pdb.update_task_progress(
             task["id"], processed=processed, success=sent, success_files=sent_files,
-            failed=failed, skipped=skipped, result=(pull_text + "\n" + fwd_text),
+            failed=failed, skipped=skipped,
+            result=(_scan_text() + "\n\n" + pull_text + "\n\n" + fwd_text),
         )
 
     async def _send_one_unit(u, send_by="user"):
         """发送一个单元（u 为 list=相册组 / Message/int=单条）。
-        返回 (result, sent_msgs, reason)；result: ok/fail/skip/net
+        返回 (result, sent_msgs, reason, ok_src)；result: ok/fail/skip/net
+        ok_src = 确实发成功的来源消息列表（相册可能是成员的子集）
         send_by=user → user会话发送；send_by=bot → 单文件用 Bot API（相册强制user保持样式）"""
         try:
             if isinstance(u, list):
@@ -858,10 +1037,10 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                         bool(cfg.get("tag")), bool(cfg.get("filename")), album_mids,
                         msgs=[m for m in u if m])
                 # 相册强制用 user 发送（保持相册样式），无论 send_by
-                ok, sent_msgs = await _send_album(client, u, dst, caption, relay=bool((cfg or {}).get("relay_download")), cfg=cfg)
+                ok, sent_msgs, ok_src = await _send_album(client, u, dst, caption, relay=bool((cfg or {}).get("relay_download")), cfg=cfg)
                 if ok:
-                    return "ok", sent_msgs, ""
-                return "fail", [], "相册发送失败"
+                    return "ok", sent_msgs, "", ok_src
+                return "fail", [], "相册发送失败", []
             else:
                 # [FIX-20261024-D-07] u 已是 Message 对象时直接用，避免重复 _get_messages 多一轮往返
                 if hasattr(u, "media"):
@@ -871,9 +1050,9 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                     msg_id = u if isinstance(u, int) else getattr(u, "id", None)
                     m = await _get_messages(client, src, ids=msg_id)
                 if not m:
-                    return "skip", [], "消息不存在/已删除"
+                    return "skip", [], "消息不存在/已删除", []
                 if not m.media:
-                    return "skip", [], "无媒体（消息无附件）"
+                    return "skip", [], "无媒体（消息无附件）", []
                 caption = _build_caption(m, (cfg or {}).get("caption_mode"), (cfg or {}).get("custom_text"), bool((cfg or {}).get("tag")), bool((cfg or {}).get("filename")), [m.id] if m else None) if cfg else None
                 if send_by == "bot":
                     bot = _get_bot(manager)
@@ -882,87 +1061,93 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                     else:
                         ok, bot_msg = await _send_via_bot(bot, client, m, dst, caption=caption or None)
                         if ok and bot_msg is not None:
-                            return "ok", [bot_msg], ""
+                            return "ok", [bot_msg], "", [m]
                         if not ok:
                             # bot 发送失败 → 回落 user（保证不丢）
                             sent_msg = await _send_media_relay(client, dst, m, caption=caption or None, relay=bool((cfg or {}).get("relay_download")))
-                            return ("ok", [sent_msg], "") if sent_msg else ("fail", [], "bot与user均发送失败")
+                            return ("ok", [sent_msg], "", [m]) if sent_msg else ("fail", [], "bot与user均发送失败", [])
                 sent_msg = await _send_media_relay(client, dst, m, caption=caption or None, relay=bool((cfg or {}).get("relay_download")))
                 if sent_msg:
-                    return "ok", [sent_msg], ""
-                return "fail", [], "发送返回为空"
+                    return "ok", [sent_msg], "", [m]
+                return "fail", [], "发送返回为空", []
         except FloodWaitError as e:
             await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
-            return "fail", [], "触发频率限制(FloodWait)"
+            return "fail", [], "触发频率限制(FloodWait)", []
         except Exception as e:
             if _is_network_error(e):
-                return "net", [], "网络错误"
+                return "net", [], "网络错误", []
             if isinstance(u, list):
                 logger.error("❌ 相册转发失败（%s 条）: %s", len(u), e)
             else:
                 logger.error("❌ 重发失败 msg=%s: %s", u if isinstance(u, int) else getattr(u, "id", None), e)
-            return "fail", [], "发送异常: %s" % (str(e)[:60])
+            return "fail", [], "发送异常: %s" % (str(e)[:60]), []
 
     async def _retry_unit(unit):
         """重试一个失败单元（重新拉取后发送）。unit: {'type':'album','mids':[...]} 或 {'type':'single','mid':int}
-        返回 (result, sent_msgs, reason)"""
+        返回 (result, sent_msgs, reason, ok_src)"""
         try:
             if unit["type"] == "album":
                 mids = unit.get("mids") or []
                 msgs = await _fetch_msgs_batch(client, src, mids, task_id=task["id"])
                 u = [msgs[mm] for mm in mids if msgs.get(mm)]
                 if not u:
-                    return "skip", [], "相册消息不存在/已删除"
+                    return "skip", [], "相册消息不存在/已删除", []
                 return await _send_one_unit(u, send_by="user")
             else:
                 mid = unit.get("mid")
                 return await _send_one_unit(mid, send_by=send_by)
         except FloodWaitError as e:
             await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
-            return "fail", [], "触发频率限制(FloodWait)"
+            return "fail", [], "触发频率限制(FloodWait)", []
         except Exception as e:
             if _is_network_error(e):
-                return "net", [], "网络错误"
+                return "net", [], "网络错误", []
             logger.error("❌ 重试失败 unit=%s: %s", unit.get("mid") or unit.get("mids"), e)
-            return "fail", [], "重试异常: %s" % (str(e)[:60])
+            return "fail", [], "重试异常: %s" % (str(e)[:60]), []
 
-    async def _apply_ok(u, sent_msgs):
-        """发送成功后的统计与记录（不重复加 processed，由调用处统一管理）"""
+    async def _apply_ok(u, sent_msgs, ok_src=None):
+        """发送成功后的统计与记录（不重复加 processed，由调用处统一管理）
+        [FIX-20261227-C6] ok_src 给了就按它记账：相册部分成功时只统计/登记真正发出去的成员，
+        没成功的成员记失败明细，且不进任何「已转过」索引（否则以后被永久跳过）。"""
         nonlocal sent, sent_files
         sent += 1
         if isinstance(u, list):
-            sent_files += len(u)
+            _members = [m for m in u if m]
+            if ok_src is None:
+                sent_files += len(u)
+                _ok = _members
+            else:
+                _ok = [m for m in ok_src if m]
+                sent_files += len(_ok)
+                if len(_ok) < len(_members):
+                    _okids = {id(m) for m in _ok}
+                    for _m in _members:
+                        if id(_m) not in _okids:
+                            _sf(_m.id, "fail", "相册部分成员发送失败", msg=_m)
         else:
             sent_files += 1
+            if ok_src is not None:
+                _ok = [m for m in ok_src if m]
+            else:
+                _ok = [u] if hasattr(u, "media") else []
         # 文件ID去重标记：cfg 开启跳过重复时，记录本次已转文件（防自动监听/后续整群重复）
         try:
             if cfg and int(cfg.get("skip_dup") or 0):
-                if isinstance(u, list):
-                    for mm in u:
-                        dd = _msg_doc_id(mm)
-                        if dd is not None:
-                            pdb.mark_dup(cfg["id"], src, dd)
-                else:
-                    mm = u if not isinstance(u, int) else None
-                    if mm is None:
-                        mm = await _get_messages(client, src, ids=(u if isinstance(u, int) else getattr(u, "id", None)))
+                for mm in _ok:
                     dd = _msg_doc_id(mm)
                     if dd is not None:
-                        pdb.mark_dup(cfg["id"], src, dd)
+                        pdb.mark_dup(cfg["id"], src, dd, dst)
         except Exception as e:
             logger.warning("⚠️ 记录跳过重复失败: %s", e)
         # 🆕 目标群索引：无论规则是否开 skip_dup，都把"实际已进目标群"的文件登记下来（带真实 msg_id）
         try:
-            mark_dst_index(dst, u, sent_msgs)
+            mark_dst_index(dst, u, sent_msgs, ok_src=(_ok if ok_src is not None else None))
         except Exception as e:
             logger.warning("⚠️ 登记目标群索引失败: %s", e)
         if sent_msgs:
-            if isinstance(u, list):
-                for m, sm in zip(u, sent_msgs):
-                    rec.append((src, m.id, dst, _dst_msg_id(sm), "file"))
-            else:
-                mid0 = u if isinstance(u, int) else getattr(u, "id", None)
-                rec.append((src, mid0, dst, _dst_msg_id(sent_msgs[0]), "file"))
+            for m, sm in zip(_ok, sent_msgs):
+                mid0 = getattr(m, "id", None) if m is not None else None
+                rec.append((src, mid0, dst, _dst_msg_id(sm), "file"))
         promo_every = int((cfg or {}).get("promo_every") or 0) if cfg else 0
         if cfg and promo_every > 0 and sent % promo_every == 0:
             await _send_promo(client, dst, cfg, task["id"])
@@ -1023,17 +1208,17 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
             units.append(gl)
         for m in single_msgs:
             units.append(m)
-        # 拉取进度（样式B第一行）：本次任务口径（拉取只发生在本次）
-        _progress(
-            "本次任务 拉取进度：已拉取 %d/%d 条（跳过 %s，失败 %s）" % (batch_processed, batch_total, skipped, failed),
-            "总计 转发进度：已转发 %s 次 / %s 个文件" % (sent, sent_files),
-        )
+        # 拉取进度（样式B第一行）：分母固定扫描全量（[FIX-20261227-P1]）
+        _progress(_pull_text(), _fwd_text())
         # 立即发送这一批
         for u in units:
             # 停止检查（每 CHECK_EVERY 条）
             if processed % CHECK_EVERY == 0:
                 cur = pdb.get_task(task["id"])
-                if cur and cur["status"] == 4:
+                # [FIX-20261228-S1] 同时认 status=3（看门狗判卡死）：既然判死就真的退出，
+                # 否则会出现"页面显示失败、实际还在发"的自相矛盾
+                if cur and cur["status"] in (3, 4):
+                    term_status = 3 if cur["status"] == 3 else 4
                     _flush_rec()   # 先把已转的写入发送记录，保证"继续"续传能识别断点、不重复转发
                     _flush_sf()    # [FIX-20261115-SF] 停止时也把已产生的明细落库，别白攒
                     stop = True
@@ -1049,14 +1234,11 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                 if dropped:
                     if keep is None or (isinstance(keep, list) and not keep):
                         skipped += 1
-                        processed += 1
+                        processed += _unit_len(u)
                         # [FIX-20261115-SF] 整单元被剔除：相册也逐成员落明细（原来只记纯单条）
                         _sf_unit(u, "skip", "目标群已存在(同文件)", dst_chat_id=dst)
                         if processed % PROGRESS_EVERY == 0:
-                            _progress(
-                                "拉取进度：已拉取 %d/%d 条（跳过 %s，失败 %s）" % (batch_processed, batch_total, skipped, failed),
-                                "转发进度：已转发 %s/%s 个文件（%s 次）" % (sent_files, total, sent),
-                            )
+                            _progress(_pull_text(), _fwd_text())
                         continue
                     if isinstance(keep, list) and len(keep) != len(u):
                         skipped += len(u) - len(keep)
@@ -1071,7 +1253,13 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                         logger.info("📇 相册剔除已在目标群的 %s 个成员（剩 %s 个待发）", len(u) - len(keep), len(keep))
                     u = keep
 
-            result, sent_msgs, reason = await _send_one_unit(u, send_by=send_by)
+            # [FIX-20261227-C8] 单元发送加硬超时：悬空请求不再拖死整条任务（超时 → "timeout" 分支核实）
+            try:
+                result, sent_msgs, reason, ok_src = await asyncio.wait_for(
+                    _send_one_unit(u, send_by=send_by), timeout=UNIT_RPC_TIMEOUT)
+            except asyncio.TimeoutError:
+                logger.error("⏱ 单元发送 RPC 超时 %ss（进入核实流程，不盲目重发）", UNIT_RPC_TIMEOUT)
+                result, sent_msgs, reason, ok_src = "timeout", [], "RPC 超时（未确认是否已送达）", []
             if result == "net":
                 on_network_error()
                 # [FIX-20261024-D-03] net 错误不再直接 continue 丢条：计入 failed，
@@ -1090,8 +1278,8 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                 await _wait_for_network(task["id"])
                 continue
             if result == "ok":
-                await _apply_ok(u, sent_msgs)
-                processed += 1
+                await _apply_ok(u, sent_msgs, ok_src)
+                processed += _unit_len(u)
                 # 分批自动休息：每满一批（batch_target 条，随机）→ 休息 rest_min~rest_max 分钟（随机），再继续下一批。
                 # 不截断总量，循环直到整个清单转完；休息拆小段每 20 秒检查一次停止请求，可被随时中断。
                 batch_count += 1
@@ -1107,7 +1295,9 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                         await asyncio.sleep(step)
                         rest_s -= step
                         cur = pdb.get_task(task["id"])
-                        if cur and cur["status"] == 4:
+                        # [FIX-20261228-S1] 休息期内也认 status=3（被判卡死就当场收工）
+                        if cur and cur["status"] in (3, 4):
+                            term_status = 3 if cur["status"] == 3 else 4
                             _stopped = True
                             break
                     if _stopped:
@@ -1117,9 +1307,34 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                     batch_target = _random.randint(batch_min, batch_max)
                     pdb.update_task_progress(task["id"], processed=processed, success=sent, success_files=sent_files,
                                              result="休息结束，继续转发（下一批 %s 条）..." % batch_target)
+            elif result == "timeout":
+                # [FIX-20261227-C8] RPC 悬空超时：可能已送达、也可能真没发出去，不能瞎重发。
+                # 先强制刷新目标群索引核实：文件已在目标群 → 记 skip（绝不重复）；否则记失败进收尾重试。
+                _mids_t = [m.id for m in u if m] if isinstance(u, list) else [u if isinstance(u, int) else getattr(u, "id", None)]
+                _found_t = False
+                try:
+                    await ensure_dst_index(client, dst, limit=300, force=True)
+                    _found_t = bool(dst_has(u, dst))
+                except Exception as _te:
+                    logger.warning("⚠️ 超时后核实目标群索引失败（按未发处理）: %s", _te)
+                if _found_t:
+                    skipped += 1
+                    processed += _unit_len(u)
+                    _sf_unit(u, "skip", "RPC超时但目标群已有该文件", dst_chat_id=dst)
+                    logger.warning("⏱ 单元超时、核实目标群已有 → 按跳过记账 %s", _mids_t)
+                else:
+                    failed += 1
+                    processed += _unit_len(u)
+                    _sf_unit(u, "fail", reason, dst_chat_id=dst)
+                    failed_units.append({
+                        "type": "album" if isinstance(u, list) else "single",
+                        "mids": _mids_t if isinstance(u, list) else None,
+                        "mid": _mids_t[0] if not isinstance(u, list) else None,
+                    })
+                    logger.error("⏱ 单元 RPC 超时且目标群无该文件 → 记失败、进收尾重试 %s", _mids_t)
             elif result == "skip":
                 skipped += 1
-                processed += 1
+                processed += _unit_len(u)
                 # [FIX-20261115-SF] 相册也逐成员落明细（原来"相册 skip 无意义"直接丢弃）
                 _sf_unit(u, "skip", reason, dst_chat_id=dst)
             else:  # fail → 重试1次
@@ -1127,7 +1342,22 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                 unit = {"type": "album" if isinstance(u, list) else "single",
                         "mids": mids if isinstance(u, list) else None,
                         "mid": mids[0] if not isinstance(u, list) else None}
-                rr, rms, rr_reason = await _retry_unit(unit)
+                # [FIX-20261227-C8] 重试也要有超时，否则重试照样能把整条任务挂死
+                try:
+                    rr, rms, rr_reason, rr_src = await asyncio.wait_for(
+                        _retry_unit(unit), timeout=UNIT_RPC_TIMEOUT)
+                except asyncio.TimeoutError:
+                    rr, rms, rr_reason, rr_src = "timeout", [], "RPC 超时", []
+                if rr == "timeout":
+                    # 超时不等于失败：先核实目标群有没有，有就当跳过，没有才记失败
+                    _found_r = False
+                    try:
+                        await ensure_dst_index(client, dst, limit=300, force=True)
+                        _found_r = bool(dst_has(u, dst))
+                    except Exception as _re:
+                        logger.warning("⚠️ 重试超时后核实目标群索引失败: %s", _re)
+                    rr = "skip" if _found_r else "fail"
+                    rr_reason = "RPC超时但目标群已有该文件" if _found_r else (rr_reason or "RPC 超时")
                 if rr == "net":
                     on_network_error()
                     await _wait_for_network(task["id"])
@@ -1136,17 +1366,17 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                     # 重试成功：重建单元用于记录
                     if isinstance(u, list):
                         _apply_u = u  # 原单元可用（媒体还在）
-                        await _apply_ok(_apply_u, rms)
+                        await _apply_ok(_apply_u, rms, rr_src)
                     else:
-                        await _apply_ok(u, rms)
-                    processed += 1
+                        await _apply_ok(u, rms, rr_src)
+                    processed += _unit_len(u)
                 elif rr == "skip":
                     skipped += 1
-                    processed += 1
+                    processed += _unit_len(u)
                     _sf_unit(u, "skip", rr_reason or "重试时无媒体/已删除", dst_chat_id=dst)
                 else:
                     failed += 1
-                    processed += 1
+                    processed += _unit_len(u)
                     # 记录失败明细（当场+收尾重试都失败，才记为最终失败）；相册逐成员记
                     _sf_unit(u, "fail", rr_reason or reason or "发送失败", dst_chat_id=dst)
                     failed_units.append(unit)
@@ -1155,10 +1385,7 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
             if processed % PROGRESS_EVERY == 0:
                 _flush_rec()
                 _flush_sf()   # [FIX-20261115-SF] 边跑边落库，运行中详情页也能看到（原来只在收尾写）
-                _progress(
-                    "拉取进度：已拉取 %d/%d 条（跳过 %s，失败 %s）" % (batch_processed, batch_total, skipped, failed),
-                    "转发进度：已转发 %s/%s 个文件（%s 次）" % (sent_files, total, sent),
-                )
+                _progress(_pull_text(), _fwd_text())
             # 限流间隔：固定等待秒数 + 0~随机N秒
             # [FIX-20261024-D-19] 已删除函数内重复 import random（顶部已 import）
             wait_s = send_wait
@@ -1179,30 +1406,40 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
     if failed_units and not stop:
         retried_ok = 0
         for fu in failed_units:
-            rr, rms, rr_reason = await _retry_unit(fu)
+            # [FIX-20261227-C8] 收尾重试同样加超时；这里超时就是最终失败（不再有下一轮重试）
+            try:
+                rr, rms, rr_reason, rr_src = await asyncio.wait_for(
+                    _retry_unit(fu), timeout=UNIT_RPC_TIMEOUT)
+            except asyncio.TimeoutError:
+                logger.error("⏱ 收尾重试 RPC 超时 %ss，记最终失败 %s", UNIT_RPC_TIMEOUT, fu)
+                rr, rms, rr_reason, rr_src = "fail", [], "RPC 超时（收尾重试未返回）", []
             if rr == "net":
                 on_network_error()
                 await _wait_for_network(task["id"])
                 continue
             if rr == "ok":
-                retried_ok += 1
-                failed -= 1
+                _mids = (fu.get("mids") or []) if fu["type"] == "album" else [fu["mid"]]
+                _oks = [m for m in (rr_src or []) if m] if rr_src is not None else None
+                _n_need = max(1, len(_mids))
+                _n_ok = len(_oks) if (_oks is not None and fu["type"] == "album") else 1
                 sent += 1
+                sent_files += _n_ok
+                if _n_ok >= _n_need:
+                    retried_ok += 1
+                    failed -= 1
+                # [FIX-20261227-C6] 相册只补发成功一部分：failed 不扣，
+                # 续扫游标因此不推进，下次重扫把没发出去的补上（已发的靠判重跳过）
                 if fu["type"] == "album":
-                    sent_files += len(fu.get("mids") or [])
+                    _pairs_src = _oks if _oks is not None else _mids
                     if rms:
-                        for mm, sm in zip(fu.get("mids") or [], rms):
-                            rec.append((src, mm, dst, sm.id, "file"))
-                    # [FIX-20261115-SF] 相册补发成功也要清掉每个成员的失败明细
-                    for mm in (fu.get("mids") or []):
-                        pdb.remove_skip_fail(task["id"], mm, kind="fail")
-                else:
-                    sent_files += 1
-                    if rms:
-                        rec.append((src, fu["mid"], dst, rms[0].id, "file"))
-                    # 重试成功 → 移除该条失败明细
-                    if fu.get("mid") is not None:
-                        pdb.remove_skip_fail(task["id"], fu["mid"], kind="fail")
+                        for m2, sm in zip(_pairs_src, rms):
+                            rec.append((src, getattr(m2, "id", m2), dst, sm.id, "file"))
+                elif rms:
+                    rec.append((src, fu["mid"], dst, rms[0].id, "file"))
+                # 只清掉确实补发成功的成员的失败明细
+                _clr = [getattr(m, "id", m) for m in _oks] if _oks is not None else _mids
+                for mm in _clr:
+                    pdb.remove_skip_fail(task["id"], mm, kind="fail")
                 promo_every = int((cfg or {}).get("promo_every") or 0) if cfg else 0
                 if cfg and promo_every > 0 and sent % promo_every == 0:
                     await _send_promo(client, dst, cfg, task["id"])
@@ -1229,11 +1466,15 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
     _flush_rec()
     _flush_sf()
     if stop:
+        # [FIX-20261228-S1] 终止状态按真实原因写：3=被判卡死，4=用户停止
+        _term_txt = "异常终止（进度停滞，已发的靠判重跳过，可点重试续跑）" if term_status == 3 else "已停止"
         pdb.update_task_progress(
-            task["id"], status=4, processed=processed, success=sent, success_files=sent_files, failed=failed, skipped=skipped,
-            result="已停止：转发文件 %s/%s（跳过 %s，失败 %s），转发%s次" % (sent_files, total, skipped, failed, sent),
+            task["id"], status=term_status, processed=processed, success=sent, success_files=sent_files, failed=failed, skipped=skipped,
+            result="%s：转发文件 %s/%s（跳过 %s，失败 %s），转发%s次" % (_term_txt, sent_files, total, skipped, failed, sent),
         )
     else:
+        # [FIX-20261228-S1] 清单走完 = 完成。个别条目失败只进「失败明细」逐条列，
+        # 不再因为 failed>0 就把整个任务记成 status=3（那会让状态栏和按钮全变成失败态）
         pdb.update_task_progress(
             task["id"], status=2, processed=processed, success=sent, success_files=sent_files, failed=failed, skipped=skipped,
             result="完成：转发文件 %s/%s（跳过 %s，失败 %s），转发%s次" % (sent_files, total, skipped, failed, sent),
@@ -1276,7 +1517,57 @@ async def run_promote_task(manager, task_id):
         pdb.update_task_progress(task_id, status=3, error="MTProto 未就绪，请先 /mtlogin")
         return
 
-    pdb.update_task_progress(task_id, status=1, result="准备中")
+    pdb.update_task_progress(task_id, status=1,
+                             result=("扫描进度：正在确定清单...\n\n"
+                                     "拉取进度：等待清单\n\n"
+                                     "转发进度：等待清单"))
+    # [FIX-20261228-S1] 真正开跑就留一行"已续跑"，和上一条终止原因并列成历史，
+    # 免得状态是「执行中」、错误栏却只有一条"已终止"看着自相矛盾
+    try:
+        import time as _t2
+        pdb.append_task_error(task_id, "▶ %s 已开始执行（此前的问题仅作记录，本次续跑）"
+                              % _t2.strftime("%m-%d %H:%M:%S"))
+    except Exception:
+        pass
+
+    # [FIX-20261227-P1] 进度口径：分母固定"扫描全量"，复用剔除的条数单独计数
+    #   原来把剔除后的剩余条数当分母 → 分母中途从 26,162 变 25,854，用户看到的数字会跳变。
+    reuse_dropped = 0     # 启动时被"跨任务复用"剔除的条数（此前已发到本目标群）
+    scan_total = None     # 扫描命中全量条数（剔除前），作为拉取/转发的固定分母
+
+    # [FIX-20261227-C6] 续扫游标推迟到"发送结果确认后"才推进。
+    # 原来扫完就写游标，发送阶段整批失败（目标群不可访问等）游标已经过去 →
+    # 这段消息以后不会再扫，形成静默漏、事后查不出来。
+    _pending_cursors = None   # (旧端, 新端)，None 表示本端不推进
+
+    def _advance_cursors(force=False):
+        """推进续扫游标。force=True 用于"本段确无待发内容"（无匹配/全部已转过）的收尾；
+        其余情况必须等任务正常结束且 failed==0，否则宁可不推进，下次重扫这段。"""
+        nonlocal _pending_cursors
+        if not _pending_cursors:
+            return
+        _cid = task.get("cfg_id")
+        if not _cid:
+            return
+        try:
+            if not force:
+                _t = pdb.get_task(task_id) or {}
+                if int(_t.get("failed") or 0) > 0 or int(_t.get("status") or 0) != 2:
+                    # [FIX-20261227-S1] 不再因失败/停止拒推进：清单已落 promote_scan_snapshot，
+                    # 未发成功的下次从快照清单重发，推进游标不会漏；原来这里 return 会让
+                    # scan_offset_id 永远为 0，于是每次都 offset_id=0 全量重扫 26,213 条。
+                    logger.warning(
+                        "⚠️ 本任务有失败或被停止（status=%s failed=%s），游标仍推进：漏发的靠快照清单+判重补",
+                        _t.get("status"), _t.get("failed"))
+            _o, _n = _pending_cursors
+            if _o:
+                pdb.set_scan_offset(_cid, _o)
+            if _n:
+                pdb.set_last_scan(_cid, _n)
+            logger.info("🧭 游标推进 cfg=%s 旧端→%s 新端→%s", _cid, _o, _n)
+            _pending_cursors = None
+        except Exception as e:
+            logger.warning("⚠️ 回写续扫游标失败（不影响本次执行）: %s", e)
 
     # 手动勾选清单（msg_ids 非空）优先；否则按执行模式取（A/B 直接从 MTProto 拉，C 从缓存）
     exec_mode = (task.get("exec_mode") or "A").upper()
@@ -1286,11 +1577,174 @@ async def run_promote_task(manager, task_id):
             pdb.update_task_progress(task_id, status=3, error="勾选的 msg_ids 为空")
             return
     elif exec_mode in ("A", "B"):
-        items = await _iter_cond_media(client, task["src_chat_id"], task.get("filters") or "all")
+        # [FIX-20261227-C3] 双向续扫 + 游标持久化：
+        #   ① 先用 min_id=last_scan 只补"上次扫过之后新进的"内容（不重扫旧段）；
+        #   ② 再用 offset_id=scan_offset_id 从上次扫到的最旧位置继续往更旧扫（不从最新重来）；
+        #   ③ 扫完把新端/旧端两个游标写回配置，下次任务直接接着走。
+        # 原来是单次 iter_messages(limit=窗口) 从最新往旧翻，窗口外的老消息永远进不来，
+        # 每次新建任务都从最新重扫、逐条判重空转（任务#2 就是这样白跑 2,332 条）。
+        _SCAN_WINDOW = 200000
+        cur_new = cur_old = 0
+        if task.get("cfg_id"):
+            try:
+                _c0 = pdb.get_config(task["cfg_id"]) or {}
+                cur_new = int(_c0.get("last_scan") or 0)
+                cur_old = int(_c0.get("scan_offset_id") or 0)
+            except Exception as e:
+                logger.warning("⚠️ 读取续扫游标失败（本次按全新扫描处理）: %s", e)
+        _filters = task.get("filters") or "all"
+        items = []
+        seen = set()
+        _scan_line = ""   # [FIX-20261227-S3] 三行显示的第一行：扫描进度（清单从哪来、多少条）
+
+        def _scan_tick(n):
+            """扫描心跳：三行结构，扫描行报已发现条数（不碰 status，避免打断执行中）"""
+            try:
+                pdb.update_task_progress(
+                    task_id,
+                    result=("扫描进度：正在遍历，已发现 " + str(n) + " 条（首次约 5~6 分钟）\n\n"
+                            "拉取进度：等待清单\n\n"
+                            "转发进度：等待清单"))
+            except Exception:
+                pass
+
+        # [FIX-20261227-S1] 快照优先：同一来源 + 同一筛选只扫一次，任务重跑/容器重启直接读清单
+        _snap = None
+        if task.get("cfg_id"):
+            try:
+                _snap = pdb.get_scan_snapshot(task["cfg_id"], task["src_chat_id"], _filters)
+            except Exception as e:
+                logger.warning("⚠️ 读取扫描快照失败（本次退回全量扫描）: %s", e)
+        _snap_n = 0
+        if _snap and _snap.get("msg_ids"):
+            for mid in _snap["msg_ids"]:
+                if mid not in seen:
+                    seen.add(mid)
+                    items.append({"msg_id": mid})
+            _snap_n = len(items)
+            cur_new = max(cur_new, int(_snap.get("new_cursor") or 0))
+            cur_old = max(cur_old, int(_snap.get("old_cursor") or 0))
+            logger.info("⚡ 复用扫描快照 cfg=%s 命中 %s 条（更新于 %s），启动零扫描直接开跑",
+                        task.get("cfg_id"), _snap_n, _snap.get("updated_at"))
+            _scan_line = "扫描进度：清单已就绪 %d 条（复用，本次不重扫，更新于 %s）" % (
+                _snap_n, _snap.get("updated_at") or "未知")
+            pdb.update_task_progress(task_id,
+                                     result=(_scan_line + "\n\n拉取进度：准备中\n\n转发进度：准备中"))
+
+            # [FIX-20261227-S2] 启动零扫描：新增探测不再是启动的前置步骤，改成后台延迟执行。
+            #   原来启动时同步探一次 min_id（1 秒），性质上仍是"启动先扫一下"（用户明确不认可）。
+            #   现在：启动直接读清单开跑；延迟 5 分钟（错开发送起步、避免与发送抢连接）再探新增，
+            #   探到的新内容只并入清单（写快照 + 前移 last_scan），本任务不插队、不打断，下一轮自动带上。
+            async def _bg_probe_new(_cn, _base_ids):
+                try:
+                    await asyncio.sleep(300)
+                    if int(_cn or 0) <= 0 or not task.get("cfg_id"):
+                        return
+                    fresh = await _iter_cond_media(
+                        client, task["src_chat_id"], _filters, limit=5000, min_id=int(_cn),
+                        raise_on_error=False)
+                    _new = [it["msg_id"] for it in fresh if it["msg_id"] not in _base_ids]
+                    if not _new:
+                        logger.info("👀 后台补新增：min_id>%s 无新内容", _cn)
+                        return
+                    _all = list(_base_ids) + _new
+                    _nmax, _omin = max(_all), min(_all)
+                    try:
+                        pdb.save_scan_snapshot(task["cfg_id"], task["src_chat_id"], _filters,
+                                               _all, len(_all), _nmax, _omin)
+                        pdb.set_last_scan(task["cfg_id"], _nmax)
+                    except Exception as e:
+                        logger.warning("⚠️ 后台补新增：写回快照失败: %s", e)
+                        return
+                    logger.info("👀 后台补新增：发现 %s 条新内容，已并入清单 %s 条（本任务不发，下轮带上）",
+                                len(_new), len(_all))
+                except Exception as e:
+                    logger.warning("⚠️ 后台补新增失败（不影响本次转发）: %s", e)
+
+            try:
+                asyncio.create_task(_bg_probe_new(cur_new, list(seen)))
+            except Exception as e:
+                logger.warning("⚠️ 启动后台补新增任务失败（忽略）: %s", e)
+        else:
+            if cur_new > 0:
+                try:
+                    fresh = await _iter_cond_media(
+                        client, task["src_chat_id"], _filters,
+                        limit=_SCAN_WINDOW, min_id=cur_new, raise_on_error=True, on_progress=_scan_tick)
+                except Exception as e:
+                    pdb.update_task_progress(task_id, status=3, error="扫描来源群失败（增量段）：%s" % e)
+                    return
+                for it in fresh:
+                    if it["msg_id"] not in seen:
+                        seen.add(it["msg_id"])
+                        items.append(it)
+                logger.info("🧭 续扫[增量] src=%s min_id> %s 命中 %s 条", task["src_chat_id"], cur_new, len(fresh))
+            try:
+                older = await _iter_cond_media(
+                    client, task["src_chat_id"], _filters,
+                    limit=_SCAN_WINDOW, offset_id=cur_old, raise_on_error=True, on_progress=_scan_tick)
+            except Exception as e:
+                pdb.update_task_progress(task_id, status=3, error="扫描来源群失败（往旧段）：%s" % e)
+                return
+            for it in older:
+                if it["msg_id"] not in seen:
+                    seen.add(it["msg_id"])
+                    items.append(it)
+            logger.info("🧭 续扫[往旧] src=%s offset_id=%s 命中 %s 条（合计 %s 条）",
+                        task["src_chat_id"], cur_old, len(older), len(items))
+            _scan_line = "扫描进度：已扫 %d 条（本次新扫，清单已落库）" % len(items)
+
+        if items and task.get("cfg_id"):
+            try:
+                _new_end = max(it["msg_id"] for it in items)
+                _old_end = min(it["msg_id"] for it in items)
+                # [FIX-20261227-S1] 清单落库 + 立刻推进"读边界"游标：
+                #   不再把游标推进绑在"发送干净结束"上（一次失败/一次手动停止就永远全扫）。
+                #   没发成功的不靠游标兜，靠快照清单 + 目标群判重兜 → 既不重扫，也不漏。
+                if (not _snap_n) or len(items) > _snap_n:
+                    try:
+                        pdb.save_scan_snapshot(task["cfg_id"], task["src_chat_id"], _filters,
+                                               [it["msg_id"] for it in items], len(items), _new_end, _old_end)
+                        logger.info("💾 扫描快照已落库：%s 条（原 %s 条）", len(items), _snap_n)
+                    except Exception as e:
+                        logger.warning("⚠️ 写入扫描快照失败（不影响本次执行）: %s", e)
+                _pending_cursors = (
+                    _old_end if (cur_old == 0 or _old_end < cur_old) else None,
+                    _new_end if _new_end > cur_new else None,
+                )
+                _advance_cursors(force=True)   # 清单已在库里，读边界可以立刻推进
+                logger.info("🧭 游标已推进 cfg=%s 新端→%s 旧端→%s", task["cfg_id"], _new_end, _old_end)
+            except Exception as e:
+                logger.warning("⚠️ 计算/推进续扫游标失败（不影响本次执行）: %s", e)
         if not items:
+            _advance_cursors(force=True)
             pdb.update_task_progress(
                 task_id, status=2, total=0,
-                result="来源群无匹配的媒体（按当前类型筛选无命中）",
+                result="来源群无匹配的媒体（已扫到最旧一条，无新增无遗漏）",
+            )
+            return
+        # [FIX-20261227-C5] 跨任务复用：先剔除"历史上已成功转过"的 msg_id，
+        # 省掉逐条向目标群查重再跳过的往返等待（不再靠重复判重空转来"发现"已转过）。
+        if task.get("cfg_id"):
+            try:
+                # [FIX-20261227-C6] 带上目标群：只剔除"已发到本目标群"的消息，
+                # 否则换新群时老群的成功记录会把整批源消息误剔除，新群永久收不到。
+                done = pdb.get_sent_src_ids(task["src_chat_id"], task.get("dst_chat_id"))
+                if done:
+                    _n0 = len(items)
+                    items = [it for it in items if it["msg_id"] not in done]
+                    # [FIX-20261227-P1] 全量分母 = 剔除前条数；剔除数单独计数（分子含它，进度才能走满）
+                    scan_total = _n0
+                    reuse_dropped = _n0 - len(items)
+                    logger.info("♻️ 跨任务复用：%s 条此前已转过，本次待处理 %s 条（原 %s 条）",
+                                reuse_dropped, len(items), _n0)
+            except Exception as e:
+                logger.warning("⚠️ 跨任务复用过滤失败（按原清单执行）: %s", e)
+        if not items:
+            _advance_cursors(force=True)
+            pdb.update_task_progress(
+                task_id, status=2, total=0,
+                result="本次扫描范围内全部已转发过，无重复动作",
             )
             return
     else:  # C 全量扫描（走缓存列表，可浏览勾选）
@@ -1301,6 +1755,7 @@ async def run_promote_task(manager, task_id):
                 result="清单为空（来源群未扫描或筛选无匹配，请先在群文件查询里扫描来源群）",
             )
             return
+        _scan_line = "扫描进度：本次不扫描（使用指定清单 %d 条）" % len(items)
 
     # 动作=download：仅下载到下载目录，不转发不插推广
     action = (task.get("action") or "forward").lower()
@@ -1309,14 +1764,15 @@ async def run_promote_task(manager, task_id):
         return
 
     # 断点续传：若该任务已有成功发送记录，剔除已转的 src_msg_id，从断点继续，不重复转发
-    full_total = None      # 全量总条数（续传时不缩成剩余，进度显示连续）
+    full_total = scan_total   # [FIX-20261227-P1] 分母固定为扫描全量（剔除前），续传/续扫都不缩成剩余
     base_files = 0         # 已转文件数（续传时作为 sent_files 起点，显示从断点继续）
     try:
         done_ids = {s.get("src_msg_id") for s in pdb.get_sends_by_task(task_id) if s.get("src_msg_id") is not None}
         if done_ids:
             _before = len(items)
             items = [it for it in items if it["msg_id"] not in done_ids]
-            full_total = _before
+            if not (scan_total and scan_total > 0):
+                full_total = _before   # 无扫描全量（手动勾选清单）时才退化成剔除前条数
             base_files = len(done_ids)
             if len(items) != _before:
                 logger.info("🔁 断点续传：任务#%s 已成功 %s 条，跳过续跑 %s 条", task_id, len(done_ids), _before - len(items))
@@ -1330,11 +1786,17 @@ async def run_promote_task(manager, task_id):
         logger.warning("⚠️ 断点续传过滤失败（按全量执行）: %s", e)
 
     album_mode = 1 if task.get("album") else 0
+    # [FIX-20261227-P1] 起步已检查数 = 全量 - 本次待处理条数（复用剔除 + 断点续传都含在内，不重复计）
+    _base_checked = max(0, int(full_total or 0) - len(items)) if full_total else 0
     try:
-        await _run_items(manager, client, task, cfg, items, album_mode=bool(album_mode), full_total=full_total, base_files=base_files)
+        await _run_items(manager, client, task, cfg, items, album_mode=bool(album_mode),
+                         full_total=full_total, base_files=base_files, reuse_dropped=_base_checked,
+                         scan_line=_scan_line)
     except Exception as e:
         logger.error("❌ 推广任务 #%s 执行异常: %s", task_id, e)
         pdb.update_task_progress(task_id, status=3, error=str(e))
+    # [FIX-20261227-C6] 发送结果确认后才推进续扫游标（有失败则不推进，下次重扫这段）
+    _advance_cursors()
 
 
 

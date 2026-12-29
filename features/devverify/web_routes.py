@@ -71,6 +71,11 @@ def register_routes(app: FastAPI):
     async def dv_chat_members(chat_id: int, limit: int = 50):
         return await _mtproto("chat_members", {"chat_id": chat_id, "limit": limit})
 
+    @app.get("/api/devverify/media_scan")
+    async def dv_media_scan(chat_id: int, limit: int = 2000, files: int = 100, oldest: int = 1, ids: str = ""):
+        return await _mtproto("media_scan", {"chat_id": chat_id, "limit": limit, "files": files,
+                                             "oldest": bool(oldest), "ids": ids})
+
     @app.get("/api/devverify/bot/info")
     async def dv_bot_info():
         return await _mtproto("bot_info", {})
@@ -166,8 +171,12 @@ def register_routes(app: FastAPI):
     # ===== MTProto 写操作（POST） =====
     @app.post("/api/devverify/create_chat")
     async def dv_create_chat(body: dict):
-        return await _mtproto("create_chat", {"title": body.get("title"), "usernames": body.get("usernames", [])})
+        return await _mtproto("create_chat", {"title": body.get("title"), "usernames": body.get("usernames", []), "kind": body.get("kind", "group")})
 
+
+    @app.post("/api/devverify/upgrade_group")
+    async def dv_upgrade_group(body: dict):
+        return await _mtproto("upgrade_group", {"chat_id": body.get("chat_id")})
     @app.post("/api/devverify/send_message")
     async def dv_send_message(body: dict):
         return await _mtproto("send_message", {"chat_id": body.get("chat_id"), "text": body.get("text"),

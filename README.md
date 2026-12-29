@@ -118,8 +118,10 @@ docker run -d --name openbot-bot \
   -v ~/openbot/bot/tmp_plugins:/app/tmp_plugins \
   -v ~/openbot/bot/ai_memory:/app/ai_memory \
   -v ~/openbot/bot/feed_box:/app/feed_box \
-  kejizhihui/openbot-bot:beta.2.26
+  kejizhihui/openbot-bot:beta.2.34
 ```
+
+> 版本对照：Docker Hub 上已发布到 `beta.2.34`；本仓库代码对应开发版 `beta.2.37`（新增「下载任务明细按唯一文件合并 + 每页 200 个可分页」「转发漏发全量补漏」等，对应镜像随后发布）。
 
 八个挂载分别是干什么的：
 

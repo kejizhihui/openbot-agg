@@ -64,7 +64,7 @@ def _maybe_refresh_dst(client, dst, cfg):
             return
         _dst_prime_ts[dst] = now
         from core.utils import create_task_safe as _cts
-        _cts(promote_engine.ensure_dst_index(client, dst, limit=_dst_scan_limit(cfg)))
+        _cts(promote_engine.ensure_dst_index(client, dst, limit=_dst_scan_limit(cfg), incremental=True))
     except Exception as e:
         logger.debug("目标群索引后台刷新调度失败: %s", e)
 
@@ -119,15 +119,17 @@ async def _flush_album(akey):
             res = await promote_engine._send_album(
                 data["client"], data["msgs"], data["dst"], caption=caption, cfg=data["cfg"])
             ok = res[0] if isinstance(res, (tuple, list)) else bool(res)
+            ok_src = res[2] if (isinstance(res, (tuple, list)) and len(res) > 2) else None
             if ok:
                 # 相册成功 → 组内每个文件按文件ID去重标记
+                # [FIX-20261227-C6] 只标真正发成功的成员，并带上目标群，避免换群时误判"已转过"
                 if int(data["cfg"].get("skip_dup") or 0):
-                    for mm in data.get("msgs") or []:
+                    for mm in (ok_src if ok_src is not None else (data.get("msgs") or [])):
                         dd = promote_engine._msg_doc_id(mm)
                         if dd is not None:
-                            promote_db.mark_dup(data["cfg"]["id"], data["cfg"]["src_chat_id"], dd)
+                            promote_db.mark_dup(data["cfg"]["id"], data["cfg"]["src_chat_id"], dd, data["dst"])
                 try:
-                    promote_engine.mark_dst_index(data["dst"], data.get("msgs") or [])
+                    promote_engine.mark_dst_index(data["dst"], data.get("msgs") or [], ok_src=ok_src)
                 except Exception:
                     pass
                 promote_db.inc_auto_count(data["cfg"]["id"])
@@ -179,7 +181,7 @@ async def _on_new_message(event):
                 # 跳过重复（文件ID去重）：已转发过的文件不再重复转发
                 skip_dup = int(cfg.get("skip_dup") or 0)
                 doc_id = promote_engine._msg_doc_id(event.message) if skip_dup else None
-                if skip_dup and doc_id is not None and promote_db.is_dup(cfg["id"], src, doc_id):
+                if skip_dup and doc_id is not None and promote_db.is_dup(cfg["id"], src, doc_id, cfg["dst_chat_id"]):
                     logger.debug("⏭ 跳过重复文件（cfg#%s doc=%s）", cfg["id"], doc_id)
                     promote_db.add_auto_log(cfg["id"], src, msg_id, cfg["dst_chat_id"], "skip", "重复文件(已转发过)")
                     continue
@@ -223,7 +225,7 @@ async def _on_new_message(event):
                             logger.debug("👂 自动监听转发成功 src=%s msg=%s → dst=%s", src, msg_id, cfg["dst_chat_id"])
                             promote_engine.mark_dst_index(cfg["dst_chat_id"], event.message)
                             if skip_dup and doc_id is not None:
-                                promote_db.mark_dup(cfg["id"], src, doc_id)
+                                promote_db.mark_dup(cfg["id"], src, doc_id, cfg["dst_chat_id"])
                             promote_db.inc_auto_count(cfg["id"])
                             promote_db.add_auto_log(cfg["id"], src, msg_id, cfg["dst_chat_id"], "success", "")
                             # 游标实时推进：记录已转发到的最新消息id → 停机重启补扫才能补停机期间漏转的
@@ -281,7 +283,7 @@ async def _startup_flush_album(client, src, dst, msgs, cfg):
     try:
         # 强制去重：组内所有文件均已转发过 → 跳过整组（补扫不重转已转相册，与规则 skip_dup 无关）
         doc_ids = [d for d in (promote_engine._msg_doc_id(mm) for mm in msgs) if d is not None]
-        if doc_ids and all(promote_db.is_dup(cid, src, d) for d in doc_ids):
+        if doc_ids and all(promote_db.is_dup(cid, src, d, dst) for d in doc_ids):
             promote_db.add_auto_log(cid, src, max_id, dst, "skip", "重复相册(已转发过)")
             return max_id
         # 🆕 目标群查重：剔除目标群已存在的成员，只补发缺失的
@@ -306,13 +308,14 @@ async def _startup_flush_album(client, src, dst, msgs, cfg):
         async with _auto_send_lock:
             res = await promote_engine._send_album(client, msgs, dst, caption=caption, cfg=cfg)
         ok = res[0] if isinstance(res, (tuple, list)) else bool(res)
+        ok_src = res[2] if (isinstance(res, (tuple, list)) and len(res) > 2) else None
         if ok:
-            for mm in msgs:   # 强制去重：总是记录组内每个文件已转发
+            for mm in (ok_src if ok_src is not None else msgs):   # 强制去重：只记真正发成功的成员
                 dd = promote_engine._msg_doc_id(mm)
                 if dd is not None:
-                    promote_db.mark_dup(cid, src, dd)
+                    promote_db.mark_dup(cid, src, dd, dst)
             try:
-                promote_engine.mark_dst_index(dst, msgs)
+                promote_engine.mark_dst_index(dst, msgs, ok_src=ok_src)
             except Exception:
                 pass
             promote_db.inc_auto_count(cid)
@@ -333,7 +336,7 @@ async def _startup_send_one(client, manager, src, msg, dst, cfg):
             return True, mid  # 非目标媒体，不计成功但推进游标
         # 强制去重：补扫永远跳过已转发过的文件（与规则 skip_dup 无关，避免补扫重转已转内容）
         doc_id = promote_engine._msg_doc_id(msg)
-        if doc_id is not None and promote_db.is_dup(cid, src, doc_id):
+        if doc_id is not None and promote_db.is_dup(cid, src, doc_id, dst):
             promote_db.add_auto_log(cid, src, mid, dst, "skip", "重复文件(已转发过)")
             return True, mid
         # 🆕 目标群查重：目标群已有该文件 → 跳过
@@ -361,7 +364,7 @@ async def _startup_send_one(client, manager, src, msg, dst, cfg):
                 res = await promote_engine._send_once(client, src, mid, dst, caption=caption)
         if res == "success":
             if doc_id is not None:   # 强制去重：总是记录已转发
-                promote_db.mark_dup(cid, src, doc_id)
+                promote_db.mark_dup(cid, src, doc_id, dst)
             try:
                 promote_engine.mark_dst_index(dst, msg)
             except Exception:
@@ -458,6 +461,62 @@ async def _startup_scan_cfg(manager, cfg):
 
 # ===================== 任务轮询 =====================
 
+# [FIX-20261227-C8] 任务假活看门狗阈值（秒）
+STALL_SEC_SEND = 600    # 已进入发送阶段（processed>0）：正常 6.5 秒一个单元，10 分钟不动必然是挂了
+STALL_SEC_SCAN = 2400   # 仍在扫描/准备阶段（processed==0）：26,213 条实测扫 5.5 分钟，留足余量
+
+
+async def _stall_watchdog(manager):
+    """[FIX-20261227-C8] 任务假活看门狗。
+
+    背景：任务协程一旦挂在悬空的 RPC 上，promote_tasks 的 status 会永远留在 1——
+    页面显示「🟢 执行中」，进度不再变化，也不会自己恢复（实测卡死 13 分钟以上，
+    用户看到的就是"任务没反应"）。这里每 60 秒比对一次运行中任务的进度指纹：
+        指纹 = (processed, success_files, total, updated_at)
+
+    [FIX-20261228-S1] 改两级判定，解决「状态显示失败、实际还在发」：
+      ① 达到阈值（600s / 扫描 2400s）先只把问题追加进详情错误清单，**状态保持 1「执行中」**；
+         写错误明细不走 updated_at，不会把自己的计时戳重置；
+      ② 再持续一个阈值（累计 2 倍）依旧没有任何进度 → 才判死，写 status=3，
+         引擎各检查点遇 3 会体面退出（见 promote_engine 的 status in (3,4)）。
+    """
+    import time as _t
+    _last = {}   # task_id -> [指纹, 首次观察时间, 已警告次数]
+    while True:
+        try:
+            await asyncio.sleep(60)
+            for t in (promote_db.list_tasks(limit=50) or []):
+                tid = t.get("id")
+                if int(t.get("status") or 0) != 1:
+                    _last.pop(tid, None)
+                    continue
+                fp = (t.get("processed"), t.get("success_files"),
+                      int(t.get("total") or 0), t.get("updated_at"))
+                prev = _last.get(tid)
+                if not prev or prev[0] != fp:
+                    _last[tid] = [fp, _t.time(), 0]
+                    continue
+                idle = _t.time() - prev[1]
+                limit = STALL_SEC_SEND if int(t.get("processed") or 0) > 0 else STALL_SEC_SCAN
+                if idle >= limit * 2:
+                    logger.error(
+                        "🛑 任务 #%s 判定卡死：%s 秒进度无变化（processed=%s / 文件 %s / 总数 %s），标异常终止",
+                        tid, int(idle), t.get("processed"), t.get("success_files"), t.get("total"))
+                    promote_db.update_task_progress(tid, status=3)
+                    promote_db.append_task_error(
+                        tid, "🛑 进度停滞 %s 秒无变化（已处理 %s / 文件 %s / 总数 %s），判定异常终止；点「重试」可续跑，已发的靠判重跳过"
+                        % (int(idle), t.get("processed"), t.get("success_files"), t.get("total")))
+                    _last.pop(tid, None)
+                elif idle >= limit and prev[2] == 0:
+                    prev[2] = 1
+                    logger.warning("⏳ 任务 #%s 已 %s 秒无进度（仍在等待，状态保持执行中）", tid, int(idle))
+                    promote_db.append_task_error(
+                        tid, "⏳ 检测到 %s 秒无进度（已处理 %s / 文件 %s / 总数 %s），仍在等待，未判失败"
+                        % (int(idle), t.get("processed"), t.get("success_files"), t.get("total")))
+        except Exception as e:
+            logger.warning("⚠️ 任务看门狗异常（继续运行）: %s", e)
+
+
 async def process_promote(manager):
     """on-demand：有任务才执行（同步自动监听 + 领取 promote_tasks(status=0)）"""
     if not manager:
@@ -545,9 +604,18 @@ def register(manager):
             for _c in promote_db.list_auto_rules():
                 if _c.get("enabled") and _c.get("dst_chat_id") and _dst_dedup(_c):
                     _cts0(promote_engine.ensure_dst_index(
-                        manager.mtproto_client.client, _c["dst_chat_id"], limit=_dst_scan_limit(_c)))
+                        manager.mtproto_client.client, _c["dst_chat_id"], limit=_dst_scan_limit(_c),
+                        incremental=True))
                     _cnt += 1
             if _cnt:
                 logger.info("📇 目标群索引预扫描已启动：%s 个目标群", _cnt)
     except Exception as e:
         logger.warning("⚠️ 目标群索引预扫描调度失败: %s", e)
+    # [FIX-20261227-C8] 启动任务假活看门狗：进度长时间不动 → 自动标异常，页面不再显示成"执行中"
+    try:
+        from core.utils import create_task_safe as _cts_w
+        _cts_w(_stall_watchdog(manager))
+        logger.info("🐕 任务假活看门狗已启动（发送阶段 %ss / 扫描阶段 %ss 无进度即判卡死）",
+                    STALL_SEC_SEND, STALL_SEC_SCAN)
+    except Exception as e:
+        logger.warning("⚠️ 任务看门狗启动失败: %s", e)

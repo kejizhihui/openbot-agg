@@ -182,15 +182,31 @@ def _migrate(conn):
             conn.execute("ALTER TABLE promote_configs ADD COLUMN dst_dedup INTEGER DEFAULT 1")
         if "dst_scan_limit" not in cols:
             conn.execute("ALTER TABLE promote_configs ADD COLUMN dst_scan_limit INTEGER DEFAULT 300")
-        # 已转发文件去重表：cfg_id+src_chat_id+doc_id 唯一（文件ID去重，同文件换消息重发不重复）
+        # 续扫游标（旧端）：来源群"已扫到的最旧 msg_id"，下次从这里继续往更旧扫，不再从最新重扫
+        if "scan_offset_id" not in cols:
+            conn.execute("ALTER TABLE promote_configs ADD COLUMN scan_offset_id INTEGER DEFAULT 0")
+        # 已转发文件去重表：cfg_id+src_chat_id+dst_chat_id+doc_id 唯一（文件ID去重）
+        # [FIX-20261227-C6] 加 dst 维度：原来不含目标群，换新目标群时老群的成功指纹会把
+        # 整批文件误判成"已转过"，新群一条都收不到。历史行按所属 cfg 的 dst_chat_id 回填。
         conn.execute("""CREATE TABLE IF NOT EXISTS promote_dup (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             cfg_id INTEGER NOT NULL,
             src_chat_id INTEGER NOT NULL,
+            dst_chat_id INTEGER DEFAULT 0,
             doc_id INTEGER NOT NULL,
             created_at TEXT
         )""")
-        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_dup_key ON promote_dup(cfg_id, src_chat_id, doc_id)")
+        _dcols = {r["name"] for r in conn.execute("PRAGMA table_info(promote_dup)")}
+        if "dst_chat_id" not in _dcols:
+            conn.execute("ALTER TABLE promote_dup ADD COLUMN dst_chat_id INTEGER DEFAULT 0")
+            try:
+                conn.execute("""UPDATE promote_dup SET dst_chat_id=COALESCE(
+                    (SELECT c.dst_chat_id FROM promote_configs c WHERE c.id=promote_dup.cfg_id), 0)
+                    WHERE dst_chat_id IS NULL OR dst_chat_id=0""")
+            except Exception:
+                pass
+        conn.execute("DROP INDEX IF EXISTS idx_dup_key")
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_dup_key_dst ON promote_dup(cfg_id, src_chat_id, dst_chat_id, doc_id)")
         tcols = {r["name"] for r in conn.execute("PRAGMA table_info(promote_tasks)")}
         if "send_by" not in tcols:
             conn.execute("ALTER TABLE promote_tasks ADD COLUMN send_by TEXT DEFAULT 'user'")
@@ -457,6 +473,31 @@ def update_task_progress(tid, **kw):
             vals = list(kw.values()) + [_now()]
             conn.execute("UPDATE promote_tasks SET %s WHERE id=?" % sets, vals + [tid])
             conn.commit()
+    finally:
+        conn.close()
+
+
+def append_task_error(tid, line, max_lines=20):
+    """[FIX-20261228-S1] 往任务的「错误」栏追加一行问题（有几条放几条，一行一条）。
+
+    只写 error 列，**不动 updated_at**：看门狗靠 updated_at 计时，
+    写错误明细如果顺带刷新时间戳，会把自己的计时清零、第二级判死永远等不到。
+    """
+    line = (line or "").strip()
+    if not line:
+        return
+    init_db()
+    conn = _conn()
+    try:
+        row = conn.execute("SELECT error FROM promote_tasks WHERE id=?", (tid,)).fetchone()
+        old = (row[0] if row and row[0] else "") or ""
+        lines = [x for x in old.split("\n") if x.strip()]
+        if line in lines:
+            return
+        lines.append(line)
+        lines = lines[-max_lines:]
+        conn.execute("UPDATE promote_tasks SET error=? WHERE id=?", ("\n".join(lines), tid))
+        conn.commit()
     finally:
         conn.close()
 
@@ -729,7 +770,12 @@ def set_config_state(cfg_id, enabled):
 
 def reset_interrupted_tasks():
     """启动恢复：把 status=1（执行中）的残留任务重置为 status=0（保留 processed 进度），
-    使其可被 process_promote 重新领取并从断点续跑。返回重置的任务数。"""
+    使其可被 process_promote 重新领取并从断点续跑。返回重置的任务数。
+
+    [FIX-20261228-S1] 顺带复位"被看门狗误判卡死"的 status=3（error 里有旧版判定文案），
+    否则改版前留下的那条任务重启后永远停在「失败」，不会续跑。其它真异常（MTProto 未就绪、
+    扫描失败等）不动，需用户手动重试。
+    """
     init_db()
     conn = _conn()
     try:
@@ -741,6 +787,16 @@ def reset_interrupted_tasks():
         )
         conn.commit()
         n = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
+        try:
+            cur2 = conn.execute(
+                "UPDATE promote_tasks SET status=0, result='已恢复，等待续跑', updated_at=? "
+                "WHERE status=3 AND (error LIKE '%判定任务卡死%' OR error LIKE '%判定异常终止%')",
+                (_now(),),
+            )
+            conn.commit()
+            n += cur2.rowcount if cur2.rowcount and cur2.rowcount > 0 else 0
+        except Exception:
+            pass
         return n
     finally:
         conn.close()
@@ -748,32 +804,40 @@ def reset_interrupted_tasks():
 
 # ===================== 跳过重复（文件ID去重） =====================
 
-def is_dup(cfg_id, src_chat_id, doc_id):
-    """判断某文件是否已转发过（文件ID去重）。"""
+def is_dup(cfg_id, src_chat_id, doc_id, dst_chat_id=None):
+    """判断某文件是否已转发过（文件ID去重）。
+    [FIX-20261227-C6] 带 dst_chat_id 时只认"已发到该目标群"的记录；
+    dst_chat_id=None 时退回旧语义（不限目标群），仅供未改造的调用点兼容。"""
     if not doc_id:
         return False
     init_db()
     conn = _conn()
     try:
-        r = conn.execute(
-            "SELECT 1 FROM promote_dup WHERE cfg_id=? AND src_chat_id=? AND doc_id=? LIMIT 1",
-            (cfg_id, src_chat_id, int(doc_id)),
-        ).fetchone()
+        if dst_chat_id is None:
+            r = conn.execute(
+                "SELECT 1 FROM promote_dup WHERE cfg_id=? AND src_chat_id=? AND doc_id=? LIMIT 1",
+                (cfg_id, src_chat_id, int(doc_id)),
+            ).fetchone()
+        else:
+            r = conn.execute(
+                "SELECT 1 FROM promote_dup WHERE cfg_id=? AND src_chat_id=? AND dst_chat_id=? AND doc_id=? LIMIT 1",
+                (cfg_id, src_chat_id, int(dst_chat_id or 0), int(doc_id)),
+            ).fetchone()
         return r is not None
     finally:
         conn.close()
 
 
-def mark_dup(cfg_id, src_chat_id, doc_id):
-    """记录某文件已转发（幂等，唯一键防重）。"""
+def mark_dup(cfg_id, src_chat_id, doc_id, dst_chat_id=0):
+    """记录某文件已转发到某目标群（幂等，唯一键防重）。"""
     if not doc_id:
         return
     init_db()
     conn = _conn()
     try:
         conn.execute(
-            "INSERT OR IGNORE INTO promote_dup (cfg_id, src_chat_id, doc_id, created_at) VALUES (?,?,?,?)",
-            (cfg_id, src_chat_id, int(doc_id), _now()),
+            "INSERT OR IGNORE INTO promote_dup (cfg_id, src_chat_id, dst_chat_id, doc_id, created_at) VALUES (?,?,?,?,?)",
+            (cfg_id, src_chat_id, int(dst_chat_id or 0), int(doc_id), _now()),
         )
         conn.commit()
     finally:
@@ -789,6 +853,40 @@ def set_last_scan(cfg_id, msg_id):
         conn.execute("UPDATE promote_configs SET last_scan=?, updated_at=? WHERE id=?",
                      (int(msg_id or 0), _now(), cfg_id))
         conn.commit()
+    finally:
+        conn.close()
+
+
+def set_scan_offset(cfg_id, msg_id):
+    """[FIX-20261227-C3] 续扫游标（旧端）：记录该规则已扫到的最旧来源 msg_id。
+    下次任务用这个 id 作为 iter_messages 的 offset_id 继续往更旧的方向扫，
+    不再每次都从最新（limit 窗口顶部）重扫一遍。"""
+    init_db()
+    conn = _conn()
+    try:
+        conn.execute("UPDATE promote_configs SET scan_offset_id=?, updated_at=? WHERE id=?",
+                     (int(msg_id or 0), _now(), cfg_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_sent_src_ids(src_chat_id, dst_chat_id=None):
+    """[FIX-20261227-C5] 该来源会话「历史上已成功转发过」的 src_msg_id 集合（跨任务复用）。
+    [FIX-20261227-C6] 必须带 dst_chat_id：原来只按来源会话查，换新目标群时会把
+    "已发到老群"误当成"已发到新群"，新群永久收不到这批消息。"""
+    init_db()
+    conn = _conn()
+    try:
+        if dst_chat_id is None:
+            rows = conn.execute(
+                "SELECT DISTINCT src_msg_id FROM promote_sends WHERE src_chat_id=? AND src_msg_id>0",
+                (int(src_chat_id),)).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT DISTINCT src_msg_id FROM promote_sends WHERE src_chat_id=? AND dst_chat_id=? AND src_msg_id>0",
+                (int(src_chat_id), int(dst_chat_id))).fetchall()
+        return {int(r["src_msg_id"]) for r in rows if r["src_msg_id"]}
     finally:
         conn.close()
 
@@ -811,6 +909,95 @@ def _init_dst_tables(conn):
         indexed INTEGER DEFAULT 0,
         updated_ts INTEGER DEFAULT 0
     )""")
+
+
+def _init_scan_snapshot_table(conn):
+    """[FIX-20261227-S1] 扫描快照表：把"扫一次得到的清单"落库复用。
+    原来续扫游标一旦因 failed/停止而不推进（scan_offset_id 恒为 0），每次任务启动、
+    每次重启容器都 offset_id=0 从最新往旧全量重扫 26,213 条（单次 5~6 分钟，页面只有"准备中"）。"""
+    conn.execute("""CREATE TABLE IF NOT EXISTS promote_scan_snapshot (
+        cfg_id INTEGER PRIMARY KEY,
+        src_chat_id INTEGER NOT NULL,
+        filters TEXT DEFAULT 'all',
+        total INTEGER DEFAULT 0,
+        msg_ids TEXT DEFAULT '',
+        new_cursor INTEGER DEFAULT 0,
+        old_cursor INTEGER DEFAULT 0,
+        created_at TEXT,
+        updated_at TEXT
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_snap_src ON promote_scan_snapshot(src_chat_id)")
+
+
+def save_scan_snapshot(cfg_id, src_chat_id, filters, msg_ids, total=0, new_cursor=0, old_cursor=0):
+    """落库扫描清单（同一 cfg 只保留一份，最后写的为准）。返回存进去的条数。"""
+    if not cfg_id or not src_chat_id:
+        return 0
+    init_db()
+    conn = _conn()
+    try:
+        _init_scan_snapshot_table(conn)
+        mids = ",".join(str(int(x)) for x in (msg_ids or []) if x)
+        now = _now()
+        conn.execute(
+            "INSERT INTO promote_scan_snapshot "
+            "(cfg_id, src_chat_id, filters, total, msg_ids, new_cursor, old_cursor, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?) "
+            "ON CONFLICT(cfg_id) DO UPDATE SET src_chat_id=excluded.src_chat_id, filters=excluded.filters, "
+            "total=excluded.total, msg_ids=excluded.msg_ids, new_cursor=excluded.new_cursor, "
+            "old_cursor=excluded.old_cursor, updated_at=excluded.updated_at",
+            (int(cfg_id), int(src_chat_id), str(filters or "all"), int(total or 0), mids,
+             int(new_cursor or 0), int(old_cursor or 0), now, now),
+        )
+        conn.commit()
+        return len(mids.split(",")) if mids else 0
+    finally:
+        conn.close()
+
+
+def get_scan_snapshot(cfg_id, src_chat_id=None, filters=None):
+    """读扫描快照。来源群或筛选条件变了则视为作废（返回 None，需要重新扫一次）。"""
+    if not cfg_id:
+        return None
+    init_db()
+    conn = _conn()
+    try:
+        _init_scan_snapshot_table(conn)
+        row = conn.execute("SELECT * FROM promote_scan_snapshot WHERE cfg_id=?", (int(cfg_id),)).fetchone()
+        if not row:
+            return None
+        d = dict(row)
+        if src_chat_id and int(d.get("src_chat_id") or 0) != int(src_chat_id):
+            return None
+        if filters and str(d.get("filters") or "all") != str(filters):
+            return None
+        mids = [int(x) for x in str(d.get("msg_ids") or "").split(",") if x.strip().isdigit()]
+        return {
+            "cfg_id": d["cfg_id"],
+            "src_chat_id": d.get("src_chat_id"),
+            "filters": d.get("filters") or "all",
+            "total": int(d.get("total") or 0),
+            "msg_ids": mids,
+            "new_cursor": int(d.get("new_cursor") or 0),
+            "old_cursor": int(d.get("old_cursor") or 0),
+            "updated_at": d.get("updated_at"),
+        }
+    finally:
+        conn.close()
+
+
+def clear_scan_snapshot(cfg_id):
+    """清掉快照（用户要求"重扫历史"时才用）。"""
+    if not cfg_id:
+        return
+    init_db()
+    conn = _conn()
+    try:
+        _init_scan_snapshot_table(conn)
+        conn.execute("DELETE FROM promote_scan_snapshot WHERE cfg_id=?", (int(cfg_id),))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def index_dst_files(dst_chat_id, rows):

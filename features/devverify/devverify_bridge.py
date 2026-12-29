@@ -186,6 +186,64 @@ async def process_request(manager, req_type, params):
             result.append(item)
         return {"chat_id": chat_id, "count": len(result), "messages": result}
 
+
+    elif req_type == "media_scan":
+        # [ADD-20261227-R1] 只读诊断：扫聊天媒体，返回 msg_id / doc_id / size（不发送、不改库）
+        chat_id = int(params.get("chat_id"))
+        limit = int(params.get("limit", 2000))
+        want = int(params.get("files", 100))
+        oldest = bool(params.get("oldest"))
+        ids_raw = str(params.get("ids") or "").strip()
+        out = []
+        scanned = 0
+
+        def _pack(m):
+            # [ADD-20261227-R2] 追加出处(fwd_from)字段，只读诊断
+            if not m:
+                return None
+            fwd = getattr(m, "fwd_from", None)
+            fid = getattr(fwd, "from_id", None)
+            fname = getattr(fwd, "from_name", None)
+            fdate = getattr(fwd, "date", None)
+            fpid = None
+            try:
+                if fid is not None:
+                    from telethon import utils as _tu
+                    fpid = _tu.get_peer_id(fid)
+            except Exception:
+                fpid = None
+            base = {"msg_id": m.id, "fwd_id": fpid, "fwd_name": fname,
+                    "fwd_date": str(fdate) if fdate else ""}
+            if getattr(m, "media", None) is None:
+                return dict(base, doc_id=0, size=0, mime="none", date=str(m.date))
+            doc = getattr(m.media, "document", None)
+            ph = getattr(m.media, "photo", None)
+            if doc is not None:
+                return dict(base, doc_id=doc.id, size=getattr(doc, "size", 0),
+                            mime=getattr(doc, "mime_type", "") or "", date=str(m.date))
+            if ph is not None:
+                return dict(base, doc_id=ph.id, size=0, mime="photo", date=str(m.date))
+            return dict(base, doc_id=0, size=0, mime="other", date=str(m.date))
+
+        if ids_raw:
+            wids = [int(x) for x in ids_raw.split(",") if x.strip().isdigit()]
+            msgs = await client.get_messages(chat_id, ids=wids)
+            for m in (msgs if isinstance(msgs, list) else [msgs]):
+                scanned += 1
+                p = _pack(m)
+                if p:
+                    out.append(p)
+        else:
+            async for m in client.iter_messages(chat_id, limit=limit, offset_id=0, reverse=oldest):
+                scanned += 1
+                p = _pack(m)
+                if p:
+                    out.append(p)
+                    if len(out) >= want:
+                        break
+        return {"chat_id": chat_id, "scanned": scanned, "count": len(out), "oldest": oldest,
+                "files": out}
+
     elif req_type == "chat_members":
         chat_id = int(params.get("chat_id"))
         entity = await client_ops.get_entity(client, chat_id)
@@ -270,10 +328,30 @@ async def process_request(manager, req_type, params):
             except Exception as e:
                 logger.warning("获取用户 %s 失败: %s", u, e)
 
+        if kind == "megagroup":
+            # [FIX-20261227-C7] 一步创建超级群（megagroup=True），chat_id 转 -100xxx 形态
+            from telethon.tl.functions.channels import CreateChannelRequest, EditAdminRequest
+            from telethon.tl.types import ChatAdminRights
+            res = await client_ops.invoke(client, CreateChannelRequest(
+                title=title, about=params.get("about", ""), megagroup=True))
+            raw_id = res.chats[0].id
+            chat_id = int("-100" + str(raw_id))
+            bot_added = False
+            try:
+                bot_username = manager.config.get("BOT_USERNAME", "")
+                bot_entity = await client_ops.get_entity(client, f"@{bot_username}")
+                rights = ChatAdminRights(post_messages=True, invite_users=True, pin_messages=True)
+                await client_ops.invoke(client, EditAdminRequest(
+                    channel=res.chats[0], user_id=bot_entity, admin_rights=rights, rank="bot"))
+                bot_added = True
+            except Exception as e:
+                logger.warning("设 bot 为超级群管理员失败: %s", e)
+            return {"chat_id": chat_id, "title": title, "bot_added": bot_added, "kind": "megagroup"}
+
         if kind == "channel":
             # ===== 创建真频道（megagroup=False）=====
             from telethon.tl.functions.channels import CreateChannelRequest, EditAdminRequest
-            from telethon.tl.types import ChannelAdminRights
+            from telethon.tl.types import ChatAdminRights
             res = await client_ops.invoke(client, CreateChannelRequest(
                 title=title, about=params.get("about", ""), megagroup=False))
             chat_id = None
@@ -284,10 +362,10 @@ async def process_request(manager, req_type, params):
                 try:
                     bot_username = manager.config.get("BOT_USERNAME", "")
                     bot_entity = await client_ops.get_entity(client, f"@{bot_username}")
-                    rights = ChannelAdminRights(
-                        post=True, edit_messages=False, delete_messages=False,
+                    rights = ChatAdminRights(
+                        post_messages=True, edit_messages=False, delete_messages=False,
                         invite_users=False, change_info=False, pin_messages=False,
-                        manage_call=False, add_admins=False, anonymous=False, manage_video=False)
+                        manage_call=False, add_admins=False, anonymous=False)
                     await client_ops.invoke(client, EditAdminRequest(
                         channel=chat_id, user_id=bot_entity, admin_rights=rights, rank="bot"))
                     bot_added = True
@@ -337,6 +415,18 @@ async def process_request(manager, req_type, params):
             except Exception as e:
                 logger.warning("拉 bot 入群失败: %s", e)
         return {"chat_id": chat_id, "title": title, "bot_added": bot_added}
+
+    elif req_type == "upgrade_group":
+        # [FIX-20261227-C8] 普通群升级为超级群，返回 -100xxx 形态新 id
+        from telethon.tl.functions.messages import MigrateChatRequest
+        cid = int(params.get("chat_id"))
+        res = await client_ops.invoke(client, MigrateChatRequest(chat_id=cid))
+        new_id = None
+        for ch in getattr(res, "chats", []):
+            if getattr(ch, "megagroup", False):
+                new_id = int("-100" + str(ch.id))
+                break
+        return {"old_chat_id": cid, "new_chat_id": new_id}
 
     elif req_type == "send_message":
         chat_id = int(params.get("chat_id"))
@@ -431,11 +521,11 @@ async def process_request(manager, req_type, params):
         if etype is not None and bool(etype):
             # 超级群 / 频道 → channels.EditAdminRequest（含发稿权限 post=True）
             from telethon.tl.functions.channels import EditAdminRequest
-            from telethon.tl.types import ChannelAdminRights
-            rights = ChannelAdminRights(
-                post=True, edit_messages=True, delete_messages=True,
+            from telethon.tl.types import ChatAdminRights
+            rights = ChatAdminRights(
+                post_messages=True, edit_messages=True, delete_messages=True,
                 invite_users=True, change_info=True, pin_messages=True,
-                manage_call=False, add_admins=False, anonymous=False, manage_video=False)
+                manage_call=False, add_admins=False, anonymous=False)
             await client_ops.invoke(client, EditAdminRequest(channel=entity, user_id=bot_entity, admin_rights=rights, rank="bot"))
             return {"ok": True, "chat_id": chat_id, "admin": True, "type": "channel/supergroup"}
         # 普通群 → messages.EditChatAdminRequest
