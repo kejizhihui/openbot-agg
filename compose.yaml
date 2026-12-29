@@ -9,7 +9,7 @@
 
 services:
   bot:
-    image: kejizhihui/openbot-bot:beta.2.34
+    image: kejizhihui/openbot-bot:beta.2.38
     container_name: openbot-bot
     restart: unless-stopped
     networks:
