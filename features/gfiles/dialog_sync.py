@@ -32,9 +32,7 @@ if "_sync_lock" not in globals():
 SYNC_TIMEOUT = int(os.getenv("DIALOG_SYNC_TIMEOUT", "300"))
 
 # 默认刷新间隔（分钟），.env 可覆盖
-DEFAULT_REFRESH_MIN = 30
-
-# Telegram 实体类型 → 中文显示名
+DEFAULT_REFRESH_MIN = int(os.getenv("DIALOGS_REFRESH_MIN", "30"))
 _TYPE_MAP = {
     "Channel": "频道",
     "Chat": "群",
@@ -232,3 +230,17 @@ def register_dialog_sync(manager):
         logger.info(f"🗓️ 对话列表自动同步已挂载：首次 30 秒后，之后每 {interval_min} 分钟刷新")
     except Exception as e:
         logger.error(f"❌ 对话列表定时同步挂载失败: {e}")
+
+
+# ---- 配置热更新（保存后由 core.config_runtime 调用）----
+def _refresh_from_env():
+    """重算本模块的模块级常量（保存配置后由 core.config_runtime 调用）"""
+    global SYNC_TIMEOUT, DEFAULT_REFRESH_MIN
+    SYNC_TIMEOUT = int(os.getenv("DIALOG_SYNC_TIMEOUT", "300"))
+    DEFAULT_REFRESH_MIN = int(os.getenv("DIALOGS_REFRESH_MIN", "30"))
+
+try:
+    from core.config_runtime import register_refresher as _reg_cfg_rt
+    _reg_cfg_rt(_refresh_from_env)
+except Exception:  # pragma: no cover
+    pass

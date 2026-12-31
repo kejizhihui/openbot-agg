@@ -94,25 +94,22 @@
     <div class="logo">&lt;/&gt;</div>
     <div class="ttl">
       <h1>OpenBot 代码文件总览</h1>
-      <p>app 目录实测统计 · 2026-12-14 · 镜像 beta.2.21</p>
+      <p>app 目录实测统计 · 2026-12-31 13:17 · 镜像 beta.2.42</p>
     </div>
   </header>
 
   <div class="sw"><a href="/cmds">← 命令手册</a><span class="on">代码结构</span><a href="/cmds/code2">代码明细 →</a></div>
 
   <div class="stats">
-    <div class="stat"><b>96</b>个 Python 文件</div>
-    <div class="stat"><b>26,364</b>行代码</div>
-    <div class="stat"><b>1.15</b>MB</div>
+    <div class="stat"><b>103</b>个 Python 文件</div>
+    <div class="stat"><b>30,581</b>行代码</div>
+    <div class="stat"><b>2.51</b>MB</div>
     <div class="stat"><b>14</b>个插件</div>
-    <div class="stat"><b>35</b>条命令入口</div>
+    <div class="stat"><b>34</b>条命令入口</div>
     <div class="stat"><b>7777</b>Web 端口</div>
   </div>
 
-  <p style="margin:10px 2px 0;color:#8b98a5;font-size:13px;line-height:1.65">
-    口径：本页只数 .py 源码，不含 tmp_plugins 里的挂载插件。要连网页、文档、临时插件一起看，去
-    <a href="/cmds/code2" style="color:#2AABEE;text-decoration:none">代码明细</a>（138 文件 / 92 个 py / 24,695 行）。
-  </p>
+  <p style="margin:10px 2px 0;color:#8b98a5;font-size:13px;line-height:1.65">口径：本页只数 .py 源码，不含 tmp_plugins 里的挂载插件。要连网页、文档、临时插件一起看，去 <a href="/cmds/code2" style="color:#2AABEE;text-decoration:none">代码明细</a>（161 文件 / 103 个 py / 30,581 行）。</p>
 
   <nav>
     <div class="nav">
@@ -138,39 +135,36 @@
     <div class="sec-h"><h2>目录结构</h2><span class="desc">代码只有一份，就在 我的知识库\OpenBot\项目文件\bot\app</span></div>
     <div class="tree">
       <b>app/</b><br>
-      ├── <b>main.py</b> <s>6 行 · 入口</s><br>
-      ├── <b>bootstrap/</b> <s>3 文件 / 245 行</s><br>
-      │　　├── launcher.py <s>启动装配 + 重置标记执行</s><br>
-      │　　└── web_server.py <s>起 FastAPI</s><br>
-      ├── <b>core/</b> <s>29 文件 / 7,995 行</s><br>
-      │　　├── client_manager.py <s>670</s>　├── command_registry.py <s>344</s><br>
-      │　　├── download_engine.py <s>1,041</s>　├── media_scanner.py <s>667</s><br>
-      │　　├── database.py <s>668</s>　　├── web_bridge.py <s>980</s><br>
-      │　　└── <s>……共 29 个引擎文件</s><br>
-      ├── <b>features/</b> <s>61 文件 / 18,099 行 · 14 插件</s><br>
-      │　　├── gfiles/ <i>6,525 行</i> <s>推广引擎 + 4 网页</s><br>
-      │　　├── devverify/ <i>5,660 行</i> <s>AI 工具链</s><br>
-      │　　├── gm/ <i>1,939 行</i>　├── downloader/ <i>992 行</i><br>
-      │　　└── <s>admin / basic / autopost / task_mgr / help_center / mtproto / plugin_mgr / tunnel / commands_manual / health</s><br>
-      ├── <b>shared/</b> <s>运行时目录（隧道地址等，不进镜像）</s><br>
-      ├── <b>Dockerfile</b> <s>BASE=py311-r1</s>　├── <b>requirements.txt</b> <s>679 B</s><br>
-      └── <b>feed_box / ai_memory / tmp_plugins</b> <s>挂载卷，随数据走不随镜像</s>
+      ├── <b>main.py</b> <s>7 行 · 入口</s><br>
+      ├── <b>bootstrap/</b> <s>3 文件 / 335 行</s><br>
+      ├── <b>core/</b> <s>33 文件 / 9,472 行 · 按 7 类分组</s><br>
+      │　　├── download_engine.py <s>1,510</s>　├── web_bridge.py <s>997</s><br>
+      │　　└── <s>……共 33 个引擎文件</s><br>
+      ├── <b>features/</b> <s>108 文件 / 20,767 行 · 14 插件</s><br>
+      │　　├── gfiles/ <i>7,767 行</i> <s>推广引擎 + 网页</s><br>
+      │　　├── devverify/ <i>5,778 行</i> <s>AI 工具链</s><br>
+      │　　├── gm/ <i>1,949 行</i>　├── downloader/ <i>1,021 行</i><br>
+      │　　└── <s>admin / assets / basic / commands_manual / health / help_center / mtproto / plugin_mgr / settings / task_mgr</s><br>
+      ├── <b>tmp_plugins/</b> <s>挂载卷 · 3 个临时插件（autopost / tunnel / zztest）</s><br>
+      ├── <b>Dockerfile</b> <s>BASE=py311-r1</s>　├── <b>requirements.txt</b> <s>2.7 KB</s><br>
+      └── <b>feed_box / ai_memory</b> <s>挂载卷，随数据走不随镜像</s>
     </div>
   </div>
 
   <!-- ===== core ===== -->
   <div class="sec" id="core">
-    <div class="sec-h"><h2>core 29 个引擎文件</h2><span class="desc">跟业务无关的基础设施，改一处影响全局，动之前先想清楚</span></div>
+    <div class="sec-h"><h2>core 33 个引擎文件</h2><span class="desc">跟业务无关的基础设施，改一处影响全局，动之前先想清楚</span></div>
     <table data-list>
       <thead><tr><th style="width:150px">分组</th><th>文件 · 行数</th><th style="width:90px">合计</th></tr></thead>
       <tbody>
-        <tr><td><span>客户端 / 命令分发</span></td><td><code>client_manager.py</code> <span class="num">670</span> · <code>command_registry.py</code> <span class="num">344</span> · <code>client_ops.py</code> <span class="num">122</span> · <code>client_gate.py</code> <span class="num">111</span></td><td><span class="num">1,247</span></td></tr>
-        <tr><td><span>下载引擎</span></td><td><code>download_engine.py</code> <span class="num">1,041</span> · <code>media_scanner.py</code> <span class="num">667</span> · <code>download_runner.py</code> <span class="num">425</span> · <code>watch_monitor.py</code> <span class="num">287</span> · <code>media_cache.py</code> <span class="num">279</span> · <code>proxy_manager.py</code> <span class="num">250</span> · <code>mtproto_client.py</code> <span class="num">160</span></td><td><span class="num">3,109</span></td></tr>
-        <tr><td><span>Web 层</span></td><td><code>web_bridge.py</code> <span class="num">980</span> · <code>web_server.py</code> <span class="num">112</span></td><td><span class="num">1,092</span></td></tr>
-        <tr><td><span>数据</span></td><td><code>database.py</code> <span class="num">668</span> · <code>reconcile.py</code> <span class="num">135</span> · <code>atomic_io.py</code> <span class="num">54</span></td><td><span class="num">857</span></td></tr>
-        <tr><td><span>权限 / 配置 / 插件</span></td><td><code>plugin_scanner.py</code> <span class="num">423</span> · <code>permission.py</code> <span class="num">268</span> · <code>config_manager.py</code> <span class="num">149</span> · <code>reload_registry.py</code> <span class="num">144</span> · <code>validator.py</code> <span class="num">63</span></td><td><span class="num">1,047</span></td></tr>
-        <tr><td><span>重置 / 运维</span></td><td><code>reset_worker.py</code> <span class="num">145</span> · <code>health_probe.py</code> <span class="num">84</span></td><td><span class="num">229</span></td></tr>
-        <tr><td><span>基础工具</span></td><td><code>logger.py</code> <span class="num">109</span> · <code>utils.py</code> <span class="num">100</span> · <code>context.py</code> <span class="num">72</span> · <code>singleton.py</code> <span class="num">71</span> · <code>task_yield.py</code> <span class="num">58</span> · <code>__init__.py</code> <span class="num">4</span></td><td><span class="num">414</span></td></tr>
+        <tr><td><span>客户端 / 命令分发</span></td><td><code>client_gate.py</code> <span class="num">112</span> · <code>client_manager.py</code> <span class="num">671</span> · <code>client_ops.py</code> <span class="num">123</span> · <code>command_registry.py</code> <span class="num">364</span></td><td><span class="num">1,270</span></td></tr>
+        <tr><td><span>下载引擎</span></td><td><code>download_engine.py</code> <span class="num">1,510</span> · <code>download_runner.py</code> <span class="num">427</span> · <code>media_cache.py</code> <span class="num">280</span> · <code>media_scanner.py</code> <span class="num">668</span> · <code>mtproto_client.py</code> <span class="num">218</span> · <code>proxy_manager.py</code> <span class="num">26</span> · <code>watch_monitor.py</code> <span class="num">288</span></td><td><span class="num">3,417</span></td></tr>
+        <tr><td><span>Web 层</span></td><td><code>web_bridge.py</code> <span class="num">997</span> · <code>web_server.py</code> <span class="num">147</span></td><td><span class="num">1,144</span></td></tr>
+        <tr><td><span>数据</span></td><td><code>atomic_io.py</code> <span class="num">55</span> · <code>database.py</code> <span class="num">750</span> · <code>reconcile.py</code> <span class="num">136</span></td><td><span class="num">941</span></td></tr>
+        <tr><td><span>权限 / 配置 / 插件</span></td><td><code>config_manager.py</code> <span class="num">87</span> · <code>permission.py</code> <span class="num">269</span> · <code>plugin_scanner.py</code> <span class="num">520</span> · <code>reload_registry.py</code> <span class="num">145</span> · <code>validator.py</code> <span class="num">84</span></td><td><span class="num">1,105</span></td></tr>
+        <tr><td><span>重置 / 运维</span></td><td><code>health_probe.py</code> <span class="num">85</span> · <code>reset_worker.py</code> <span class="num">146</span></td><td><span class="num">231</span></td></tr>
+        <tr><td><span>基础工具</span></td><td><code>__init__.py</code> <span class="num">4</span> · <code>context.py</code> <span class="num">87</span> · <code>logger.py</code> <span class="num">109</span> · <code>singleton.py</code> <span class="num">72</span> · <code>task_yield.py</code> <span class="num">59</span> · <code>utils.py</code> <span class="num">101</span></td><td><span class="num">432</span></td></tr>
+        <tr><td><span>其它</span></td><td><code>config_runtime.py</code> <span class="num">54</span> · <code>config_store.py</code> <span class="num">316</span> · <code>flood_guard.py</code> <span class="num">523</span> · <code>runtime_state.py</code> <span class="num">39</span></td><td><span class="num">932</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -181,20 +175,20 @@
     <table data-list>
       <thead><tr><th style="width:130px">插件</th><th style="width:70px">文件</th><th style="width:80px">行数</th><th>命令入口</th><th style="width:230px">自带网页 / 备注</th></tr></thead>
       <tbody>
-        <tr><td><span class="tag">gfiles</span></td><td><span class="num">16</span></td><td><span class="num">6,525</span></td><td><span class="cmd">/sc</span></td><td><span class="grp">files / download / promote / auto_promote 四页；推广引擎 1,390 行</span></td></tr>
-        <tr><td><span class="tag">devverify</span></td><td><span class="num">18</span></td><td><span class="num">5,660</span></td><td><span class="cmd">/ai</span><span class="cmd">/aimodel</span><span class="cmd">/aimodels</span></td><td><span class="grp">豆包 AI 桥接，ai_tools.py 2,375 行，全库最大</span></td></tr>
-        <tr><td><span class="tag">gm</span></td><td><span class="num">5</span></td><td><span class="num">1,939</span></td><td><span class="cmd">/gm</span><span class="cmd">/groupinfo</span><span class="cmd">/ban</span><span class="cmd">/unban</span><span class="cmd">/delall</span><span class="cmd">/delall_stop</span><span class="cmd">/dedup</span></td><td><span class="grp">gm.html，另含 /gm status|on|off|mode 子用法</span></td></tr>
-        <tr><td><span class="tag">downloader</span></td><td><span class="num">3</span></td><td><span class="num">992</span></td><td><span class="cmd">/dl</span></td><td><span class="grp">mt_downloader.py 738 行；video / photo 作为类型词跟在 /dl 后面</span></td></tr>
-        <tr><td><span class="tag">admin</span></td><td><span class="num">3</span></td><td><span class="num">639</span></td><td><span class="cmd">/admins</span><span class="cmd">/add_admin</span><span class="cmd">/remove_admin</span><span class="cmd">/czbot</span><span class="cmd">/cancel</span></td><td><span class="grp">admin.html 20.4 KB</span></td></tr>
-        <tr><td><span class="tag">autopost</span></td><td><span class="num">1</span></td><td><span class="num">286</span></td><td><span class="cmd">/setgroup</span></td><td><span class="grp">私聊投稿监听仍注释禁用</span></td></tr>
-        <tr><td><span class="tag">task_mgr</span></td><td><span class="num">2</span></td><td><span class="num">269</span></td><td><span class="cmd">/dls</span><span class="cmd">/dl_stop</span><span class="cmd">/dl_continue</span><span class="cmd">/dl_no</span><span class="cmd">/dl_clear</span></td><td><span class="grp">纯命令，无网页</span></td></tr>
-        <tr><td><span class="tag">tunnel</span></td><td><span class="num">1</span></td><td><span class="num">235</span></td><td><span class="cmd">/clweb</span></td><td><span class="grp">公网入口查询 + /clweb cz 重置</span></td></tr>
-        <tr><td><span class="tag">help_center</span></td><td><span class="num">2</span></td><td><span class="num">226</span></td><td><span class="cmd">/help</span></td><td><span class="grp">扫各插件 help.txt，含 /help plugins</span></td></tr>
-        <tr><td><span class="tag">plugin_mgr</span></td><td><span class="num">2</span></td><td><span class="num">331</span></td><td><span class="cmd">/add_plugin</span><span class="cmd">/del_plugin</span><span class="cmd">/reload</span><span class="cmd">/reload_plugins</span></td><td><span class="grp">原 /plugins 已并入 /help plugins</span></td></tr>
-        <tr><td><span class="tag">basic</span></td><td><span class="num">2</span></td><td><span class="num">147</span></td><td><span class="cmd">/start</span><span class="cmd">/ping</span><span class="cmd">/id</span></td><td><span class="grp">（/status、/ceshi 已删：状态看 /health，活活用 /ping）</span></td></tr>
-        <tr><td><span class="tag">health</span></td><td><span class="num">1</span></td><td><span class="num">498</span></td><td><span class="cmd">/health</span></td><td><span class="grp">项目体检，2026-12-14 从 tmp_plugins 转正进镜像</span></td></tr>
-        <tr><td><span class="tag">mtproto</span></td><td><span class="num">2</span></td><td><span class="num">206</span></td><td><span class="cmd">/mtlogin</span></td><td><span class="grp">登录成功后自动预热对话列表</span></td></tr>
-        <tr><td><span class="tag">commands_manual</span></td><td><span class="num">3</span></td><td><span class="num">146</span></td><td><span class="cmd">/cmds</span></td><td><span class="grp">7 本手册页 + 6 张截图</span></td></tr>
+        <tr><td><span class="tag">admin</span></td><td><span class="num">3</span></td><td><span class="num">699</span></td><td><span class="cmd">/czbot</span><span class="cmd">/cancel</span></td><td><span class="grp">网页：admin.html</span></td></tr>
+        <tr><td><span class="tag">assets</span></td><td><span class="num">3</span></td><td><span class="num">496</span></td><td><span class="cmd">/assets</span></td><td><span class="grp">网页：assets.html</span></td></tr>
+        <tr><td><span class="tag">basic</span></td><td><span class="num">2</span></td><td><span class="num">148</span></td><td><span class="cmd">/start</span><span class="cmd">/ping</span><span class="cmd">/id</span></td><td><span class="grp">纯命令，无网页</span></td></tr>
+        <tr><td><span class="tag">commands_manual</span></td><td><span class="num">3</span></td><td><span class="num">149</span></td><td><span class="cmd">/cmds</span></td><td><span class="grp">网页：code.html / code2.html / commands.html / deploy.html / dev.html</span></td></tr>
+        <tr><td><span class="tag">devverify</span></td><td><span class="num">18</span></td><td><span class="num">5,778</span></td><td><span class="cmd">/zztime</span><span class="cmd">/hello</span><span class="cmd">/cmd</span><span class="cmd">/ai</span><span class="cmd">/aimodels</span><span class="cmd">/aimodel</span></td><td><span class="grp">纯命令，无网页</span></td></tr>
+        <tr><td><span class="tag">downloader</span></td><td><span class="num">3</span></td><td><span class="num">1,021</span></td><td><span class="cmd">/dl</span></td><td><span class="grp">纯命令，无网页</span></td></tr>
+        <tr><td><span class="tag">gfiles</span></td><td><span class="num">15</span></td><td><span class="num">7,767</span></td><td><span class="grp">—</span></td><td><span class="grp">网页：auto_promote.html / download.html / files.html / index.html / nav.html</span></td></tr>
+        <tr><td><span class="tag">gm</span></td><td><span class="num">5</span></td><td><span class="num">1,949</span></td><td><span class="cmd">/dedup</span><span class="cmd">/groupinfo</span><span class="cmd">/ban</span><span class="cmd">/unban</span><span class="cmd">/delall</span><span class="cmd">/delall_stop</span><span class="cmd">/gm</span></td><td><span class="grp">网页：gm.html</span></td></tr>
+        <tr><td><span class="tag">health</span></td><td><span class="num">1</span></td><td><span class="num">503</span></td><td><span class="cmd">/health</span></td><td><span class="grp">纯命令，无网页</span></td></tr>
+        <tr><td><span class="tag">help_center</span></td><td><span class="num">2</span></td><td><span class="num">333</span></td><td><span class="cmd">/help</span></td><td><span class="grp">纯命令，无网页</span></td></tr>
+        <tr><td><span class="tag">mtproto</span></td><td><span class="num">3</span></td><td><span class="num">760</span></td><td><span class="cmd">/mtlogin</span></td><td><span class="grp">网页：login.html</span></td></tr>
+        <tr><td><span class="tag">plugin_mgr</span></td><td><span class="num">2</span></td><td><span class="num">336</span></td><td><span class="cmd">/reload_plugins</span><span class="cmd">/reload</span><span class="cmd">/del_plugin</span></td><td><span class="grp">纯命令，无网页</span></td></tr>
+        <tr><td><span class="tag">settings</span></td><td><span class="num">3</span></td><td><span class="num">555</span></td><td><span class="grp">—</span></td><td><span class="grp">网页：settings.html / setup.html</span></td></tr>
+        <tr><td><span class="tag">task_mgr</span></td><td><span class="num">2</span></td><td><span class="num">271</span></td><td><span class="cmd">/dls</span><span class="cmd">/dl_stop</span><span class="cmd">/dl_continue</span><span class="cmd">/dl_no</span><span class="cmd">/dl_clear</span></td><td><span class="grp">纯命令，无网页</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -203,14 +197,14 @@
   <div class="sec" id="hot">
     <div class="sec-h"><h2>最重的 8 个文件</h2><span class="desc">改动风险集中在这里，动之前先看调用方</span></div>
     <div class="bars" data-list>
-      <div class="row"><span class="nm">features/devverify/ai_tools.py</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">2,375</span></div>
-      <div class="row"><span class="nm">features/gfiles/promote_engine.py</span><span class="track"><span class="fill" style="width:58.5%"></span></span><span class="val">1,390</span></div>
-      <div class="row"><span class="nm">features/gm/gm_manager.py</span><span class="track"><span class="fill" style="width:51.9%"></span></span><span class="val">1,232</span></div>
-      <div class="row"><span class="nm">core/download_engine.py</span><span class="track"><span class="fill" style="width:43.8%"></span></span><span class="val">1,041</span></div>
-      <div class="row"><span class="nm">core/web_bridge.py</span><span class="track"><span class="fill" style="width:41.3%"></span></span><span class="val">980</span></div>
-      <div class="row"><span class="nm">features/gfiles/promote_db.py</span><span class="track"><span class="fill" style="width:40.6%"></span></span><span class="val">965</span></div>
-      <div class="row"><span class="nm">features/downloader/mt_downloader.py</span><span class="track"><span class="fill" style="width:31.1%"></span></span><span class="val">738</span></div>
-      <div class="row"><span class="nm">core/client_manager.py</span><span class="track"><span class="fill" style="width:28.2%"></span></span><span class="val">670</span></div>
+      <div class="row"><span class="nm">features/devverify/ai_tools.py</span><span class="track"><span class="fill" style="width:100.0%"></span></span><span class="val">2,354</span></div>
+      <div class="row"><span class="nm">features/gfiles/promote_engine.py</span><span class="track"><span class="fill" style="width:79.5%"></span></span><span class="val">1,871</span></div>
+      <div class="row"><span class="nm">core/download_engine.py</span><span class="track"><span class="fill" style="width:64.1%"></span></span><span class="val">1,510</span></div>
+      <div class="row"><span class="nm">features/gm/gm_manager.py</span><span class="track"><span class="fill" style="width:52.6%"></span></span><span class="val">1,238</span></div>
+      <div class="row"><span class="nm">features/gfiles/logic_download.py</span><span class="track"><span class="fill" style="width:52.5%"></span></span><span class="val">1,237</span></div>
+      <div class="row"><span class="nm">features/gfiles/promote_db.py</span><span class="track"><span class="fill" style="width:49.0%"></span></span><span class="val">1,153</span></div>
+      <div class="row"><span class="nm">core/web_bridge.py</span><span class="track"><span class="fill" style="width:42.4%"></span></span><span class="val">997</span></div>
+      <div class="row"><span class="nm">core/database.py</span><span class="track"><span class="fill" style="width:31.9%"></span></span><span class="val">750</span></div>
     </div>
   </div>
 
@@ -218,20 +212,27 @@
   <div class="sec" id="web">
     <div class="sec-h"><h2>随镜像打包的网页</h2><span class="desc">改完必须打版才生效（代码不挂载，只有 8 个数据目录是挂载卷）</span></div>
     <table data-list>
-      <thead><tr><th style="width:180px">文件</th><th style="width:100px">大小</th><th>路由 / 用途</th></tr></thead>
+      <thead><tr><th style="width:180px">文件</th><th style="width:100px">大小</th><th>标题 / 用途</th></tr></thead>
       <tbody>
-        <tr><td><code>commands_manual/commands.html</code></td><td><span class="num">22.5 KB</span></td><td><span class="grp">/cmds 命令手册主页，35 条命令（自动同步）</span></td></tr>
-        <tr><td><code>commands_manual/dev.html</code></td><td><span class="num">23.5 KB</span></td><td><span class="grp">/cmds/dev 开发手册</span></td></tr>
-        <tr><td><code>commands_manual/deploy.html</code></td><td><span class="num">20.2 KB</span></td><td><span class="grp">/cmds/deploy 部署手册</span></td></tr>
-        <tr><td><code>commands_manual/guide.html</code></td><td><span class="num">19.2 KB</span></td><td><span class="grp">/cmds/guide 使用教程（引用 assets 截图）</span></td></tr>
-        <tr><td><code>commands_manual/ops.html</code></td><td><span class="num">12.1 KB</span></td><td><span class="grp">/cmds/ops 运维备份</span></td></tr>
-        <tr><td><code>gfiles/files.html</code></td><td><span class="num">85.4 KB</span></td><td><span class="grp">/qwjcxsm 群文件查询查看器</span></td></tr>
-        <tr><td><code>gfiles/promote.html</code></td><td><span class="num">68.9 KB</span></td><td><span class="grp">/tgzf 推广转发</span></td></tr>
-        <tr><td><code>gfiles/auto_promote.html</code></td><td><span class="num">39.1 KB</span></td><td><span class="grp">/ztzf 自动推广转发</span></td></tr>
-        <tr><td><code>gfiles/download.html</code></td><td><span class="num">22.4 KB</span></td><td><span class="grp">/xzrw 下载任务</span></td></tr>
-        <tr><td><code>gm/gm.html</code></td><td><span class="num">29.4 KB</span></td><td><span class="grp">/qungl 群管理</span></td></tr>
-        <tr><td><code>admin/admin.html</code></td><td><span class="num">20.4 KB</span></td><td><span class="grp">/admin 权限管理</span></td></tr>
-        <tr><td><code>commands_manual/assets/*.png</code></td><td><span class="num">6 张 / 207 KB</span></td><td><span class="grp">/cmds/assets/* 手册截图</span></td></tr>
+        <tr><td><code>features/admin/admin.html</code></td><td><span class="num">21.8 KB</span></td><td><span class="grp">🛡️ Admin 权限管理</span></td></tr>
+        <tr><td><code>features/assets/assets.html</code></td><td><span class="num">17.3 KB</span></td><td><span class="grp">OpenBot · 数据与插件</span></td></tr>
+        <tr><td><code>features/commands_manual/code.html</code></td><td><span class="num">24.0 KB</span></td><td><span class="grp">OpenBot 代码文件总览</span></td></tr>
+        <tr><td><code>features/commands_manual/code2.html</code></td><td><span class="num">57.1 KB</span></td><td><span class="grp">代码文件总览 · 代码明细</span></td></tr>
+        <tr><td><code>features/commands_manual/commands.html</code></td><td><span class="num">22.5 KB</span></td><td><span class="grp">OpenBot 命令手册</span></td></tr>
+        <tr><td><code>features/commands_manual/deploy.html</code></td><td><span class="num">22.1 KB</span></td><td><span class="grp">OpenBot 部署手册 · 三件套</span></td></tr>
+        <tr><td><code>features/commands_manual/dev.html</code></td><td><span class="num">23.4 KB</span></td><td><span class="grp">OpenBot 开发手册</span></td></tr>
+        <tr><td><code>features/commands_manual/guide.html</code></td><td><span class="num">19.2 KB</span></td><td><span class="grp">OpenBot 使用教程 · Web 面板</span></td></tr>
+        <tr><td><code>features/commands_manual/ops.html</code></td><td><span class="num">12.2 KB</span></td><td><span class="grp">OpenBot 运维备份手册</span></td></tr>
+        <tr><td><code>features/gfiles/auto_promote.html</code></td><td><span class="num">39.1 KB</span></td><td><span class="grp">监听推广转发 · OpenBot</span></td></tr>
+        <tr><td><code>features/gfiles/download.html</code></td><td><span class="num">70.8 KB</span></td><td><span class="grp">OpenBot 下载任务</span></td></tr>
+        <tr><td><code>features/gfiles/files.html</code></td><td><span class="num">87.5 KB</span></td><td><span class="grp">OpenBot 群文件查询扫描</span></td></tr>
+        <tr><td><code>features/gfiles/index.html</code></td><td><span class="num">12.9 KB</span></td><td><span class="grp">OpenBot 群文件查看器</span></td></tr>
+        <tr><td><code>features/gfiles/nav.html</code></td><td><span class="num">10.1 KB</span></td><td><span class="grp">OpenBot 控制台 · 导航</span></td></tr>
+        <tr><td><code>features/gfiles/promote.html</code></td><td><span class="num">70.3 KB</span></td><td><span class="grp">OpenBot 推广转发</span></td></tr>
+        <tr><td><code>features/gm/gm.html</code></td><td><span class="num">29.4 KB</span></td><td><span class="grp">OpenBot 群管理（独立模块）</span></td></tr>
+        <tr><td><code>features/mtproto/login.html</code></td><td><span class="num">28.8 KB</span></td><td><span class="grp">扫码 / 验证码 / 会话备份 / 账户配置（5 项必填，锁定后解锁+重启）</span></td></tr>
+        <tr><td><code>features/settings/settings.html</code></td><td><span class="num">28.0 KB</span></td><td><span class="grp">系统配置 101 项 · 立即生效 / 需重启标明</span></td></tr>
+        <tr><td><code>features/settings/setup.html</code></td><td><span class="num">10.2 KB</span></td><td><span class="grp">首次三步向导：访问口令 → Telegram 接入 → 代理与管理员</span></td></tr>
       </tbody>
     </table>
   </div>
@@ -248,7 +249,7 @@
     <div class="note"><b>提醒：</b>代码只有一份（本地 <code>我的知识库\OpenBot\项目文件\bot\app</code>），镜像里的 /app 是烤进去的副本；改代码 → 打版 → 部署才生效，<code>/reload_plugins</code> 只能热重载插件文件，不包括 core。</div>
   </div>
 
-  <footer>OpenBot 代码文件总览 · 2026-12-14 实测统计 · 镜像 beta.2.21</footer>
+  <footer>OpenBot 代码文件总览 · 2026-12-31 13:17 实测统计 · 镜像 beta.2.42</footer>
 </div>
 
 <script>

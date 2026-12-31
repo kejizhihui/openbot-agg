@@ -82,7 +82,7 @@ async def _send_grouped_to_saved(client, msgs):
         return True
 
 async def _send_to_saved_smart(client, msg):
-    """智能发送到收藏夹：直接发media秒发，失败（保护群）降级下载后上传，和sc_command一致"""
+    """智能发送到收藏夹：直接发media秒发，失败（保护群）降级下载后上传"""
     from telethon import types
     try:
         await client_ops.send_file(client, "me", msg.media, caption=(msg.message or None))
@@ -163,7 +163,7 @@ async def handle_watch_message(event):
             if cache_key not in _grouped_cache:
                 _grouped_cache[cache_key] = []
                 async def _flush_group():
-                    await asyncio.sleep(2)
+                    await asyncio.sleep(float(os.getenv("WATCH_GROUP_FLUSH_SEC", "2")))
                     msgs = _grouped_cache.pop(cache_key, [])
                     if msgs:
                         await _send_grouped_to_saved(client, msgs)

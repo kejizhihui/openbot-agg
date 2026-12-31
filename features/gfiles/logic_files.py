@@ -120,7 +120,7 @@ def get_groups():
         pass
     seen = {}
     for x in d["dialogs"]:
-        # 排除 bot 自己的对话（用户名以 _bot 结尾的用户条目，如 your_bot_username）
+        # 排除 bot 自己的对话（用户名以 _bot 结尾的用户条目，如 my_openbot_bot）
         if x["type"] == "用户" and x["name"].lower().endswith("_bot"):
             continue
         sid = str(x["id"])

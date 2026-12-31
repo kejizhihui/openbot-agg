@@ -228,7 +228,7 @@ async def iter_media_messages(client, entity, *, wait_time=None, limit=None, off
     try:
         # 手动分页（每页 100 条）：每次分页往返持全局读锁，与下载取消息(get_messages)
         # 共用同一把锁 → 扫描与下载并发读同一 MTProto 连接也不会 readexactly 撞车
-        PAGE = 100
+        PAGE = int(os.getenv("SCAN_PAGE", "100"))
         cur_offset = offset_id
         env_every = int(os.getenv("DL_SCAN_RATE_EVERY", DL_SCAN_RATE_EVERY))
         env_heavy_every = int(os.getenv("DL_SCAN_HEAVY_EVERY", DL_SCAN_HEAVY_EVERY))
@@ -477,7 +477,7 @@ async def _scan_chat_unfiltered(client, entity, chat_id, chat_name, *, mode, sou
     if total > 0:
         logger.info(f"📊 {chat_name}({chat_id}) 服务器识别 {total} 条媒体（图{counts['photo']} 视{counts['video']} 音{counts['audio']} 文{counts['file']}）")
 
-    BATCH = 500
+    BATCH = int(os.getenv("SCAN_BATCH", "500"))
     LOG_EVERY = _get_log_every()
     count = 0          # 本次识别到的文件数
     scanned = 0        # 本次拉取的消息数（含纯文本）
@@ -574,7 +574,7 @@ async def _scan_chat_filtered(client, entity, chat_id, chat_name, *, mode, sourc
         return existing_count if mode == "incremental" else 0
 
     # 4. 分遍扫描（只遍历有内容的分类，主键去重）
-    BATCH = 500
+    BATCH = int(os.getenv("SCAN_BATCH", "500"))
     LOG_EVERY = _get_log_every()
     count = 0          # 本次识别到的文件数
     scanned = 0        # 本次拉取的消息数

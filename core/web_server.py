@@ -39,10 +39,30 @@ def _is_local(host, request=None):
     return host in ("127.0.0.1", "::1", "localhost")
 
 
+# [2026-12-30] SETUP 向导放行：首次配置时还没有口令，必须能从局域网直接进 /setup 设口令。
+#   路由自身会判断"是否已完成配置"，已完成的一律 302 到 /settings（受口令保护），所以放行无害。
+SETUP_PATHS = ("/setup", "/api/setup")
+
+
+def _is_setup_path(path: str) -> bool:
+    return any(path == p or path.startswith(p + "/") for p in SETUP_PATHS)
+
+
 class _AuthMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         host = request.client.host if request.client else ""
         token = _web_token()
+        # SETUP 向导放行（未配置口令时必须能进来设口令；已配置时由路由自己拦）
+        if _is_setup_path(request.url.path):
+            return await call_next(request)
+        # [2026-12-30] 还在 SETUP（没有口令）时，根路径直接送向导，别给人一个 403 白页
+        if not token and request.url.path in ("/", ""):
+            try:
+                from core.config_store import ConfigStore
+                if not ConfigStore().is_bootstrap_done():
+                    return RedirectResponse("/setup", status_code=302)
+            except Exception:
+                pass
         # [FIX-20261024-C-02] 代码侧默认拒绝：无 WEB_AUTH_TOKEN 配置时，非回环请求一律拒绝，
         # 不再"未配置口令全放行"。回环请求仍放行（内部通道如 devverify AI 工具走 127.0.0.1）。
         if _is_local(host, request):
@@ -67,6 +87,20 @@ class _AuthMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(_AuthMiddleware)
 
+
+# [2026-12-30] 所有 HTML 页面强制不缓存：改完页面手机上点刷新就是新的，
+# 否则浏览器留着旧副本，会出现"按钮没变/删不掉/看不到新功能"这种假故障。
+@app.middleware("http")
+async def _no_cache_html(request, call_next):
+    resp = await call_next(request)
+    try:
+        if "text/html" in (resp.headers.get("content-type", "") or ""):
+            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            resp.headers["Pragma"] = "no-cache"
+    except Exception:
+        pass
+    return resp
+
 _LOGIN_HTML = """<!doctype html><html lang="zh"><meta charset="utf-8">
 <title>OpenBot 访问口令</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -74,7 +108,7 @@ _LOGIN_HTML = """<!doctype html><html lang="zh"><meta charset="utf-8">
 <form method="post" action="login" style="background:#1e293b;padding:28px 32px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.4);width:300px">
 <h2 style="margin:0 0 16px;font-size:18px">OpenBot 管理面板</h2>
 <input type="hidden" name="next" value="">
-<input name="token" type="password" required placeholder="输入访问口令"
+<input name="token" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required placeholder="输入访问口令"
  style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;margin-bottom:12px">
 <button style="width:100%;padding:10px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-size:15px;cursor:pointer">进入</button>
 </form></body></html>

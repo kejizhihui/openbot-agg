@@ -83,7 +83,7 @@
   <div class="sec">
     <div class="sec-h"><span class="dot" style="background:#2AABEE"></span><h2>① docker save —— 备份镜像（安装包）</h2><span class="desc">完整备份整个镜像，可搬到任何机器重新运行</span></div>
     <div class="card">
-      <pre>docker save -o C:\Users\admin\Desktop\bot镜像.tar kejizhihui/openbot-bot:beta.1.30</pre>
+      <pre>docker save -o C:\Users\admin\Desktop\bot镜像.tar kejizhihui/openbot-bot:beta.2.42</pre>
       <p><b>说明：</b><code>-o</code> 指定输出的 tar 文件路径；后面跟镜像名（可一次存多个：<code>镜像A 镜像B</code>）。</p>
       <h3 style="margin-top:12px">恢复</h3>
       <pre>docker load -i C:\Users\admin\Desktop\bot镜像.tar</pre>
@@ -93,7 +93,7 @@
   <div class="sec">
     <div class="sec-h"><span class="dot" style="background:#3ecf8e"></span><h2>② docker export —— 导出文件快照</h2><span class="desc">导出容器整个文件系统，仅作查看/拷文件用</span></div>
     <div class="card">
-      <pre>docker create --name tmp kejizhihui/openbot-bot:beta.1.30
+      <pre>docker create --name tmp kejizhihui/openbot-bot:beta.2.42
 docker export tmp -o C:\Users\admin\Desktop\bot文件.tar
 docker rm -f tmp</pre>
       <p><b>说明：</b>第一步 <code>create</code> 只建容器不启动；第二步 <code>export</code> 导出它的整个文件系统；第三步删掉临时容器。</p>
@@ -125,8 +125,8 @@ docker rm -f tmp</pre>
       <tr><td>多处（共 5 处）</td><td>_now() 重复</td><td><span class="tag mid">中</span></td><td>database.py 自身两处重复；gfiles db/group_browse、gm manager/gm_db 各自重复定义。应统一从 core.database 导入。</td></tr>
       <tr><td><code>core/database.py</code></td><td>set_status/set_system_status 重复</td><td><span class="tag mid">中</span></td><td>两个函数功能类似但写不同库，易混淆。应合并或明确区分。</td></tr>
       <tr><td><code>features/gfiles/logic_files.py:63</code></td><td>绕过统一连接</td><td><span class="tag mid">中</span></td><td>直接连 media_cache.db。应改用 core.media_cache._conn()。</td></tr>
-      <tr><td><code>features/gfiles/promote_engine.py:37-41</code></td><td>配置硬编码</td><td><span class="tag mid">中</span></td><td>SEND_INTERVAL=3.0、MAX_TASK_SEND=2000 等 5 项硬编码在模块里，应改从 .env 读取。</td></tr>
-      <tr><td><code>main.py:13</code></td><td>cloudflared 路径硬编码</td><td><span class="tag mid">中</span></td><td>cloudflared_path="/home/user/bin/cloudflared"，其它环境会失败。应改 .env 或自动查找。</td></tr>
+      <tr><td><code>features/gfiles/promote_engine.py:37-41</code></td><td>配置硬编码</td><td><span class="tag mid">中</span></td><td>SEND_INTERVAL=3.0、MAX_TASK_SEND=2000 等 5 项硬编码在模块里，应改从配置项读取（config.default.json + /settings）。</td></tr>
+      <tr><td><code>main.py:13</code></td><td>cloudflared 路径硬编码</td><td><span class="tag mid">中</span></td><td>cloudflared_path="/home/user/bin/cloudflared"，其它环境会失败。应改配置项或自动查找。</td></tr>
       <tr><td><code>core/media_cache.py</code></td><td>死代码</td><td><span class="tag lo">低</span></td><td>update_group_unavailable() 标记 deprecated 但保留。应删除。</td></tr>
       <tr><td><code>core/database.py</code></td><td>_now() 重复定义</td><td><span class="tag lo">低</span></td><td>第 142 行和第 509 行重复定义 _now()。应删除一个。</td></tr>
     </table>
@@ -136,7 +136,7 @@ docker rm -f tmp</pre>
 
   <div class="hint"><b>提示：</b>日常备份建议用 <code>save → load</code>（完整、可重跑）；临时查文件用 <code>export</code>。部署/构建命令见「部署手册」。</div>
 
-  <footer>OpenBot 运维备份手册 · save/load/export 备份 · 代码排查报告（2026-09-27）</footer>
+  <footer>OpenBot 运维备份手册 · save/load/export 备份 · 代码排查报告（2026-09-27 历史快照）· 示例镜像已换 beta.2.42</footer>
 </div>
 <script>
 (function(){

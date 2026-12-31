@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
 """逻辑1：下载任务 — download_tasks.db 读取（/api/data）+ 任务操作（停止/重试/删除）"""
 from collections import defaultdict
+import logging
 import os
 import re
 import time
+
+logger = logging.getLogger(__name__)
 
 from features.gfiles.shared_db import query_download_db, query_db, TASK_DONE, TASK_FAILED
 
@@ -13,6 +16,7 @@ from core.database import (
     JOB_SCANNING, JOB_WAIT_DL, JOB_DOWNLOADING, JOB_LISTENING,
     TASK_DOWNLOADING, TASK_PENDING, TASK_SKIPPED, TASK_DUP_SKIP, _db_conn as _download_db_conn,
     _now, delete_job, get_job, update_job_status, status_text, format_speed, format_size,
+    derive_job_mode, derive_media_text, JOB_MODE_TEXT,
 )
 
 # [FIX-20261228-E1] 任务状态（jobs.status）与文件状态（tasks.status）是两套编号，数值相同含义不同：
@@ -34,6 +38,33 @@ _DISK_TTL = 90
 
 def _safe_name(name):
     return _INVALID_NAME_RE.sub('_', str(name or ''))
+
+
+# ===== [v5-20261230] 下载姿态：详情页要看"现在几个并行、这个文件几个分块、单块限速多少、
+#   本情况持续多久、撞了几次/休息了几次（升降档事件流）"
+#   数据源只有一个：core.flood_guard.GUARD（闸的真身），这里只做读，不改闸。
+#   速度假活也在这里修：文件在休息/账号静默时，页面不能再显示"下载中 4.0MB/s"（实际 0 字节增长）。
+def _job_pose(rt):
+    """按 job_runtime 里的 guard_key 读出这个任务当前的下载姿态；读不到返回 None"""
+    try:
+        gk = (rt or {}).get("guard_key")
+        if not gk:
+            return None
+        from core.flood_guard import GUARD as _G
+        import core.download_engine as _de
+        max_files = int(getattr(_de, "DL_MAX_CONCURRENT", 1) or 1)
+        st = _G.state(gk, max_files=max_files)
+        if not st:
+            return None
+        st["chunk_kb"] = int(getattr(_de, "DL_CHUNK_SPEED_KB", 0) or 0)
+        st["chunk_text"] = ("不限速" if st["chunk_kb"] <= 0
+                            else f"{st['chunk_kb']} KB/s · 单块")
+        st["guard_on"] = bool(getattr(_de, "DL_FLOOD_GUARD_ENABLED", True))
+        st["adapt_on"] = bool(getattr(_de, "DL_ADAPT_ENABLED", True))
+        st["parts_total"] = int((rt or {}).get("parts_total") or 0)
+        return st
+    except Exception:
+        return None
 
 
 def _disk_has_file(chat_id, chat_name, file_name, size):
@@ -70,7 +101,75 @@ def _job_template():
         "jstatus": None,
         "total": 0, "done": 0, "downloading": 0, "failed": 0,
         "skipped": 0, "pending": 0, "size": 0, "pending_size": 0, "last": "",
+        # [2026-12-30] 跳过拆成两本账：源文件失效(gone) / 去重跳过(dup_skip)。
+        #   旧实现混成一个 skipped，结果列只能写"N 个已删除（源文件失效）"，把去重跳过也说成失效。
+        "gone": 0, "dup_skip": 0,
+        # [2026-12-30] 唯一文件口径的计数（结果列分子分母统一用它，不再拿文件数除消息数）
+        "uniq_done": 0, "uniq_skip": 0,
         "files": [], "cur_file": "", "cur_size": 0, "cur_downloaded": 0,
+        # [2026-12-30] 任务条件（/xzrw 显示"这任务是干嘛的"）
+        "mode": "", "filter_text": "", "created_at": "",
+        "scan_scanned": 0, "scan_total": 0, "scan_identified": 0,
+    }
+
+
+def _job_cond(g):
+    """[2026-12-30] 生成任务条件的展示字段（列表小字 + 详情「任务条件」卡共用一份口径）
+
+    数据来源优先级：jobs.mode / jobs.filter_text（新任务落库）→ 按 jobs.tag 反推（旧任务也有）。
+    反推不编造：tag 就是下发时链接之后的原始条件串；实在没有（更早的任务）才留空。
+    """
+    mode = (g.get("mode") or derive_job_mode(g.get("type"), g.get("jtag")) or "").strip()
+    ftext = (g.get("filter_text") or "").strip() or (g.get("jtag") or "").strip()
+    if mode == "ids" and ftext.startswith("ids:"):
+        ftext = ftext[4:].strip()
+
+    mode_text = JOB_MODE_TEXT.get(mode, mode)
+    if mode == "ids":
+        media_text = "按消息原样（不受类型词限制）"
+        cond_raw = ftext
+    elif mode in ("auto", "watch", "web"):
+        media_text = ""
+        cond_raw = ""
+    else:
+        media_text = derive_media_text(ftext or g.get("jtag") or "")
+        cond_raw = ftext
+
+    # 一句话摘要（列表来源格下面那行灰字）
+    parts = []
+    if mode == "all":
+        parts.append("从最早一条扫到最新")
+    elif mode == "ids":
+        parts.append("消息 ID：" + (ftext or "—"))
+    elif mode in ("auto", "watch", "web"):
+        parts.append("规则见转发/监听设置")
+    elif cond_raw:
+        parts.append(cond_raw)
+    if media_text and mode != "ids":
+        parts.append(media_text)
+    cond_text = " · ".join(parts)
+
+    # 扫描范围（只有真扫过才有数，不猜）
+    scanned = g.get("scan_scanned") or 0
+    tot = g.get("scan_total") or 0
+    ident = g.get("scan_identified") or 0
+    scan_desc = ""
+    if tot:
+        scan_desc = "已扫描 %d/%d 条 · 命中 %d 个媒体" % (scanned, tot, ident)
+    elif mode == "latest":
+        try:
+            scan_desc = "目标：最新 %d 条" % int(ftext.lower().split("latest:")[1].split()[0])
+        except Exception:
+            scan_desc = "目标：最新 N 条"
+
+    return {
+        "mode": mode,
+        "mode_text": mode_text,
+        "cond_text": cond_text,
+        "cond_raw": cond_raw,
+        "media_text": media_text,
+        "scan_desc": scan_desc,
+        "created_at": g.get("created_at") or "",
     }
 
 
@@ -89,6 +188,13 @@ def _add_job_row(g, r, cap=_DETAIL_PAGE):
         g["jtag"] = r["jtag"]
     if r["jstatus"] is not None:
         g["jstatus"] = r["jstatus"]
+    # [2026-12-30] 任务级条件列（每行的 job 字段相同，直接覆盖即可）
+    g["mode"] = r["jmode"] or g["mode"]
+    g["filter_text"] = r["jfilter"] or ""
+    g["created_at"] = r["jcreated"] or g["created_at"]
+    g["scan_scanned"] = r["jscan_scanned"] or 0
+    g["scan_total"] = r["jscan_total"] or 0
+    g["scan_identified"] = r["jscan_identified"] or 0
     g["total"] += 1
     g["size"] += r["file_size"] or 0
     st = r["status"]
@@ -101,8 +207,12 @@ def _add_job_row(g, r, cap=_DETAIL_PAGE):
         g["cur_downloaded"] = r["dl_bytes"] or 0
     elif st == TASK_FAILED:
         g["failed"] += 1
-    elif st == TASK_SKIPPED or st == TASK_DUP_SKIP:
-        # 源已删除 + 去重跳过 → 合并计入 skipped（web 统计卡"⏭️ 重复跳过/已删除"）
+    elif st == TASK_SKIPPED:
+        # [2026-12-30] 源文件失效与去重跳过分开记，结果列才能写清"哪个失效、哪个只是重复"
+        g["gone"] += 1
+        g["skipped"] += 1
+    elif st == TASK_DUP_SKIP:
+        g["dup_skip"] += 1
         g["skipped"] += 1
     else:
         g["pending"] += 1
@@ -148,6 +258,9 @@ def _group_job_files(g, probe_disk=True):
         if probe_disk and cf["st"] == TASK_PENDING and len(idxs) > 1:
             cf["on_disk"] = _disk_has_file(g.get("chat_id"), g.get("chat_name"), cf["n"], cf["size"])
     g["dup_total"] = dup_total
+    # [2026-12-30] 唯一文件口径的完成/跳过数（代表行状态）：结果列分子分母同口径
+    g["uniq_done"] = sum(1 for f in files if f.get("canon") and f["st"] == TASK_DONE)
+    g["uniq_skip"] = sum(1 for f in files if f.get("canon") and f["st"] in (TASK_SKIPPED, TASK_DUP_SKIP))
 
 
 
@@ -314,7 +427,13 @@ def load_data(limit=60, offset=0):
                        COALESCE(j.source, '') AS source,
                        COALESCE(j.type, '') AS jtype,
                        COALESCE(j.tag, '') AS jtag,
-                       j.status AS jstatus
+                       j.status AS jstatus,
+                       COALESCE(j.mode, '') AS jmode,
+                       COALESCE(j.filter_text, '') AS jfilter,
+                       COALESCE(j.created_at, '') AS jcreated,
+                       COALESCE(j.scan_scanned, 0) AS jscan_scanned,
+                       COALESCE(j.scan_total, 0) AS jscan_total,
+                       COALESCE(j.scan_identified, 0) AS jscan_identified
                 FROM tasks t LEFT JOIN jobs j ON t.jid = j.jid
                 WHERE t.jid IN ({_marks})
                 ORDER BY t.jid DESC, t.tid DESC
@@ -358,8 +477,8 @@ def load_data(limit=60, offset=0):
             st = 4
         else:
             st = 0
-        # 结果文本（与状态联动）
-        res = _make_result(g, st)
+        # 结果文本（[2026-12-30] 改由 jobs.status 驱动，见 _make_result）
+        res = _make_result(g)
 
         # ---- [FIX-20261228-E1] 任务级真状态：取 jobs.status，缺行时退回聚合值 ----
         jstatus = g["jstatus"]
@@ -381,6 +500,13 @@ def load_data(limit=60, offset=0):
             if speed <= 0 and cur_dl > 0 and rt.get("start_time"):
                 _el = max(1.0, time.time() - float(rt["start_time"]))
                 speed = int(cur_dl / _el)
+        # [v5-20261230] 下载姿态（读闸的实时状态）+ 速度假活修正
+        #   实测：文件在"1 块仍撞 → 休息 600s"期间，库里 jstatus 还是 3(下载中)，
+        #   rt["speed"] 还是休息前的 4.0MB/s，页面照旧显示"⚡ 下载中 4.0 MB/s"，
+        #   而 cur_downloaded 60 秒一个字节没涨 → 用户以为在下载，其实在等。
+        pose = _job_pose(rt) if jstatus == JOB_DOWNLOADING else None
+        if pose and pose.get("state") in ("rest", "quiet"):
+            speed = 0
         # 剩余待下载字节（ETA 用）：待下载文件总大小 - 当前文件已下部分
         remain = max(0, (g["pending_size"] + cur_size) - cur_dl)
         eta = int(remain / speed) if (speed > 0 and remain > 0) else 0
@@ -405,12 +531,20 @@ def load_data(limit=60, offset=0):
             "done": g["done"],
             "failed": g["failed"],
             "skipped": g["skipped"],
+            # [2026-12-30] 跳过拆账 + 唯一文件口径计数（结果列/进度条都按这个算，别再拿文件数除消息数）
+            "gone": g["gone"],
+            "dup_skip": g["dup_skip"],
+            "uniq_done": g.get("uniq_done", 0),
+            "uniq_skip": g.get("uniq_skip", 0),
             "pending": g["pending"],
             "downloading": g["downloading"],
             "size": g["size"],
             "pending_size": g["pending_size"],
             "speed": speed,
             "speed_text": format_speed(speed) if speed > 0 else "",
+            "pose": pose,
+            "waits": int(pose.get("pieces_wait") or 0) if pose else 0,
+            "wait_text": (pose.get("state_text") if pose else "") or "",
             "queueing": queueing,
             "cur_file": cur_file,
             "cur_size": cur_size,
@@ -423,6 +557,7 @@ def load_data(limit=60, offset=0):
             "msg_total": g.get("msg_total", g["total"]),
             "dup_total": g.get("dup_total", 0),
             "files": g["files"],
+            **_job_cond(g),
         })
     # ---- 纯监听任务（watch 类型、无文件记录）：任务区显示"🔁 监听中" ----
     try:
@@ -459,6 +594,10 @@ def load_data(limit=60, offset=0):
                     "remain_size": 0, "eta_sec": 0,
                     "res": "🔁 持续监听该群新内容，自动下载", "updated_at": "",
                     "files": [],
+                    # [2026-12-30] 监听任务的条件展示（没有文件行，也照样看得出这是什么任务）
+                    "mode": "watch", "mode_text": JOB_MODE_TEXT.get("watch", ""),
+                    "cond_text": "持续监听该群新内容，自动下载", "cond_raw": "",
+                    "media_text": "", "scan_desc": "", "created_at": "",
                 })
     except Exception:
         pass
@@ -533,6 +672,8 @@ def load_data(limit=60, offset=0):
         "tasks": tasks, "groups": groups, "dialogs": dialogs,
         "total_tasks": total_tasks, "limit": limit, "offset": offset,
         "has_more": (offset + _page_n) < total_tasks,
+        # [v7-20261231] 控制条要常驻：把全局下载规则一起带回去，没任务时也能显示/可调
+        "rule": _rule_now(),
     }
 
 
@@ -575,7 +716,13 @@ def load_job_files(jid, page=1, size=None):
                    COALESCE(j.source, '') AS source,
                    COALESCE(j.type, '') AS jtype,
                    COALESCE(j.tag, '') AS jtag,
-                   j.status AS jstatus
+                   j.status AS jstatus,
+                   COALESCE(j.mode, '') AS jmode,
+                   COALESCE(j.filter_text, '') AS jfilter,
+                   COALESCE(j.created_at, '') AS jcreated,
+                   COALESCE(j.scan_scanned, 0) AS jscan_scanned,
+                   COALESCE(j.scan_total, 0) AS jscan_total,
+                   COALESCE(j.scan_identified, 0) AS jscan_identified
             FROM tasks t LEFT JOIN jobs j ON t.jid = j.jid
             WHERE t.jid = ?
             ORDER BY t.tid DESC
@@ -624,34 +771,286 @@ def _fmt_size(b):
     return (f"{b:.0f}" if b >= 100 else f"{b:.1f}") + " " + u[i]
 
 
-def _make_result(g, st):
-    """按任务聚合状态生成结果列文本（仿转发任务结果列）"""
-    total, done, failed, skipped = g["total"], g["done"], g["failed"], g["skipped"]
-    if st == 1:
-        base = f"正在下载：{g['cur_file'] or '-'}"
-        tail = f"（已完成 {done}/{total}）" if done else ""
-        return base + tail
-    if st == 2:
-        return f"✅ 全部下载完成，共 {_fmt_size(g['size'])}"
-    if st == 3:
-        parts = []
-        if done:
-            parts.append(f"✅ {done} 完成")
+def _make_result(g):
+    """[2026-12-30] 生成结果列文本：句式由任务真状态（jobs.status）驱动，数字统一按"唯一文件"口径。
+
+    旧实现按文件聚合反推 status，再用 done/total（文件数 / 消息数）拼出"83/91"：
+    任务明明已完成(4)，因为 83≠91 掉进"等待下载"分支，用户看到"已完成的任务还在等待下载"。
+    现在：jobs.status 决定说哪句话；分子分母同口径（唯一文件），消息数和重复数只作补充。
+    """
+    js = g.get("jstatus")
+    uniq_total = g.get("uniq_total") or 0
+    done = g.get("uniq_done") if uniq_total else g["done"]
+    gone = g.get("gone") or 0
+    dup_skip = g.get("dup_skip") or 0
+    skip_total = gone + dup_skip
+    failed = g["failed"]
+    msg_total = g.get("msg_total") or g["total"]
+    dup_msg = g.get("dup_total") or 0
+    prog = f"（{done}/{uniq_total} 个文件）" if uniq_total else ""
+    # 跳过原因的括号：只在真有该原因时才写，避免出现"源文件失效 0"
+    if gone and dup_skip:
+        skip_note = f"（源文件失效 {gone} / 重复 {dup_skip}）"
+    elif gone:
+        skip_note = f"（源文件失效 {gone}）"
+    elif dup_skip:
+        skip_note = f"（重复 {dup_skip}）"
+    else:
+        skip_note = ""
+
+    if js == JOB_DONE:
+        if not uniq_total:
+            return "✅ 已完成（无文件记录）"
+        if done == 0 and skip_total:
+            return f"✅ 已完成：共 {uniq_total} 个文件全部跳过{skip_note}"
+        parts = [f"✅ 已完成：下好 {done} 个文件"]
+        if skip_total:
+            parts.append(f"跳过 {skip_total} 条{skip_note}")
         if failed:
-            parts.append(f"❌ {failed} 失败")
-        if skipped:
-            parts.append(f"⚠️ {skipped} 已删除")
-        return " · ".join(parts) if parts else "❌ 下载失败"
-    if st == 4:
-        return f"⚠️ {skipped} 个已删除（源文件失效）"
-    if total == 0:
+            parts.append(f"❌ {failed} 个失败")
+        if dup_msg:
+            parts.append(f"消息 {msg_total} 条（{dup_msg} 条重复已合并）")
+        return " · ".join(parts)
+
+    if js == JOB_DOWNLOADING:
+        base = f"正在下载：{g['cur_file'] or '-'}"
+        return base + prog
+
+    if js == JOB_WAIT_DL:
+        return ("⏳ 等待下载" + prog) if uniq_total else "⏳ 等待下载（还没扫出文件）"
+
+    if js == JOB_SCANNING:
+        sc = g.get("scan_scanned") or 0
+        tt = g.get("scan_total") or 0
+        idn = g.get("scan_identified") or 0
+        head = f"已扫 {sc}/{tt} 条" if tt else f"已扫 {sc} 条"
+        return f"🔍 正在扫描频道：{head} · 命中 {idn} 个媒体"
+
+    if js == JOB_PAUSED:
+        return "⏸ 已暂停" + prog + (f"，已下 {done} 个保留在盘上" if done else "")
+
+    if js == JOB_CANCELLED:
+        return ("⛔ 已取消" + (f"，已下 {done} 个保留在盘上" if done else ""))
+
+    if js == JOB_LISTENING:
+        return (f"🔁 监听中，已收 {done} 个文件" if done else "🔁 监听中，有新内容就自动下载")
+
+    if js == JOB_PENDING:
+        return "⏳ 排队中，等前一个任务下完就开工"
+
+    # ---- jobs 没有这行（老数据/刚建未落库）：退回按文件聚合反推，保证不空白 ----
+    if g["downloading"] > 0:
+        return f"正在下载：{g['cur_file'] or '-'}" + prog
+    if uniq_total and done + skip_total >= uniq_total:
+        return f"✅ 已处理完：下好 {done} 个文件" + (f" · 跳过 {skip_total} 条" if skip_total else "")
+    if failed:
+        return f"❌ {failed} 个失败（已下好 {done} 个）"
+    if g["total"] == 0:
         return "（无文件记录）"
     if done:
-        return f"⏳ 等待下载（已完成 {done}/{total}）"
+        return "⏳ 等待下载" + prog
     return "⏳ 排队中..."
 
 
 # ===================== 任务操作（web POST 接口） =====================
+# [v7-20261231] 下载控制条：手点＝永久改规则（写回配置并落盘），自动升降档不写回。
+_RULE_MIN_PARTS, _RULE_MAX_PARTS = 1, 8
+
+
+def _rule_now():
+    """读当前全局下载规则（并行文件数 / 最多分块 / 单块限速 / 忽略撞墙）。"""
+    d = {"max_conc": 1, "max_parts": 4, "start_parts": 4, "chunk_kb": 0, "ignore": False}
+    try:
+        from core.config_store import ConfigStore
+        cur = ConfigStore().read_merged()
+
+        def _i(k, dft):
+            try:
+                return int(str(cur.get(k, "") or "").strip())
+            except Exception:
+                return dft
+        d["max_conc"] = max(1, _i("DL_MAX_CONCURRENT", 1))
+        d["max_parts"] = max(_RULE_MIN_PARTS, min(_RULE_MAX_PARTS, _i("DL_ADAPT_MAX_PARTS", 4)))
+        d["start_parts"] = max(_RULE_MIN_PARTS, min(_RULE_MAX_PARTS, _i("DL_CHUNK_PARTS", 4)))
+        v = _i("DL_CHUNK_SPEED_KB", 0)
+        d["chunk_kb"] = v if v > 0 else 0
+        d["ignore"] = str(cur.get("DL_IGNORE_FLOOD", "") or "").strip().lower() in ("1", "true", "yes", "on")
+    except Exception:
+        pass
+    return d
+
+
+def _rule_save(values):
+    """把规则写回配置（永久生效）：save + 热更新。返回 (ok, err)。"""
+    try:
+        from core.config_store import ConfigStore
+        from core.config_runtime import refresh_all
+        res = ConfigStore().save({k: str(v) for k, v in values.items()})
+        if not res.get("ok"):
+            err = "；".join(f"{e['key']}: {e['reason']}" for e in res.get("errors", []))
+            return False, (err or "保存被拒绝")
+        try:
+            refresh_all("下载控制条改规则")
+        except Exception as e:
+            logger.warning(f"规则热更新失败（值已保存）: {e}")
+        # 顺手把闸的内存参数同步一份，避免要等下一次 refresh 才生效
+        try:
+            from core.flood_guard import GUARD as _G
+            if "DL_ADAPT_MAX_PARTS" in values:
+                _G.configure(max_parts=int(values["DL_ADAPT_MAX_PARTS"]))
+        except Exception:
+            pass
+        return True, ""
+    except Exception as e:
+        return False, str(e)
+
+
+def post_pose_rule(body):
+    """[v7e-20261231] 控制条上的规则输入：并行文件数 / 最多分块（切几段的天花板） / 单块限速 / 起始块数。
+    body: {"max_conc":1,"max_parts":8,"start_parts":4,"chunk_kb":500}（都可缺省，缺省=不改）
+    单块限速 0 = 不限速。并行文件数改了要重启才生效（引擎按启动时的信号量跑）。"""
+    body = body or {}
+    cur = _rule_now()
+    vals, notes = {}, []
+    try:
+        if body.get("max_parts") not in (None, ""):
+            v = max(_RULE_MIN_PARTS, min(_RULE_MAX_PARTS, int(body["max_parts"])))
+            vals["DL_ADAPT_MAX_PARTS"] = v
+            if v != cur["max_parts"]:
+                notes.append(f"最多 {v} 块（天花板 / 切几段，下一个文件起生效）")
+    except Exception:
+        return {"error": "最多分块要给 1~8 的整数"}
+    try:
+        if body.get("start_parts") not in (None, ""):
+            v = max(_RULE_MIN_PARTS, min(_RULE_MAX_PARTS, int(body["start_parts"])))
+            vals["DL_CHUNK_PARTS"] = v
+            if v != cur["start_parts"]:
+                notes.append(f"开局用 {v} 块并发（下一个文件起生效）")
+                if v > cur["max_parts"]:
+                    notes.append(f"注意天花板只有 {cur['max_parts']} 块，实际开局按 {cur['max_parts']} 跑，要更多先把「最多」调上去")
+    except Exception:
+        return {"error": "使用块数要给 1~8 的整数"}
+    try:
+        if body.get("chunk_kb") not in (None, ""):
+            v = int(body["chunk_kb"])
+            v = 0 if v <= 0 else min(v, 5000)
+            vals["DL_CHUNK_SPEED_KB"] = v
+            if v != cur["chunk_kb"]:
+                notes.append("单块不限速" if v == 0 else f"单块限速 {v} KB/s（立刻按新值跑）")
+    except Exception:
+        return {"error": "单块限速要给 0~5000 的整数（0=不限速）"}
+    try:
+        if body.get("max_conc") not in (None, ""):
+            v = max(1, min(20, int(body["max_conc"])))
+            vals["DL_MAX_CONCURRENT"] = v
+            if v != cur["max_conc"]:
+                notes.append(f"同时下 {v} 个文件（需重启容器才生效）")
+    except Exception:
+        return {"error": "并行文件数要给 1~20 的整数"}
+    if not vals:
+        return {"ok": True, "rule": cur, "msg": "没有改动"}
+    ok, err = _rule_save(vals)
+    if not ok:
+        return {"error": f"规则没存上：{err}"}
+    new = _rule_now()
+    return {"ok": True, "rule": new, "changed": list(vals),
+            "msg": "✅ 规则已保存（永久生效）：" + "、".join(notes) if notes else "✅ 规则已保存（无变化）"}
+
+
+def post_pose_parts(body):
+    """[v7c-20261231] 手动加/减分块 —— 两层分开，互不污染。
+
+    body: {"jid": 23, "action": "up"|"down"}（针对正在下的文件 → 只改这个文件的档位）
+          不带 key/jid 或本任务还没起文件（列表上没在下的）→ 直接改全局「最多分块」上限。
+    有文件在跑时只动闸里的档位（本文件立刻响应），**不写回** DL_ADAPT_MAX_PARTS；
+    全局上限只由「最多」输入框、或没任务时点 ± 来改 —— 否则自动升档会被手动锁死。
+    """
+    body = body or {}
+    jid = int(body.get("jid") or 0)
+    key = (body.get("key") or "").strip()
+    action = (body.get("action") or "").strip()
+    try:
+        target = int(body.get("set")) if body.get("set") not in (None, "") else None
+    except Exception:
+        target = None
+    rule = _rule_now()
+
+    if not key and jid:
+        try:
+            from core.download_engine import job_runtime as _rt_map
+            key = ((_rt_map or {}).get(jid) or {}).get("guard_key") or ""
+        except Exception:
+            key = ""
+
+    # ---- 没有在下的文件 ----
+    if not key:
+        # 在某个任务行上点 ±，但它这会儿没在下（排队/暂停/已完成）：
+        # 不能顺手去改全局上限，否则等于偷偷动了所有人的默认。
+        if jid:
+            return {"ok": False, "jid": jid, "rule_max": rule["max_parts"],
+                    "error": f"任务 #{jid} 现在没在下（排队 / 暂停 / 已完成），分块只能在它真正下载时调"}
+        old = rule["max_parts"]
+        if target is not None:
+            new = max(_RULE_MIN_PARTS, min(_RULE_MAX_PARTS, target))
+        elif action == "up":
+            new = min(_RULE_MAX_PARTS, old + 1)
+        elif action == "down":
+            new = max(_RULE_MIN_PARTS, old - 1)
+        else:
+            return {"error": "动作只支持 up / down / set"}
+        if new == old:
+            return {"ok": True, "parts": old, "parts_max": old, "rule_max": old,
+                    "msg": (f"已经是最多 {_RULE_MAX_PARTS} 块，加不上去了" if action == "up"
+                            else "已经是最少 1 块，减不下去了")}
+        ok, err = _rule_save({"DL_ADAPT_MAX_PARTS": new})
+        if not ok:
+            return {"error": f"规则没存上：{err}"}
+        return {"ok": True, "parts": new, "parts_max": new, "rule_max": new, "global_only": True,
+                "msg": f"🖐 全局规则已改成最多 {new} 块（没有在下的文件，下一个文件按这个跑）"}
+
+    # ---- 有正在下的文件：只改这个文件此刻的档位，绝不写回全局上限 ----
+    # [v7c-20261231] 用户纠正：± 是"这个文件现在开几路"，不是"最多允许几路"。
+    #   旧写法把结果写回 DL_ADAPT_MAX_PARTS，等于把天花板一起拧低（降到 2 之后
+    #   自动升档永远升不过 2），自动调节被手动锁死。现在档位与上限彻底分开：
+    #   ± 动档位，上限只由「最多」输入框 / 没任务时点 ± 来改。
+    try:
+        from core.flood_guard import GUARD as _G
+        r = _G.manual(key, action=action, target=target)
+    except Exception as e:
+        return {"error": f"手动调分块失败：{e}"}
+    r["ok"] = True
+    r["key"] = key
+    cur_parts, cur_cap = int(r.get("parts") or 0), int(r.get("parts_max") or 0)
+    r["rule_max"] = rule["max_parts"]
+    r["scoped"] = "job"
+    note = (f"；本文件已到顶 {cur_cap} 块（开局按上限定的段数），要更多请改上面的「最多」，下一个文件生效"
+            if cur_parts >= cur_cap else f"；全局上限 {rule['max_parts']} 块没动")
+    r["msg"] = (r.get("msg") or "") + note
+    return r
+
+
+def post_pose_ignore(body):
+    """[v7-20261231] 开关「忽略撞墙」—— 全局规则，手点＝永久改。
+
+    body: {"on": true|false}（带不带 jid 都一样，改的是规则本身）
+    开了：撞了不降档、不给账号静默、不歇长觉，只短退避 5~20s 接着拉，撞墙次数照记。
+    关：回到自动阶梯。写回配置 DL_IGNORE_FLOOD 落盘，重启仍生效。
+    """
+    body = body or {}
+    on = bool(body.get("on", True))
+    try:
+        from core.flood_guard import GUARD as _G
+        _G.set_global_ignore(on)
+    except Exception as e:
+        return {"error": f"开关忽略撞墙失败：{e}"}
+    ok, err = _rule_save({"DL_IGNORE_FLOOD": "true" if on else "false"})
+    if not ok:
+        return {"error": f"规则没存上：{err}"}
+    return {"ok": True, "ignore": on, "rule": _rule_now(),
+            "msg": ("🚫 已开启「忽略撞墙」：以后所有文件撞了都不降档/不静默/不歇长觉，缓一下接着拉（永久生效）"
+                    if on else "↩ 已关闭「忽略撞墙」：回到自动阶梯（撞了会降档/休息）")}
+
+
 def post_stop(body):
     """⏹ 停止任务：jobs.status → JOB_PAUSED，并投递 download_stop 让引擎真正中断当前文件"""
     jid = int(body.get("jid") or 0)

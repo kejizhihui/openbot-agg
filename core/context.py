@@ -4,6 +4,7 @@
 所有插件都从这里获取manager，不再各自import其他插件的context。
 插件之间通过core层的钩子机制解耦：每个插件注册自己的drain函数到core，core统一调度。
 """
+import os
 import asyncio
 import logging
 
@@ -12,7 +13,7 @@ logger = logging.getLogger(__name__)
 _manager = None
 _loop = None
 _drain_hooks = []  # 所有插件的drain函数列表
-DRAIN_HOOK_TIMEOUT = 120  # [FIX-20261201-P1-3] 单个 drain 钩子的硬超时（秒）
+DRAIN_HOOK_TIMEOUT = int(os.getenv("DRAIN_HOOK_TIMEOUT", "120"))
 
 
 def setup(manager):
@@ -70,3 +71,16 @@ async def _run_all_drains():
         except Exception as _e:
             # [FIX-20261024-A-13] 不再静默吞异常
             logger.warning(f"drain hook {getattr(hook, '__name__', hook)} 异常: {type(_e).__name__}: {_e}")
+
+
+# ---- 配置热更新（保存后由 core.config_runtime 调用）----
+def _refresh_from_env():
+    """重算本模块的模块级常量（保存配置后由 core.config_runtime 调用）"""
+    global DRAIN_HOOK_TIMEOUT
+    DRAIN_HOOK_TIMEOUT = int(os.getenv("DRAIN_HOOK_TIMEOUT", "120"))
+
+try:
+    from core.config_runtime import register_refresher as _reg_cfg_rt
+    _reg_cfg_rt(_refresh_from_env)
+except Exception:  # pragma: no cover
+    pass

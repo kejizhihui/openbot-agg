@@ -104,8 +104,8 @@
 ├── main.py          <span class="c">入口：启动 bot（单实例锁保护）</span>
 ├── requirements.txt  <span class="c">Python 依赖清单（打包用）</span>
 ├── Dockerfile        <span class="c">镜像构建（联网版 / 离线版）</span>
-├── .env              <span class="c">环境变量（挂载覆盖；缺失时自动从 .env.example 生成并备份 .env.bak）</span>
-├── .env.example      <span class="c">配置模板</span>
+├── config.default.json       <span class="c">全量默认值 + 字段元数据（随镜像发布，只读）</span>
+├── data/config/openbot.json  <span class="c">运行时配置（只存差异值；写前快照留 10 份）</span>
 ├── bootstrap/        <span class="k">启动层</span>
 │   └── launcher.py    <span class="c">启动编排：单实例锁 → 加载 core → 扫插件 → 挂调度 → 拉起子服务 → 同步命令菜单</span>
 ├── core/             <span class="k">★ 系统层（23 文件）</span>
@@ -123,7 +123,7 @@
 │   ├── permission.py       <span class="c">权限核心（三档 + 命令矩阵 + PermGuardHandler 全局网关）</span>
 │   ├── command_registry.py <span class="c">命令注册 + set_my_commands 菜单同步</span>
 │   ├── plugin_scanner.py   <span class="c">插件加载 / 热重载</span>
-│   ├── config_manager.py   <span class="c">配置中心（.env 读取，manager.config.get()）</span>
+│   ├── config_manager.py   <span class="c">配置内核（config.json 取代 .env；manager.config.get() 当兼容入口）</span>
 │   ├── database.py         <span class="c">数据层（jobs/tasks + 全局去重）</span>
 │   ├── context.py          <span class="c">全局上下文（共享各 manager 实例）</span>
 │   ├── singleton.py / logger.py / utils.py / validator.py / proxy_manager.py
@@ -240,13 +240,13 @@ def register(manager):
     </table>
       <p><b>换机三步</b>：① 插移动硬盘 → ② 双击 安装依赖.bat（首次才要）→ ③ 双击 启动OpenBot.bat → 开始开发。无需装 Python / 配环境变量 / 装数据库 / 拉代码——全在盘里。</p>
       <p><b>三个一键脚本</b>（放 OpenBotDev 根目录）：<code>安装依赖.bat</code>（pip 装 requirements，清华源）/ <code>启动OpenBot.bat</code>（python main.py）/ <code>重置数据.bat</code>（删 data + sessions 恢复出厂）。</p>
-      <p><b>注意事项</b>：盘内项目与 OneDrive 隔离（防锁文件/密钥上云）；.env 与 sessions/ 是明文密钥建议 BitLocker 加密；单实例锁防双 bot 抢 token；本地 bat 直跑只有 bot 本体（无 tunnel/clash 容器），公网访问用 Docker 三件套。</p>
+      <p><b>注意事项</b>：盘内项目与 OneDrive 隔离（防锁文件/密钥上云）；data/config/openbot.json 与 sessions/ 是明文密钥，建议 BitLocker 加密；单实例锁防双 bot 抢 token；本地 bat 直跑只有 bot 本体（无 tunnel/clash 容器），公网访问用 Docker 三件套。</p>
     </div>
   </div>
 
   <div class="hint"><b>提示：</b>日常开发直接改 <code>项目文件\bot\app</code> 源码，容器挂载实时生效，改完发 <code>/reload_plugins</code> 热重载无需重启。新增插件按「插件模板」5 步走：建目录 → 写 register → 建 help.txt → 重载 → 只调 core。</div>
 
-  <footer>OpenBot 开发手册 · 架构/结构/插件/数据/准则/环境 · 已同步当前版本</footer>
+  <footer>OpenBot 开发手册 · 架构/结构/插件/数据/准则/环境 · 已对齐 2026-12-31（镜像 beta.2.42）</footer>
 </div>
 <script>
 (function(){

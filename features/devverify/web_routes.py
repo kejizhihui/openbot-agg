@@ -244,12 +244,6 @@ def register_routes(app: FastAPI):
     async def dv_promote_stop(body: dict):
         return await _mtproto("promote_stop", {"task_id": body.get("task_id")})
 
-    @app.post("/api/devverify/sc_save")
-    async def dv_sc_save(body: dict):
-        return await _mtproto("sc_save", {"from_chat_id": body.get("from_chat_id"),
-                                           "message_id": body.get("message_id"),
-                                           "tags_text": body.get("tags_text", "")})
-
     @app.post("/api/devverify/gm_ban")
     async def dv_gm_ban(body: dict):
         return await _mtproto("gm_ban", {"chat_id": body.get("chat_id"), "user_id": body.get("user_id")})
@@ -365,7 +359,6 @@ def register_routes(app: FastAPI):
                 {"method": "POST", "path": "/api/devverify/create_download", "desc": "创建下载任务(跨插件)"},
                 {"method": "POST", "path": "/api/devverify/promote_start", "desc": "开始推广转发(跨插件)"},
                 {"method": "POST", "path": "/api/devverify/promote_stop", "desc": "停止推广转发(跨插件)"},
-                {"method": "POST", "path": "/api/devverify/sc_save", "desc": "收藏转发(跨插件)"},
                 {"method": "POST", "path": "/api/devverify/gm_ban", "desc": "封禁(群管理)"},
                 {"method": "POST", "path": "/api/devverify/gm_unban", "desc": "解封(群管理)"},
                 {"method": "POST", "path": "/api/devverify/gm_delete", "desc": "删消息(群管理)"},

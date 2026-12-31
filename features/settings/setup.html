@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenBot 首次配置</title>
+<style>
+:root{--bg:#0b1220;--panel:#111a2b;--line:#22304a;--txt:#e6edf7;--muted:#8fa3bf;--blue:#2AABEE;--grn:#31d0aa;--red:#ff5d7a;--yel:#ffc857;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#2AABEE,#1b6fd8);display:grid;place-items:center;font:700 14px var(--mono);color:#fff}
+h1{font-size:22px;margin:0}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.steps{display:flex;gap:8px;margin:18px 0 22px;flex-wrap:wrap}
+.step{flex:1;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--muted)}
+.step.on{border-color:var(--blue);color:var(--txt);box-shadow:0 0 0 1px rgba(42,171,238,.25) inset}
+.step .n{font:700 12px var(--mono);color:var(--blue);margin-right:6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 4px}
+.card .d{color:var(--muted);font-size:12.5px;margin-bottom:14px;line-height:1.6}
+label{display:block;font-size:13px;color:var(--txt);margin:12px 0 6px}
+label .tag{font:600 11px var(--mono);color:var(--muted);margin-left:6px}
+input[type=text]{width:100%;padding:11px 12px;border-radius:9px;border:1px solid var(--line);background:#0d1524;color:var(--txt);font-size:14px;font-family:var(--mono)}
+input:focus{outline:none;border-color:var(--blue)}
+.hint{color:var(--muted);font-size:12px;margin-top:6px;line-height:1.55}
+.help{color:var(--muted);font-size:12px;margin-top:5px;line-height:1.55}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{padding:11px 18px;border:0;border-radius:9px;background:var(--blue);color:#fff;font-size:14px;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.sm{padding:7px 12px;font-size:12.5px}
+.msg{margin-top:12px;font-size:13px;line-height:1.6;white-space:pre-wrap}
+.msg.err{color:var(--red)}
+.msg.ok{color:var(--grn)}
+.hide{display:none!important}
+.warn{background:rgba(255,200,87,.08);border:1px solid rgba(255,200,87,.35);color:var(--yel);border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.7;margin-bottom:16px}
+footer{color:var(--muted);font-size:12px;margin-top:24px;line-height:1.7}
+code{font-family:var(--mono);color:var(--blue)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">OB</div>
+    <div>
+      <h1>首次配置</h1>
+      <div class="sub">三步填完，保存后自动重启进入运行模式</div>
+    </div>
+  </header>
+
+  <div class="warn">
+    <b>这一步只能在局域网里做。</b>配置没完成时服务不对公网开放；保存后进程自重启，<br>
+    以后改配置去 <code>/settings</code> 页（受访问口令保护）。
+  </div>
+
+  <div class="steps">
+    <div class="step on" id="s1"><span class="n">1</span>设访问口令</div>
+    <div class="step" id="s2"><span class="n">2</span>Telegram 接入</div>
+    <div class="step" id="s3"><span class="n">3</span>代理与管理员</div>
+  </div>
+
+  <!-- 步骤1 -->
+  <div class="card" id="p1">
+    <h2>① 设一个访问口令</h2>
+    <div class="d">这个口令用来保护后面所有网页（含 <code>/settings</code>、<code>/mtlogin</code>）。局域网 127.0.0.1 访问不校验；手机/外网进来要输一次，管 30 天。</div>
+    <label>访问口令 <span class="tag">至少 4 个字符</span></label>
+    <input type="text" id="pwd" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="例如 admin">
+    <label>再输一遍确认</label>
+    <input type="text" id="pwd2" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="再输一遍">
+    <div class="msg err hide" id="m1"></div>
+    <div class="row" style="margin-top:16px"><button class="btn" id="next1">下一步</button></div>
+  </div>
+
+  <!-- 步骤2 -->
+  <div class="card hide" id="p2">
+    <h2>② Telegram 接入</h2>
+    <div class="d">Bot Token 从 @BotFather 拿；API_ID / API_HASH 在 my.telegram.org 申请。填完可以先点「测试」确认 bot 通不通。</div>
+
+    <label>Bot Token <span class="tag">数字ID:密钥</span></label>
+    <input type="text" id="BOT_TOKEN" autocomplete="off" spellcheck="false" placeholder="123456789:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx">
+    <div class="row" style="margin-top:8px">
+      <button class="btn ghost sm" id="testbot">测试这个 token</button>
+      <span class="hint" id="testbotmsg"></span>
+    </div>
+
+    <label>MTProto API_ID <span class="tag">纯数字</span></label>
+    <input type="text" id="API_ID" autocomplete="off" spellcheck="false" placeholder="12345678">
+
+    <label>MTProto API_HASH <span class="tag">32 位</span></label>
+    <input type="text" id="API_HASH" autocomplete="off" spellcheck="false" placeholder="32 位十六进制字符串">
+
+    <div class="msg err hide" id="m2"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn ghost" id="back2">上一步</button>
+      <button class="btn" id="next2">下一步</button>
+    </div>
+  </div>
+
+  <!-- 步骤3 -->
+  <div class="card hide" id="p3">
+    <h2>③ 代理与管理员</h2>
+    <div class="d">代理填同一个 docker 网络里的容器名（例如 <code>http://openbot-clash:7897</code>）；服务器在国外能直连就留空。管理员填你自己的 Telegram 用户 id，不是 bot 的 id。</div>
+
+    <label>代理地址 <span class="tag">可留空=直连</span></label>
+    <input type="text" id="PROXY" autocomplete="off" spellcheck="false" placeholder="http://openbot-clash:7897">
+    <div class="help">用 127.0.0.1 只能在 bot 自己容器里连本机代理；跨容器必须写容器名。</div>
+
+    <label>超级管理员 ID <span class="tag">必填</span></label>
+    <input type="text" id="ADMIN_ID" autocomplete="off" spellcheck="false" placeholder="你的 Telegram 用户 id，例如 1234567890">
+
+    <label>普通管理员 ID 列表 <span class="tag">可留空</span></label>
+    <input type="text" id="ADMIN_LIST" autocomplete="off" spellcheck="false" placeholder="逗号分隔，例如 123,456">
+
+    <div class="msg hide" id="m3"></div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn ghost" id="back3">上一步</button>
+      <button class="btn" id="finish">完成并启动</button>
+    </div>
+  </div>
+
+  <footer>
+    配置文件写在 <code id="cfgpath">data/config/openbot.json</code>，只存跟默认值不同的项，每次保存前留一份快照。<br>
+    默认值表随镜像走（<code>config.default.json</code>），升级镜像不会覆盖你的配置。
+  </footer>
+</div>
+
+<script>
+var $ = function(id){ return document.getElementById(id); };
+var PW = "";
+function show(n){
+  [1,2,3].forEach(function(i){
+    $("p"+i).classList.toggle("hide", i!==n);
+    $("s"+i).classList.toggle("on", i===n);
+  });
+}
+function err(id, t){ var e=$(id); if(!t){ e.classList.add("hide"); return;} e.textContent=t; e.classList.remove("hide"); }
+
+$("next1").onclick = function(){
+  var a=$("pwd").value.trim(), b=$("pwd2").value.trim();
+  if(a.length<4){ err("m1","口令至少 4 个字符"); return; }
+  if(a!==b){ err("m1","两遍口令不一致"); return; }
+  err("m1",""); PW=a; show(2);
+};
+$("back2").onclick = function(){ show(1); };
+$("next2").onclick = function(){
+  var t=$("BOT_TOKEN").value.trim(), i=$("API_ID").value.trim(), h=$("API_HASH").value.trim();
+  if(!t || t.indexOf(":")<0){ err("m2","Bot Token 格式不对（应为 数字ID:密钥）"); return; }
+  if(!/^\d+$/.test(i)){ err("m2","API_ID 必须是纯数字"); return; }
+  if(h.length!==32){ err("m2","API_HASH 应为 32 位字符串（现在 "+h.length+" 位）"); return; }
+  err("m2",""); show(3);
+};
+$("back3").onclick = function(){ show(2); };
+
+$("testbot").onclick = function(){
+  var btn=this; btn.disabled=true; $("testbotmsg").textContent="测试中…";
+  fetch("api/setup/test",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({kind:"bot",values:{BOT_TOKEN:$("BOT_TOKEN").value.trim(),PROXY:$("PROXY").value.trim()}})})
+  .then(function(r){return r.json()}).then(function(d){
+    btn.disabled=false;
+    $("testbotmsg").textContent = d.ok ? ("✅ 通了：@"+(d.username||"?")+"（id "+(d.id||"?")+"）") : ("❌ "+(d.error||"失败"));
+  }).catch(function(e){
+    btn.disabled=false; $("testbotmsg").textContent = "❌ 请求失败："+e;
+  });
+};
+
+$("finish").onclick = function(){
+  var v={
+    BOT_TOKEN:$("BOT_TOKEN").value.trim(), API_ID:$("API_ID").value.trim(),
+    API_HASH:$("API_HASH").value.trim(), PROXY:$("PROXY").value.trim(),
+    ADMIN_ID:$("ADMIN_ID").value.trim(), ADMIN_LIST:$("ADMIN_LIST").value.trim()
+  };
+  var btn=this; btn.disabled=true; var e3=$("m3"); e3.className="msg hide";
+  fetch("api/setup/save",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({password:PW,password2:PW,values:v})})
+  .then(function(r){return r.json()}).then(function(d){
+    if(!d.ok){ btn.disabled=false; e3.className="msg err"; e3.textContent=(d.error||"保存失败"); return; }
+    e3.className="msg ok";
+    e3.textContent="✅ 配置已保存。进程正在自重启，约 5~10 秒后刷新这个地址就会进入运行模式（页面变 /settings，登录入口 /mtlogin）。";
+    [1,2,3].forEach(function(i){ $("p"+i).querySelector(".row") && ($("p"+i).querySelector(".row").style.display="none"); });
+  }).catch(function(e2){
+    btn.disabled=false; e3.className="msg err"; e3.textContent="请求失败："+e2;
+  });
+};
+
+// 进来先看服务端状态：已经配好了就直接跳 /settings
+fetch("api/setup/state").then(function(r){return r.json()}).then(function(d){
+  if(d && d.needs_setup===false){ location.href="/settings"; return; }
+  if(d && d.config_path){ $("cfgpath").textContent = d.config_path; }
+}).catch(function(){});
+</script>
+</body>
+</html>

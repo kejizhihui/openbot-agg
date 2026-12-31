@@ -4,12 +4,13 @@ features/devverify/self_check.py —— 自主巡检（AI 调教第2项）
 确定性健康检查后台循环：不调用 LLM（省 token），每 15 分钟跑一次，
 发现异常（MTProto 断连 / 下载任务异常积压 / 磁盘不足）记录日志并私聊管理员。
 """
+import os
 import asyncio
 import logging
 
 logger = logging.getLogger(__name__)
 
-CHECK_INTERVAL = 900  # 15 分钟
+CHECK_INTERVAL = int(os.getenv("SELF_CHECK_INTERVAL", "900"))
 
 # 自动消化防并发：同一时刻只允许一个 AI 消化任务在跑（避免重复吃/重复 token）
 _digest_busy = False
@@ -169,3 +170,16 @@ async def self_check_loop(manager):
         logger.info("自主巡检循环已停止")
     except Exception as e:
         logger.error(f"自主巡检循环崩溃: {e}")
+
+
+# ---- 配置热更新（保存后由 core.config_runtime 调用）----
+def _refresh_from_env():
+    """重算本模块的模块级常量（保存配置后由 core.config_runtime 调用）"""
+    global CHECK_INTERVAL
+    CHECK_INTERVAL = int(os.getenv("SELF_CHECK_INTERVAL", "900"))
+
+try:
+    from core.config_runtime import register_refresher as _reg_cfg_rt
+    _reg_cfg_rt(_refresh_from_env)
+except Exception:  # pragma: no cover
+    pass

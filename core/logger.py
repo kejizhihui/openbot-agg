@@ -69,7 +69,7 @@ def get_plugin_logger(rel_mod_path: str):
 def setup_logger():
     # 0. LOG_LEVEL 生效：控制主日志(root)与文件handler级别（默认 DEBUG 深度复盘，
     #    可设 INFO/WARNING 降噪，尤其压制 gm 群消息 DEBUG 刷屏）
-    _level_name = (os.getenv("LOG_LEVEL") or "DEBUG").strip().upper()
+    _level_name = (os.getenv("LOG_LEVEL") or "INFO").strip().upper()
     root_level = getattr(logging, _level_name, logging.DEBUG)
 
     # 1. 抑制第三方库噪音 (保持控制台清爽)

@@ -148,6 +148,79 @@ def _find_command_help(name):
             hits.append((mod, s))
     return hits[:6]
 
+def _build_tmp_parts():
+    """[2026-12-30] tmp_plugins/ 下临时插件的 help.txt：单独成段（不与 features 模块混排），
+    一个文件夹一个插件、各自一块、块间空行隔开。没有可读的 help.txt 就整段不出现。"""
+    base = Path(__file__).resolve().parent.parent.parent   # app 根
+    root = base / "tmp_plugins"
+    if not root.is_dir():
+        return []
+
+    parts = [
+        "🧩 <b>临时插件（tmp_plugins）</b>",
+        "<i>这些是放在 tmp_plugins/ 里的插件，一个文件夹就是一个插件，各自说明独立</i>",
+        "",
+    ]
+
+    found = False
+    for folder in sorted(root.iterdir()):
+        if not folder.is_dir():
+            continue
+        txt = folder / "help.txt"
+        if not txt.exists():
+            continue
+        try:
+            content = txt.read_text(encoding="utf-8", errors="ignore").strip()
+        except Exception as e:
+            logger.error(f"读取临时插件文档 {txt} 异常: {e}")
+            continue
+        if not content:
+            continue
+        # 与 features 段一致：转义 <>，防 Telegram HTML 解析失败整段降级
+        content = content.replace("<", "&lt;").replace(">", "&gt;")
+        parts.append(f"📦 <b>临时插件 / {folder.name}</b>")
+        parts.append(content)
+        parts.append("──────────────────")
+        parts.append("")          # 块与块之间留空行，别挤在一起
+        found = True
+
+    if not found:
+        return []
+    parts.append("💡 管理：网页 /assets → 临时插件（同一插件再传一次＝整包替换，zztest 受保护）")
+    parts.append(f"🕒 <i>数据更新时间：{time.strftime('%H:%M:%S')}</i>")
+    return parts
+
+
+async def _send_parts(msg, parts, max_len=4000):
+    """把 parts 按长度拼成若干条消息依次发送（HTML 优先，失败降级纯文本）。返回发送条数。"""
+    chunks, cur, n = [], [], 0
+    for p in parts:
+        pl = len(p) + 1
+        if n + pl > max_len and cur:
+            chunks.append("\n".join(cur))
+            cur, n = [p], pl
+        else:
+            cur.append(p)
+            n += pl
+    if cur:
+        chunks.append("\n".join(cur))
+
+    for i, chunk in enumerate(chunks):
+        try:
+            # 先按 HTML 发送，保留官方 help.txt 里精心写的格式
+            await msg.reply_text(chunk, parse_mode="HTML")
+        except Exception:
+            # 若内容含非法 HTML 标签解析失败，自动降级为纯文本发送，保证不崩
+            # [2026-12-08] 降级时先把代码里自己加的标签剥掉，否则用户会看到裸露的 <b></b>
+            plain = chunk
+            for tag in ("<b>", "</b>", "<i>", "</i>", "<code>", "</code>", "<u>", "</u>", "<s>", "</s>"):
+                plain = plain.replace(tag, "")
+            await msg.reply_text(plain)
+        if i < len(chunks) - 1:
+            await asyncio.sleep(0.5)  # 避免触发频率限制
+    return len(chunks)
+
+
 async def handle_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """【指令 /help】自动扫描全量插件目录下的 help.txt 并聚合
 
@@ -237,38 +310,14 @@ async def handle_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     help_parts.append(f"🕒 <i>数据更新时间：{time.strftime('%H:%M:%S')}</i>")
 
-    # 拼装最终消息内容（超过 4096 字符自动分条发送，避免 Telegram 超长报错）
-    MAX_LEN = 4000  # 留一点余量给 HTML 标签
-    chunks = []
-    current_chunk = []
-    current_len = 0
+    # 4.1 系统模块（features）先发
+    await _send_parts(update.effective_message, help_parts)
 
-    for part in help_parts:
-        part_len = len(part) + 1  # +1 for newline
-        if current_len + part_len > MAX_LEN and current_chunk:
-            chunks.append("\n".join(current_chunk))
-            current_chunk = [part]
-            current_len = part_len
-        else:
-            current_chunk.append(part)
-            current_len += part_len
-
-    if current_chunk:
-        chunks.append("\n".join(current_chunk))
-
-    for i, chunk in enumerate(chunks):
-        try:
-            # 先按 HTML 发送，保留官方 help.txt 里精心写的格式
-            await update.effective_message.reply_text(chunk, parse_mode="HTML")
-        except Exception:
-            # 若内容含非法 HTML 标签解析失败，自动降级为纯文本发送，保证不崩
-            # [2026-12-08] 降级时先把代码里自己加的标签剥掉，否则用户会看到裸露的 <b></b>
-            plain = chunk
-            for tag in ("<b>", "</b>", "<i>", "</i>", "<code>", "</code>", "<u>", "</u>", "<s>", "</s>"):
-                plain = plain.replace(tag, "")
-            await update.effective_message.reply_text(plain)
-        if i < len(chunks) - 1:
-            await asyncio.sleep(0.5)  # 避免触发频率限制
+    # 4.2 临时插件（tmp_plugins）单独一段、单独成条发，不跟系统模块堆在一起
+    tmp_parts = _build_tmp_parts()
+    if tmp_parts:
+        await asyncio.sleep(0.5)
+        await _send_parts(update.effective_message, tmp_parts)
 
 # ===================== 统一注册入口 =====================
 

@@ -328,7 +328,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "create_chat",
-            "description": "创建一个新群聊，并自动把bot拉进群（可用于建审稿群、发布群等）。若用户要求把创建者/管理员/自己拉进群，usernames 传['your_admin_username']（你自己的 @用户名）。",
+            "description": "创建一个新群聊，并自动把bot拉进群（可用于建审稿群、发布群等）。若用户要求把创建者/管理员/自己拉进群，usernames 传管理员主账号的 @用户名。",
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -339,7 +339,7 @@ TOOLS = [
                     "usernames": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "可选，额外要拉入群用户的@用户名列表，如拉管理员传['your_admin_username']"
+                        "description": "可选，额外要拉入群用户的@用户名列表，如拉管理员传['你的管理员用户名']"
                     }
                 },
                 "required": ["title"]
@@ -521,22 +521,6 @@ TOOLS = [
                     "reason": {"type": "string", "description": "可选，触发原因，便于日志追溯"}
                 },
                 "required": []
-            }
-        }
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "sc_save_to_favorites",
-            "description": "把指定群的某条消息转存到收藏夹（对应 /sc）。",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "from_chat_id": {"type": "integer", "description": "来源群/频道ID"},
-                    "message_id": {"type": "integer", "description": "要转存的消息ID"},
-                    "tags_text": {"type": "string", "description": "可选，转存时的标签/备注文字"}
-                },
-                "required": ["from_chat_id", "message_id"]
             }
         }
     },
@@ -1023,13 +1007,8 @@ async def _get_promote_configs(manager):
 
 async def _get_bot_status(manager):
     """获取bot状态"""
-    username = ""
-    try:
-        username = str((getattr(manager, "config", {}) or {}).get("BOT_USERNAME", "") or "")
-    except Exception:
-        username = ""
     return {
-        "bot": ("@" + username) if username else "(未配置 BOT_USERNAME)",
+        "bot": "@my_openbot_bot",
         "mtproto": "已登录",
         "web": "运行中 (7777)"
     }
@@ -1507,17 +1486,6 @@ async def _reset_poll(manager, reason: str = ""):
         return {"ok": True, "data": f"轮询已强制重建（原因: {reason or 'AI调用'}）"}
     except Exception as e:
         return {"ok": False, "error": str(e), "reason": reason}
-
-
-async def _sc_save_to_favorites(manager, from_chat_id: int, message_id: int, tags_text: str = ""):
-    """转存到收藏夹（/sc）"""
-    import httpx
-    async with httpx.AsyncClient() as client:
-        resp = await client.post(
-            "http://127.0.0.1:7777/api/devverify/sc_save",
-            json={"from_chat_id": from_chat_id, "message_id": message_id, "tags_text": tags_text or ""}
-        )
-        return resp.json()
 
 
 async def _get_disk_usage(manager):
@@ -2350,7 +2318,6 @@ def get_tool_functions(manager):
         "list_managed_groups": lambda **kw: _list_managed_groups(manager, **kw),
         "execute_command": lambda **kw: _execute_command(manager, **kw),
         "reset_poll": lambda **kw: _reset_poll(manager, **kw),
-        "sc_save_to_favorites": lambda **kw: _sc_save_to_favorites(manager, **kw),
         "get_disk_usage": lambda **kw: _get_disk_usage(manager, **kw),
         "list_admins": lambda **kw: _list_admins(manager, **kw),
         "get_autopost_config": lambda **kw: _get_autopost_config(manager, **kw),

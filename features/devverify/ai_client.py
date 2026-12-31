@@ -12,10 +12,10 @@ from typing import List, Dict, Any
 
 logger = logging.getLogger(__name__)
 
-# 从环境变量读取配置
-AI_BASE_URL = os.getenv("AI_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3")
+# 从环境变量读取配置（兜底默认值，与 config.default.json 保持一致）
+AI_BASE_URL = os.getenv("AI_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
 AI_API_KEY = os.getenv("AI_API_KEY", "")
-AI_MODEL = os.getenv("AI_MODEL", "doubao-pro-32k")
+AI_MODEL = os.getenv("AI_MODEL", "glm-4-flash")
 
 
 # token/额度/认证类错误提示词（命中就判定为 token 问题，需主动通知管理员）
@@ -33,7 +33,7 @@ _notify_tasks = set()
 LAST_USAGE = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0, "rounds": 0}
 
 # 单个工具结果回填给模型的最大字符数（防止一次读大文件把上下文撑爆）
-MAX_TOOL_RESULT_CHARS = 6000
+MAX_TOOL_RESULT_CHARS = int(os.getenv("AI_MAX_TOOL_CHARS", "6000"))
 
 
 def _reset_usage():
@@ -116,33 +116,30 @@ def _spawn_notify(err_text):
 
 
 def _load_env_ai():
-    """每次调用动态从 .env 读 AI 配置（支持 /aimodel 热切换，无需重启）。
+    """每次调用动态读 AI 配置（支持 /aimodel 热切换，无需重启）。
 
-    返回 dict：model/base_url/api_key/model_list/base_url_list/key_list。
-    .env 缺失或读失败时回退到模块级默认值。"""
+    配置来源已从 .env 迁到 Web 配置体系（ConfigStore：config.default.json 默认值 +
+    data/config/openbot.json 差异值，合并后的值同时回写 os.environ）。
+    不再读 /app/.env；读失败时回退到模块级默认值。"""
     cfg = {
         "model": AI_MODEL, "base_url": AI_BASE_URL, "api_key": AI_API_KEY,
         "model_list": [], "base_url_list": [], "key_list": [],
     }
-    envp = "/app/.env"  # 容器内 .env 挂载位置
-    if not os.path.exists(envp):
-        envp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".env")
     try:
-        import re
-        kv = {}
-        with open(envp, encoding="utf-8") as f:
-            for ln in f:
-                m = re.match(r"^\s*([A-Za-z0-9_]+)\s*=\s*(.*?)\s*$", ln)
-                if m:
-                    kv[m.group(1)] = m.group(2).strip()
-        cfg["model"] = kv.get("AI_MODEL", cfg["model"])
-        cfg["base_url"] = kv.get("AI_BASE_URL", cfg["base_url"])
-        cfg["api_key"] = kv.get("AI_API_KEY", cfg["api_key"])
-        cfg["model_list"] = [x.strip() for x in kv.get("AI_MODEL_LIST", "").split(",") if x.strip()]
-        cfg["base_url_list"] = [x.strip() for x in kv.get("AI_BASE_URL_LIST", "").split(",") if x.strip()]
-        cfg["key_list"] = [x.strip() for x in kv.get("AI_API_KEY_LIST", "").split(",") if x.strip()]
+        from core.config_store import ConfigStore
+        m = ConfigStore().read_merged()
+
+        def _g(k):
+            return (m.get(k) or os.environ.get(k) or "").strip()
+
+        cfg["model"] = _g("AI_MODEL") or cfg["model"]
+        cfg["base_url"] = _g("AI_BASE_URL") or cfg["base_url"]
+        cfg["api_key"] = _g("AI_API_KEY") or cfg["api_key"]
+        cfg["model_list"] = [x.strip() for x in _g("AI_MODEL_LIST").split(",") if x.strip()]
+        cfg["base_url_list"] = [x.strip() for x in _g("AI_BASE_URL_LIST").split(",") if x.strip()]
+        cfg["key_list"] = [x.strip() for x in _g("AI_API_KEY_LIST").split(",") if x.strip()]
     except Exception as e:
-        logger.warning(f"读取 .env AI 配置失败: {e}")
+        logger.warning(f"读取 AI 配置失败（用默认值）: {e}")
     return cfg
 
 
@@ -163,8 +160,8 @@ async def chat_with_tools(
     cfg = _load_env_ai()
     _reset_usage()
     if not cfg["api_key"]:
-        _spawn_notify("未配置 AI_API_KEY（.env 缺少或为空）")
-        return "❌ 未配置AI_API_KEY，请在.env里填写"
+        _spawn_notify("未配置 AI_API_KEY（Web 配置里缺少或为空）")
+        return "❌ 未配置 AI_API_KEY，请在 /settings 页面「AI 插件」里填写"
 
     # 多平台多模型：主模型用 cfg 的 base_url/key/model；
     # 备用模型从 model_list 取，每个可用 base_url_list/key_list 指定独立端点
@@ -230,7 +227,7 @@ async def chat_with_tools(
             return "❌ AI 返回结构异常（choices 为空），请稍后重试或 /aimodel 切换模型"
 
         # 多轮工具循环：AI 可连续调用工具（如连续读多个文件），直到 AI 决定总结（不再要工具）
-        MAX_TOOL_ROUNDS = 20
+        MAX_TOOL_ROUNDS = int(os.getenv("AI_MAX_TOOL_ROUNDS", "20"))
         rounds = 0
         while choice.get("tool_calls"):
             rounds += 1
@@ -312,3 +309,19 @@ async def chat_with_tools(
                     f"prompt {LAST_USAGE['prompt_tokens']} / completion {LAST_USAGE['completion_tokens']} "
                     f"/ total {LAST_USAGE['total_tokens']}")
         return text
+
+
+# ---- 配置热更新（保存后由 core.config_runtime 调用）----
+def _refresh_from_env():
+    """重算本模块的模块级常量（保存配置后由 core.config_runtime 调用）"""
+    global AI_BASE_URL, AI_API_KEY, AI_MODEL, MAX_TOOL_RESULT_CHARS
+    AI_BASE_URL = os.getenv("AI_BASE_URL", "https://open.bigmodel.cn/api/paas/v4")
+    AI_API_KEY = os.getenv("AI_API_KEY", "")
+    AI_MODEL = os.getenv("AI_MODEL", "glm-4-flash")
+    MAX_TOOL_RESULT_CHARS = int(os.getenv("AI_MAX_TOOL_CHARS", "6000"))
+
+try:
+    from core.config_runtime import register_refresher as _reg_cfg_rt
+    _reg_cfg_rt(_refresh_from_env)
+except Exception:  # pragma: no cover
+    pass

@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenBot · 数据与插件</title>
+<style>
+:root{--bg:#0b1220;--panel:#111a2b;--line:#22304a;--txt:#e6edf7;--muted:#8fa3bf;--blue:#2AABEE;--grn:#31d0aa;--red:#ff5d7a;--yel:#ffc857;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:22px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#2AABEE,#1b6fd8);display:grid;place-items:center;font:700 14px var(--mono);color:#fff}
+h1{font-size:22px;margin:0}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.badge{margin-left:auto;font:600 12px var(--mono);border-radius:999px;padding:5px 12px;border:1px solid var(--line);background:var(--panel);color:var(--blue)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 10px}
+.tab{padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;font-size:13.5px;font-weight:600}
+.tab.on{border-color:var(--blue);color:#fff;background:#16233c}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{padding:9px 15px;border:0;border-radius:9px;background:var(--blue);color:#fff;font-size:13.5px;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--txt)}
+.btn.sm{padding:5px 10px;font-size:12px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+input[type=text]{padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:#0d1524;color:var(--txt);font-size:13px;font-family:var(--mono)}
+.lbl{color:var(--muted);font-size:12.5px}
+.chk{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px}
+table{width:100%;border-collapse:collapse;margin-top:6px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);font-size:13px;text-align:left}
+th{color:var(--muted);font-weight:600;font-size:12px}
+td.n{font-family:var(--mono);word-break:break-all}
+td.s{font-family:var(--mono);color:var(--muted);white-space:nowrap;width:82px}
+td.t{font-family:var(--mono);color:var(--muted);white-space:nowrap;width:120px}
+.ops{white-space:nowrap;width:120px;text-align:right}
+tr.grp td{background:#141d2e;font-weight:600}
+tr.grp td.n{font-family:inherit}
+tr.sub td.n{padding-left:28px;color:var(--muted)}
+.msg{margin-top:10px;font-size:13px;white-space:pre-wrap;line-height:1.7}
+.msg.err{color:var(--red)}.msg.ok{color:var(--grn)}.msg.warn{color:var(--yel)}
+.hide{display:none!important}
+.drawer{border:1px solid var(--blue);border-radius:14px;background:#0d1524;margin-bottom:12px;overflow:hidden}
+.dh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.dh b{font-size:13px;font-family:var(--mono);word-break:break-all}
+.dh .x{margin-left:auto}
+pre{max-height:52vh;overflow:auto;padding:14px;margin:0;font:12.5px/1.6 var(--mono);color:#cfe0f5;white-space:pre-wrap;word-break:break-all}
+.note{color:var(--muted);font-size:12px;margin-top:18px;line-height:1.8}
+code{font-family:var(--mono);color:var(--blue)}
+@media(max-width:620px){td.t{display:none}th:nth-child(3){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">OB</div>
+    <div>
+      <h1>数据与插件</h1>
+      <div class="sub">投喂箱 / 知识库 / 临时插件：看、下载（可整包）、上传（同名=替换）</div>
+    </div>
+    <div class="badge" id="badge">加载中…</div>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="panel">
+    <div class="tools">
+      <button class="btn ghost" id="reload">刷新列表</button>
+      <button class="btn ghost" id="zip">整包下载 zip</button>
+      <button class="btn" id="pick">上传文件</button>
+      <input type="file" id="file" multiple class="hide">
+      <span class="lbl">目标子目录</span>
+      <input type="text" id="subdir" placeholder="可空，如 2026-12" style="width:150px">
+      <label class="chk"><input type="checkbox" id="ow" checked>覆盖同名</label>
+    </div>
+    <div class="tools hide" id="pkgtools" style="margin-top:12px;border-top:1px dashed var(--line);padding-top:12px">
+      <button class="btn" id="pickpkg">上传插件包（zip）</button>
+      <input type="file" id="pkgfile" accept=".zip,application/zip,application/x-zip-compressed" class="hide">
+      <span class="lbl">包名</span>
+      <input type="text" id="pkgname" placeholder="可空，默认取包内目录名" style="width:170px">
+      <span class="lbl">整包替换：旧包整个搬到 data/asset_bak，不留旧文件</span>
+    </div>
+    <div class="msg hide" id="log"></div>
+  </div>
+
+  <div class="drawer hide" id="drawer">
+    <div class="dh"><b id="dtitle"></b><span class="btn sm ghost x" id="dclose">关闭</span></div>
+    <pre id="dbody"></pre>
+  </div>
+
+  <div class="panel">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <b id="curlabel" style="font-size:15px">投喂箱</b>
+      <span class="lbl" id="curstat"></span>
+    </div>
+    <table>
+      <thead><tr><th>文件</th><th>大小</th><th>修改时间</th><th class="ops">操作</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="msg hide" id="empty"></div>
+  </div>
+
+  <div class="note">
+    上传规则：<b>同名即替换</b>（替换前自动留一份快照在 <code>data/asset_bak</code>，原目录不会被 .bak 污染）。<br>
+    各目录语义：投喂箱是 bot 只追加写的原始记录、你手传则是替换；知识库同；<b>临时插件按"一个插件=一个文件夹"整包上传（zip）</b>，同名即整包替换，传完在聊天发 <code>/reload_plugins</code> 生效；<code>zztest</code> 是常驻模板，此页不许覆盖。<br>
+    <b>下载也一样：每个插件文件夹那一行有「⬇ 打包下载」，点一下就把这个插件整个打成 zip</b>（不必展开一个个文件下）；顶部「整包下载 zip」是打整个根目录。<br>
+    大小上限：单文件 32MB、整包 300MB；只允许在这三个目录里读写，不允许越界。
+  </div>
+</div>
+
+<script>
+var $=function(id){return document.getElementById(id)};
+var ROOTS=[], CUR='feed_box', LIST=[];
+
+function fmt(n){
+  if(n<1024) return n+' B';
+  if(n<1048576) return (n/1024).toFixed(1)+' KB';
+  if(n<1073741824) return (n/1048576).toFixed(1)+' MB';
+  return (n/1073741824).toFixed(2)+' GB';
+}
+function say(txt,cls){ var e=$('log'); e.className='msg '+(cls||''); e.textContent=txt; }
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]}); }
+
+function renderTabs(){
+  var h='';
+  ROOTS.forEach(function(r){
+    h+='<div class="tab'+(r.root===CUR?' on':'')+'" data-r="'+r.root+'">'+r.label+
+       ' <span style="opacity:.7;font-size:11.5px">'+r.count+' 个 / '+fmt(r.size)+'</span></div>';
+  });
+  $('tabs').innerHTML=h;
+  Array.prototype.forEach.call($('tabs').children,function(el){
+    el.onclick=function(){ CUR=el.getAttribute('data-r'); $('drawer').classList.add('hide'); renderTabs(); loadList(); };
+  });
+  $('pkgtools').className='tools'+(CUR==='tmp_plugins'?'':' hide');
+}
+
+function renderRoots(){
+  var r=ROOTS.filter(function(x){return x.root===CUR})[0];
+  if(r){ $('curlabel').textContent=r.label; $('curstat').textContent=r.desc+' · 目录 '+r.path+' · 共 '+r.count+' 个文件 / '+fmt(r.size); }
+}
+
+function loadRoots(cb){
+  fetch('api/assets/roots').then(function(x){return x.json()}).then(function(d){
+    if(!d.ok){ say(d.error||'读取失败','err'); return; }
+    ROOTS=d.roots;
+    var t=ROOTS.reduce(function(a,b){return a+b.count+'/'+b.size},0);
+    var tot=ROOTS.reduce(function(a,b){return a+b.count},0);
+    $('badge').textContent=tot+' 个文件';
+    renderTabs(); renderRoots(); if(cb) cb();
+  }).catch(function(e){ say('接口不通：'+e,'err'); });
+}
+
+function loadList(){
+  $('drawer').classList.add('hide');
+  say('读取中…');
+  fetch('api/assets/list?root='+encodeURIComponent(CUR)).then(function(x){return x.json()}).then(function(d){
+    if(!d.ok){ say(d.error||'读取失败','err'); $('rows').innerHTML=''; return; }
+    LIST=d.files||[];
+    $('log').classList.add('hide');
+    renderRoots();
+    if(CUR === 'tmp_plugins'){ renderPkgGroups(); }
+    else {
+      var h='';
+      LIST.forEach(function(f,i){
+        h+='<tr><td class="n">'+esc(f.path)+'</td><td class="s">'+fmt(f.size)+'</td><td class="t">'+esc(f.t)+
+           '</td><td class="ops"><button class="btn sm ghost" data-v="'+i+'">预览</button> '+
+           '<button class="btn sm ghost" data-d="'+i+'">下载</button></td></tr>';
+      });
+      $('rows').innerHTML=h;
+      Array.prototype.forEach.call($('rows').querySelectorAll('[data-v]'),function(b){
+        b.onclick=function(){ preview(LIST[+b.getAttribute('data-v')]); };
+      });
+      Array.prototype.forEach.call($('rows').querySelectorAll('[data-d]'),function(b){
+        b.onclick=function(){ download(LIST[+b.getAttribute('data-d')]); };
+      });
+    }
+    $('empty').className='msg '+(LIST.length?'hide':'warn');
+    if(!LIST.length) $('empty').textContent='这个目录还是空的。用上面「上传文件」传进去。';
+  }).catch(function(e){ say('接口不通：'+e,'err'); });
+}
+
+// ===== 临时插件：按"插件＝文件夹"分组显示（不逐文件平铺）=====
+var EXP = {};
+
+function renderPkgGroups(){
+  var groups = {}, loose = [];
+  LIST.forEach(function(f){
+    var i = String(f.path).indexOf('/');
+    if(i < 0){ loose.push(f); return; }
+    var k = String(f.path).slice(0, i);
+    (groups[k] = groups[k] || []).push(f);
+  });
+  var h = '';
+  Object.keys(groups).sort().forEach(function(k){
+    var fs = groups[k];
+    var size = fs.reduce(function(a,x){ return a + (x.size||0); }, 0);
+    var last = fs.map(function(x){ return x.t; }).sort().pop() || '';
+    var open = !!EXP[k];
+    h += '<tr class="grp"><td class="n">📁 '+esc(k)+'</td><td class="s">'+fs.length+' 个 / '+fmt(size)+'</td>'
+       + '<td class="t">'+esc(last)+'</td><td class="ops">'
+       + '<button class="btn sm" data-z="'+esc(k)+'" title="把整个 '+esc(k)+' 文件夹打成一个 zip 下载">⬇ 打包下载</button> '
+       + '<button class="btn sm ghost" data-g="'+esc(k)+'">'
+       + (open?'收起':'展开')+'</button></td></tr>';
+    if(open){
+      fs.forEach(function(f){
+        var idx = LIST.indexOf(f);
+        h += '<tr class="sub"><td class="n">'+esc(String(f.path).slice(k.length+1))+'</td>'
+           + '<td class="s">'+fmt(f.size)+'</td><td class="t">'+esc(f.t)
+           + '</td><td class="ops"><button class="btn sm ghost" data-pv="'+idx+'">预览</button> '
+           + '<button class="btn sm ghost" data-dl="'+idx+'">下载</button></td></tr>';
+      });
+    }
+  });
+  if(loose.length){
+    var sz = loose.reduce(function(a,x){ return a + (x.size||0); }, 0);
+    var lop = !!EXP['__root__'];
+    h += '<tr class="grp"><td class="n">📄 根目录散文件</td><td class="s">'+loose.length+' 个 / '+fmt(sz)+'</td>'
+       + '<td class="t"></td><td class="ops"><button class="btn sm ghost" data-g="__root__">'
+       + (lop?'收起':'展开')+'</button></td></tr>';
+    if(lop){
+      loose.forEach(function(f){
+        var idx = LIST.indexOf(f);
+        h += '<tr class="sub"><td class="n">'+esc(f.name)+'</td><td class="s">'+fmt(f.size)+'</td><td class="t">'+esc(f.t)
+           + '</td><td class="ops"><button class="btn sm ghost" data-pv="'+idx+'">预览</button> '
+           + '<button class="btn sm ghost" data-dl="'+idx+'">下载</button></td></tr>';
+      });
+    }
+  }
+  $('rows').innerHTML = h;
+  Array.prototype.forEach.call($('rows').querySelectorAll('[data-z]'), function(b){
+    b.onclick = function(){ zipDir(b.getAttribute('data-z')); };
+  });
+  Array.prototype.forEach.call($('rows').querySelectorAll('[data-g]'), function(b){
+    b.onclick = function(){ var k = b.getAttribute('data-g'); EXP[k] = !EXP[k]; renderPkgGroups(); };
+  });
+  Array.prototype.forEach.call($('rows').querySelectorAll('[data-pv]'), function(b){
+    b.onclick = function(){ preview(LIST[+b.getAttribute('data-pv')]); };
+  });
+  Array.prototype.forEach.call($('rows').querySelectorAll('[data-dl]'), function(b){
+    b.onclick = function(){ download(LIST[+b.getAttribute('data-dl')]); };
+  });
+}
+
+function preview(f){
+  $('dtitle').textContent=f.path;
+  $('dbody').textContent='读取中…';
+  $('drawer').classList.remove('hide');
+  fetch('api/assets/text?root='+encodeURIComponent(CUR)+'&path='+encodeURIComponent(f.path))
+  .then(function(x){return x.json()}).then(function(d){
+    if(!d.ok){ $('dbody').textContent=(d.error||'预览失败')+'\n\n可以点「下载」拿到原文件。'; return; }
+    $('dbody').textContent=d.text+(d.truncated?('\n\n…（已显示前 '+d.shown_lines+' / 共 '+d.total_lines+' 行，完整内容请下载）'):'');
+  }).catch(function(e){ $('dbody').textContent='接口不通：'+e; });
+}
+
+function download(f){
+  var u='api/assets/raw?root='+encodeURIComponent(CUR)+'&path='+encodeURIComponent(f.path);
+  var a=document.createElement('a'); a.href=u; a.download=f.name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+function b64(file){
+  return new Promise(function(res,rej){
+    var fr=new FileReader();
+    fr.onload=function(){ var s=String(fr.result||''); var i=s.indexOf('base64,'); res(i>=0?s.slice(i+7):''); };
+    fr.onerror=function(){ rej(new Error('读取本地文件失败')); };
+    fr.readAsDataURL(file);
+  });
+}
+
+function uploadOne(file){
+  var sub=$('subdir').value.trim().replace(/^\/+/,'');
+  var p=(sub?sub+'/':'')+file.name;
+  var ow=$('ow').checked;
+  return b64(file).then(function(c){
+    return fetch('api/assets/upload',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({root:CUR,path:p,content_b64:c,overwrite:ow})
+    }).then(function(x){return x.json()}).then(function(d){
+      if(d.ok) return d;
+      if(d.exists && confirm('「'+p+'」已存在，要用这个新文件替换吗？')) {
+        return fetch('api/assets/upload',{
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({root:CUR,path:p,content_b64:c,overwrite:true})
+        }).then(function(x){return x.json()});
+      }
+      throw new Error(d.error||'上传失败');
+    });
+  });
+}
+
+function doUpload(files){
+  var arr=Array.prototype.slice.call(files);
+  if(!arr.length) return;
+  var lines=[], done=0;
+  say('上传中 0/'+arr.length+'…');
+  var seq=Promise.resolve();
+  arr.forEach(function(f){
+    seq=seq.then(function(){
+      return uploadOne(f).then(function(d){
+        done++; lines.push('✅ '+d.path+'  '+fmt(d.size)+(d.replaced?'（已替换，旧版留快照）':'（新增）'));
+        say('上传中 '+done+'/'+arr.length+'…\n'+lines.join('\n'));
+      }).catch(function(e){
+        done++; lines.push('❌ '+f.name+'  '+(e.message||e));
+        say('上传中 '+done+'/'+arr.length+'…\n'+lines.join('\n'),'warn');
+      });
+    });
+  });
+  seq.then(function(){
+    var fail=lines.filter(function(l){return l.indexOf('❌')===0}).length;
+    say(lines.join('\n'), fail?'warn':'ok');
+    loadRoots(function(){ loadList(); });
+  });
+}
+
+// [v8-20261231] 目录级打包下载：path 为空＝整根目录，非空＝只打这个子目录（某个插件文件夹）
+function zipDir(p){
+  var u='api/assets/zip?root='+encodeURIComponent(CUR)+'&path='+encodeURIComponent(p||'');
+  var a=document.createElement('a'); a.href=u; document.body.appendChild(a); a.click(); a.remove();
+  say('正在打包 '+(p?('文件夹 '+p):'整个目录')+'，几秒后开始下载…','warn');
+}
+
+$('pick').onclick=function(){ $('file').click(); };
+$('file').onchange=function(e){ doUpload(e.target.files); e.target.value=''; };
+$('reload').onclick=function(){ loadRoots(function(){ loadList(); }); };
+$('zip').onclick=function(){ zipDir(''); };
+$('dclose').onclick=function(){ $('drawer').classList.add('hide'); };
+
+$('pickpkg').onclick=function(){ $('pkgfile').click(); };
+$('pkgfile').onchange=function(e){
+  var f=e.target.files[0]; e.target.value='';
+  if(!f) return;
+  var nm=$('pkgname').value.trim();
+  if(nm && !/^[\w.\- \u4e00-\u9fff]{1,60}$/.test(nm)){ say('包名不合法：'+nm+'（只允许字母数字下划线短横线中文）','err'); return; }
+  if(!confirm('把 '+f.name+(nm?(' 作为插件包「'+nm+'」'):'')+' 上传？\n同名包已存在的话会整包替换（旧包自动留快照）。')) return;
+  say('上传插件包中…');
+  b64(f).then(function(c){
+    return fetch('api/assets/upload_pkg',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({root:'tmp_plugins',name:nm,content_b64:c})})
+      .then(function(x){return x.json()});
+  }).then(function(d){
+    if(!d.ok){ say('❌ '+(d.error||'上传失败'),'err'); return; }
+    say('✅ 插件包 '+d.name+' 已'+(d.replaced?'整包替换':'上传')+'：'+d.files+' 个文件 / '+fmt(d.size)+
+        (d.backup?('\n旧包快照：'+d.backup):'')+'\n下一步：聊天里发 /reload_plugins 加载','ok');
+    $('pkgname').value='';
+    loadRoots(function(){ loadList(); });
+  }).catch(function(e){ say('❌ '+(e.message||e),'err'); });
+};
+
+loadRoots(function(){ loadList(); });
+</script>
+</body>
+</html>

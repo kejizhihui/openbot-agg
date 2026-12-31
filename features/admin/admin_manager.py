@@ -199,10 +199,10 @@ class BanGuardHandler(BaseHandler):
 # ===================== /czbot 重置 Bot（恢复出厂设置）=====================
 # 流程：/czbot → 仅超管 → 显示清单+随机验证码 → 回复验证码执行 / 回复"取消"中止 / 120秒超时自动取消
 CZ_KEY = "czbot_verify"
-CZ_TTL = 120  # 验证码有效期（秒）
+CZ_TTL = int(os.getenv("ADMIN_CZ_TTL", "120"))
 # [2026-12-08] 刚在确认对话里回过一次"取消/过期"时打标记，避免全局"取消"兜底重复再回一条
 CZ_QUIET_KEY = "czbot_cancel_quiet"
-CZ_QUIET_SEC = 6
+CZ_QUIET_SEC = int(os.getenv("ADMIN_CZ_QUIET", "6"))
 
 
 def _cz_build_reset_msg(code):
@@ -441,9 +441,9 @@ def register(manager):
     except Exception as e:
         logger.error(f"❌ 命令权限网关挂载失败: {e}")
 
-    register_handler(CommandHandler("add_admin", handle_add_admin), __name__)
-    register_handler(CommandHandler("remove_admin", handle_remove_admin), __name__)
-    register_handler(CommandHandler("admins", handle_admins), __name__)
+    # [2026-12-30] /admins /add_admin /remove_admin 三条聊天命令已下线（网页 /admin 权限管理页等价，且更全）
+    #   函数保留（内部逻辑与守卫仍用），只是不再注册成命令；要恢复就还原这三行。
+    logger.info("ℹ️ 管理员查看/增删命令已下线，统一走网页 /admin")
 
     # /czbot 重置：验证码确认对话
     # - handle_czbot 必须 return 0 进入确认态（返回 None 则 conversation 不建立，后续"取消"无反馈）
@@ -471,3 +471,17 @@ def register(manager):
     register_handler(MessageHandler(filters.Text("取消"), handle_global_cancel), __name__)
 
     logger.info(f"✅ [{__MODULE_NAME__}] V4.0 已就绪（4命令 + 三档权限矩阵 + 全局权限网关）")
+
+
+# ---- 配置热更新（保存后由 core.config_runtime 调用）----
+def _refresh_from_env():
+    """重算本模块的模块级常量（保存配置后由 core.config_runtime 调用）"""
+    global CZ_TTL, CZ_QUIET_SEC
+    CZ_TTL = int(os.getenv("ADMIN_CZ_TTL", "120"))
+    CZ_QUIET_SEC = int(os.getenv("ADMIN_CZ_QUIET", "6"))
+
+try:
+    from core.config_runtime import register_refresher as _reg_cfg_rt
+    _reg_cfg_rt(_refresh_from_env)
+except Exception:  # pragma: no cover
+    pass

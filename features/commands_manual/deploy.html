@@ -65,7 +65,7 @@
     <div class="stat"><b>bot</b>Telegram 机器人 · 7777</div>
     <div class="stat"><b>tunnel</b>Cloudflare 隧道 · 1314 / 20241</div>
     <div class="stat"><b>clash</b>代理网关 · 7897 / 8888 / 9091</div>
-    <div class="stat"><b>8</b>个 bot 挂载目录</div>
+    <div class="stat"><b>7</b>个 bot 挂载目录</div>
   </div>
 
   <div class="nav">
@@ -78,62 +78,72 @@
   </div>
 
   <div class="sec">
-    <div class="sec-h"><span class="dot" style="background:#2AABEE"></span><h2>概览</h2><span class="desc">三件套各自独立，通过 openbot-net 一个共享网络互联，用容器名互相访问（/clweb 依赖 openbot-tunnel:1314）。只有 .env 需要手动配置，其它挂载目录启动时自动生成。</span></div>
+    <div class="sec-h"><span class="dot" style="background:#2AABEE"></span><h2>概览</h2><span class="desc">三件套各自独立，通过 openbot-net 一个共享网络互联，用容器名互相访问（/clweb 依赖 openbot-tunnel:1314）。不再需要 .env：容器起来后浏览器打开 <code>/setup</code> 三步配置（设访问口令 → Telegram 接入 → 代理与管理员），保存后进程自重启；其它挂载目录启动时自动生成。</span></div>
     <div class="card"><h3>三件套分工</h3><ul>
-      <li><b>bot</b> — Telegram 机器人：下载、转发、群管理、Web 管理面板（7777）。挂 .env / sessions / data / download / logs / tmp_plugins / ai_memory / feed_box 共 8 个目录。</li>
+      <li><b>bot</b> — Telegram 机器人：下载、转发、群管理、Web 管理面板（7777）。挂 sessions / data / download / logs / tmp_plugins / ai_memory / feed_box 共 7 个目录（配置落在 data/config/openbot.json，随 data 持久，不再挂 .env）。</li>
       <li><b>tunnel</b> — Cloudflare 隧道：分线盒路由层，一个公网域名按路径反代多个服务。挂 shared（targets.json）。端口 1314 / 20241。</li>
       <li><b>clash</b> — 代理网关：mihomo 内核 + 订阅管理 + 面板。挂 mihomo（config + 订阅 + ui）。端口 7897 / 8888 / 9091。</li>
     </ul></div>
   </div>
 
   <div class="sec">
-    <div class="sec-h"><span class="dot" style="background:#3ecf8e"></span><h2>方式一 · 群晖（Docker Compose 一键）</h2><span class="desc">适用于群晖 Synology / 任意 Docker 主机，镜像版本 bot beta.1.30</span></div>
+    <div class="sec-h"><span class="dot" style="background:#3ecf8e"></span><h2>方式一 · 群晖（Docker Compose 一键）</h2><span class="desc">适用于群晖 Synology / 任意 Docker 主机，镜像版本 bot beta.2.42（tunnel 1.9 / clash 2.5）</span></div>
     <div class="card"><h3>① 创建挂载目录</h3>
       <pre>mkdir -p /volume1/docker/openbot/bot/{sessions,data,download,logs,tmp_plugins,ai_memory,feed_box}
 mkdir -p /volume1/docker/openbot/tunnel/shared
 mkdir -p /volume1/docker/openbot/clash/mihomo
-touch /volume1/docker/openbot/bot/.env
-# 目录树：bot/（.env+sessions+data+download+logs+tmp_plugins+ai_memory+feed_box）
+# 目录树：bot/（sessions+data+download+logs+tmp_plugins+ai_memory+feed_box）
 #         tunnel/（shared → targets.json）
 #         clash/（mihomo → config.yaml / providers / ui）</pre>
     </div>
-    <div class="card"><h3>② 配置 .env（唯一手动项）</h3>
-      <pre>vi /volume1/docker/openbot/bot/.env
-<span class="c"># ===== .env 关键配置 =====</span>
-BOT_TOKEN=123456:ABC-DEF...          <span class="c"># @BotFather 获取，必填</span>
-API_ID=123456                        <span class="c"># my.telegram.org，必填</span>
-API_HASH=xxxxxxxxxxxxxxxxxxxx        <span class="c"># my.telegram.org，必填</span>
-ADMIN_ID=111111111                   <span class="c"># 超级管理员ID，必填</span>
-<span class="c"># 代理（二选一）：外部代理 或 内置订阅</span>
-PROXY=http://192.168.1.212:9777      <span class="c"># 例：指向群晖 clash-web3(9777)</span>
-<span class="c"># SUB_URL=https://你的订阅地址   # 或启用内置 mihomo</span>
-<span class="c"># 隧道地址（三件套同网络，保持容器名，不要改）</span>
-TUNNEL_API_URL=http://openbot-tunnel:1314
-TUNNEL_METRICS_URL=http://openbot-tunnel:20241/metrics
-<span class="c"># TUNNEL_API_URL 必须是 openbot-tunnel:1314。若写成 IP（如 192.168.1.113:11314），/clweb 会报 Connection refused。</span></pre>
+<div class="card"><h3>② 首次配置：浏览器开 /setup（不再写 .env）</h3>
+      <pre><span class="c"># 容器起来后，用浏览器打开（局域网 / 手机都行）</span>
+http://群晖IP:7777/setup            <span class="c"># 账户2 用 7788</span>
+
+<span class="c"># 三步向导；缺必填就一直停在这一页 —— bot 不连 Telegram、不起隧道、不退进程</span>
+① 设访问口令    <span class="c"># ≥4 字符、输两遍；保护 /settings、/mtlogin 等所有网页（/login 页输口令）</span>
+② Telegram 接入 <span class="c"># BOT_TOKEN / API_ID / API_HASH；填完可先点「测试」确认 bot 通不通</span>
+③ 代理与管理员  <span class="c"># PROXY 留空=直连；超级管理员 ID 必填（填你自己的 tg 用户 id，不是 bot 的）</span>
+
+<span class="c"># 保存 → /api/setup/save → 进程 os.execv 原地重启，自动进正常运行</span>
+<span class="c"># 落盘：data/config/openbot.json —— 只存「跟默认不一样」的差异值</span>
+<span class="c">#       每次写入前快照 openbot.json.bak-&lt;时间戳&gt;，保留最近 10 份</span>
+<span class="c"># 老部署：config.json 不存在、.env 有值时自动一次性导入（.env 原文件不动）；</span>
+<span class="c">#         校验不过就留在 SETUP。确认导好后 .env 可删、那条 bind mount 也可以去掉。</span></pre>
     </div>
-    <div class="card"><h3>③ docker-compose.yml（三件套一体）</h3>
+    <div class="card"><h3>③ 登录与改配置（全在网页上）</h3>
+      <pre><span class="c"># MTProto 登录：/mtlogin（账户2 用 7788），和 /login 共用同一把访问口令</span>
+<span class="c">#   四个页签：扫码登录 / 验证码登录 / 会话备份(导出·导入) / 账户配置</span>
+<span class="c">#   扫码：内容是一条 tg://login?token 深链，谁扫就把自己那个号登进容器，绕开「码已共享」</span>
+<span class="c">#   验证码：手机号 11 位自动补 +86；码只填网页、绝不发聊天；两步验证密码另填一个输入框</span>
+<span class="c">#   账户配置（必填 5 项）：BOT_TOKEN / API_ID / API_HASH / ADMIN_ID / WEB_AUTH_TOKEN</span>
+<span class="c">#     5 项存齐即锁定；要改先点「解锁修改」二次确认，再点「重启容器让新配置生效」</span>
+
+<span class="c"># 其它参数：/settings —— 101 项，分 telegram / admin / web / proxy / system / download / promote / advanced / ai</span>
+<span class="c">#   只存差异值；必填缺失整批回滚不落半套；每项标「立即生效 / 需重启」，支持配置导入导出</span>
+<span class="c"># 口令忘了：清掉 WEB_AUTH_TOKEN 或整份 openbot.json 后重启，会重新回到 /setup</span></pre>
+    </div>
+    <div class="card"><h3>④ docker-compose.yml（三件套一体）</h3>
       <pre>version: "3.8"
 networks:
   openbot-net:
     driver: bridge
 services:
   openbot-tunnel:
-    image: kejizhihui/openbot-tunnel:beta.1.0
+    image: kejizhihui/openbot-tunnel:beta.1.9
     container_name: openbot-tunnel
     restart: unless-stopped
     networks: [openbot-net]
     ports: ["1314:1314","20241:20241"]
     volumes: ["/volume1/docker/openbot/tunnel/shared:/app/shared"]
   openbot-bot:
-    image: kejizhihui/openbot-bot:beta.1.30
+    image: kejizhihui/openbot-bot:beta.2.42
     container_name: openbot-bot
     restart: unless-stopped
     networks: [openbot-net]
     ports: ["7777:7777"]
     environment: ["TZ=Asia/Shanghai"]
     volumes:
-      - /volume1/docker/openbot/bot/.env:/app/.env
       - /volume1/docker/openbot/bot/sessions:/app/sessions
       - /volume1/docker/openbot/bot/data:/app/data
       - /volume1/docker/openbot/bot/download:/app/download
@@ -142,7 +152,7 @@ services:
       - /volume1/docker/openbot/bot/ai_memory:/app/ai_memory
       - /volume1/docker/openbot/bot/feed_box:/app/feed_box
   openbot-clash:
-    image: kejizhihui/openbot-clash:beta.2.0
+    image: kejizhihui/openbot-clash:beta.2.5
     container_name: openbot-clash
     restart: unless-stopped
     networks: [openbot-net]
@@ -155,9 +165,9 @@ services:
   <div class="sec">
     <div class="sec-h"><span class="dot" style="background:#f5c25a"></span><h2>方式二 · 群晖（手动 run 命令）</h2><span class="desc">不用 compose 时逐条执行，按 tunnel → bot → clash 顺序</span></div>
     <div class="card"><h3>拉取镜像（群晖直连 docker.io 可能被墙，用加速前缀 docker.1panel.live）</h3>
-      <pre>docker pull docker.1panel.live/kejizhihui/openbot-tunnel:beta.1.0
-docker pull docker.1panel.live/kejizhihui/openbot-bot:beta.1.30
-docker pull docker.1panel.live/kejizhihui/openbot-clash:beta.2.0</pre>
+      <pre>docker pull docker.1panel.live/kejizhihui/openbot-tunnel:beta.1.9
+docker pull docker.1panel.live/kejizhihui/openbot-bot:beta.2.42
+docker pull docker.1panel.live/kejizhihui/openbot-clash:beta.2.5</pre>
     </div>
     <div class="card"><h3>创建共享网络（只执行一次）</h3>
       <pre>docker network create openbot-net</pre>
@@ -166,12 +176,11 @@ docker pull docker.1panel.live/kejizhihui/openbot-clash:beta.2.0</pre>
       <pre>docker run -d --name openbot-tunnel --restart unless-stopped \
   --network openbot-net -p 1314:1314 -p 20241:20241 \
   -v /volume1/docker/openbot/tunnel/shared:/app/shared \
-  docker.1panel.live/kejizhihui/openbot-tunnel:beta.1.0</pre>
+  docker.1panel.live/kejizhihui/openbot-tunnel:beta.1.9</pre>
     </div>
     <div class="card"><h3>② 启动 bot</h3>
       <pre>docker run -d --name openbot-bot --restart unless-stopped \
   --network openbot-net -p 7777:7777 -e TZ=Asia/Shanghai \
-  -v /volume1/docker/openbot/bot/.env:/app/.env \
   -v /volume1/docker/openbot/bot/sessions:/app/sessions \
   -v /volume1/docker/openbot/bot/data:/app/data \
   -v /volume1/docker/openbot/bot/download:/app/download \
@@ -179,23 +188,22 @@ docker pull docker.1panel.live/kejizhihui/openbot-clash:beta.2.0</pre>
   -v /volume1/docker/openbot/bot/tmp_plugins:/app/tmp_plugins \
   -v /volume1/docker/openbot/bot/ai_memory:/app/ai_memory \
   -v /volume1/docker/openbot/bot/feed_box:/app/feed_box \
-  docker.1panel.live/kejizhihui/openbot-bot:beta.1.30</pre>
+  docker.1panel.live/kejizhihui/openbot-bot:beta.2.42</pre>
     </div>
     <div class="card"><h3>③ 启动 clash</h3>
       <pre>docker run -d --name openbot-clash --restart unless-stopped \
   --network openbot-net -p 7897:7897 -p 8888:8888 -p 9091:9091 \
   -v /volume1/docker/openbot/clash/mihomo:/root/.config/mihomo \
-  docker.1panel.live/kejizhihui/openbot-clash:beta.2.0</pre>
+  docker.1panel.live/kejizhihui/openbot-clash:beta.2.5</pre>
     </div>
   </div>
 
   <div class="sec">
     <div class="sec-h"><span class="dot" style="background:#58c6f5"></span><h2>方式三 · 本机 Windows（正式套手动 run）</h2><span class="desc">源码目录 C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app；端口 7777 绑定本机回环 127.0.0.1，数据全在挂载目录，重建不丢</span></div>
-    <div class="card"><h3>bot（端口 127.0.0.1:7777，8 挂载）</h3>
+    <div class="card"><h3>bot（端口 127.0.0.1:7777，7 挂载）</h3>
       <pre>docker rm -f openbot-bot
 docker run -d --name openbot-bot --restart unless-stopped --network openbot-net \
   -p 127.0.0.1:7777:7777 -e TZ=Asia/Shanghai \
-  -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\.env:/app/.env" \
   -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\sessions:/app/sessions" \
   -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\data:/app/data" \
   -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\download:/app/download" \
@@ -203,16 +211,16 @@ docker run -d --name openbot-bot --restart unless-stopped --network openbot-net 
   -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\tmp_plugins:/app/tmp_plugins" \
   -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\ai_memory:/app/ai_memory" \
   -v "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app\feed_box:/app/feed_box" \
-  kejizhihui/openbot-bot:beta.1.30</pre>
+  kejizhihui/openbot-bot:beta.2.42</pre>
     </div>
     <div class="card"><h3>tunnel / clash（当前无挂载）</h3>
       <pre>docker run -d --name openbot-tunnel --restart unless-stopped \
   --network openbot-net -p 1314:1314 -p 20241:20241 \
-  kejizhihui/openbot-tunnel:beta.1.0
+  kejizhihui/openbot-tunnel:beta.1.9
 
 docker run -d --name openbot-clash --restart unless-stopped \
   --network openbot-net -p 7897:7897 -p 8888:8888 -p 9091:9091 \
-  kejizhihui/openbot-clash:beta.2.0</pre>
+  kejizhihui/openbot-clash:beta.2.5</pre>
     </div>
   </div>
 
@@ -220,11 +228,11 @@ docker run -d --name openbot-clash --restart unless-stopped \
     <div class="sec-h"><span class="dot" style="background:#9aa7ff"></span><h2>从源码构建新镜像</h2><span class="desc">固化 / 分发 / 备份 / 搬群晖时才做；版本递增，不覆盖旧 tag；日常改代码只需改 app 源码（挂载实时生效），无需打镜像</span></div>
     <div class="card"><h3>构建（在源码目录）</h3>
       <pre>cd "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app"
-docker build -t kejizhihui/openbot-bot:beta.1.30 -f Dockerfile .</pre>
+docker build -t kejizhihui/openbot-bot:beta.2.42 -f Dockerfile .</pre>
     </div>
     <div class="card"><h3>导出 / 加载镜像（备份、搬机器用）</h3>
-      <pre>docker save -o "C:\Users\admin\Desktop\OpenBot项目总库\镜像（docker直接使用）\openbot-bot_beta.1.30.tar" kejizhihui/openbot-bot:beta.1.30
-docker load -i "C:\Users\admin\Desktop\OpenBot项目总库\镜像（docker直接使用）\openbot-bot_beta.1.30.tar"</pre>
+      <pre>docker save -o "C:\Users\admin\Desktop\OpenBot项目总库\镜像（docker直接使用）\openbot-bot_beta.2.42.tar" kejizhihui/openbot-bot:beta.2.42
+docker load -i "C:\Users\admin\Desktop\OpenBot项目总库\镜像（docker直接使用）\openbot-bot_beta.2.42.tar"</pre>
     </div>
     <div class="card"><h3>把容器 /app 拷到本地（初始化 / 同步本地项目目录用）</h3>
       <pre>docker cp openbot-bot:/app/. "C:\Users\admin\Desktop\OpenBot项目总库\项目文件\bot\app"</pre>
@@ -248,7 +256,7 @@ docker logs openbot-bot 2>&1 | tail -20   <span class="c"># 应看到：Bot 已�
       <tr><td><b>clash 加订阅</b></td><td>浏览器打开 <code>http://群晖IP:8888</code>，粘贴订阅链接点「下载并添加」</td></tr>
       <tr><td><b>tunnel 加入口</b></td><td>浏览器打开 <code>http://群晖IP:1314/ui</code>，在 targets 加：<code>/8888 → http://openbot-clash:8888</code>、<code>/9091 → http://openbot-clash:9091</code></td></tr>
       <tr><td><b>clash 面板登录</b></td><td><code>http://群晖IP:9091/ui</code>，密码 <code>change-me-123456</code></td></tr>
-      <tr><td><b>Telegram 登录</b></td><td>给 bot 私聊发 <code>/mtlogin</code>（若未复制 sessions）</td></tr>
+      <tr><td><b>Telegram 登录</b></td><td>浏览器打开 <code>http://群晖IP:7777/mtlogin</code>（账户2 是 7788），先输访问口令，再扫码或填验证码登录；账户配置 5 项没填齐也在这里补</td></tr>
     </table></div>
   </div>
 
@@ -282,18 +290,18 @@ docker stop openbot-bot && docker rm openbot-bot</pre>
     <div class="sec-h"><span class="dot" style="background:#ff5d7a"></span><h2>故障排查</h2></div>
     <div class="card">
       <table class="tbl"><tr><th style="width:30%">现象</th><th>处理</th></tr>
-      <tr><td><b>/clweb 报 Connection refused</b></td><td>隧道地址被写成了 IP。打开 .env，把 TUNNEL_API_URL / TUNNEL_METRICS_URL 改成容器名 openbot-tunnel:1314 / openbot-tunnel:20241/metrics，然后 docker restart openbot-bot</td></tr>
-      <tr><td><b>bot 连不上 Telegram</b></td><td>检查 .env 的 PROXY 是否有效。若指向某代理容器（如 192.168.1.212:9777），确认那个容器还在运行；或改用 PROXY=http://openbot-clash:7897（前提：clash 已加好订阅）</td></tr>
+      <tr><td><b>/clweb 报 Connection refused</b></td><td>隧道地址被写成了 IP。打开 <code>/settings</code> 的 proxy 组，把 TUNNEL_API_URL / TUNNEL_METRICS_URL 改成容器名 openbot-tunnel:1314 / openbot-tunnel:20241/metrics，保存后重启容器</td></tr>
+      <tr><td><b>bot 连不上 Telegram</b></td><td>打开 <code>/settings</code> 的 proxy 组，看 PROXY 是否有效。若指向某代理容器（如 192.168.1.212:9777），确认那个容器还在运行；或改用 PROXY=http://openbot-clash:7897（前提：clash 已加好订阅）</td></tr>
       <tr><td><b>clash 面板打不开 / 端口失效</b></td><td>确认挂载的是 /volume1/docker/openbot/clash/mihomo。ui 面板和 geoip 已内置镜像，首次启动自动恢复。面板密码 change-me-123456</td></tr>
       <tr><td><b>tunnel 只有 bot 和自身两个入口</b></td><td>分线盒默认 targets 只有 /7777 和 /11314。到 http://群晖IP:1314/ui 手动添加 clash 的 /8888、/9091 两个入口</td></tr>
-      <tr><td><b>MTProto 未登录</b></td><td>首次部署或没复制 sessions 时，给 bot 私聊发 /mtlogin，按提示输入手机号、验证码、两步密码。成功后 sessions 目录生成 session 文件</td></tr>
-      <tr><td><b>bot 命令无响应（轮询僵死）</b></td><td>beta.1.30 已内置轮询活性自愈：get_updates 挂起超过 90 秒自动干净重建轮询，无需手动重启。确认镜像为 beta.1.30 即可</td></tr>
+      <tr><td><b>MTProto 未登录</b></td><td>首次部署或没复制 sessions 时，打开网页 <code>http://群晖IP:7777/mtlogin</code>（先输访问口令）（账户2 用 7788）扫码登录，或填手机号+验证码（码只填网页，别发聊天）+ 两步密码。成功后 sessions 目录生成 session 文件；也可在该页「会话备份」里导入一份已有 session</td></tr>
+      <tr><td><b>bot 命令无响应（轮询僵死）</b></td><td>beta.1.30 起已内置轮询活性自愈：get_updates 挂起超过 90 秒自动干净重建轮询，无需手动重启。确认镜像为 beta.1.30 即可</td></tr>
     </table></div>
   </div>
 
   <div class="hint"><b>提示：</b>日常开发直接改 <code>项目文件\bot\app</code> 源码，容器挂载实时生效，无需打镜像；改完投喂 feed_box + 增量日志即可。打镜像仅在固化/分发/备份/搬群晖时做。</div>
 
-  <footer>OpenBot 部署手册 · 三件套 bot/tunnel/clash · 镜像 bot:beta.1.30 / tunnel:beta.1.0 / clash:beta.2.0</footer>
+  <footer>OpenBot 部署手册 · 三件套 bot/tunnel/clash · 当前镜像 bot:beta.2.42 / tunnel:beta.1.9 / clash:beta.2.5 · 2026-12-31 核对</footer>
 </div>
 <script>
 (function(){

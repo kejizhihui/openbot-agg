@@ -1,6 +1,7 @@
 #openbot\core\mtproto_client.py
 import logging
 import os
+import time  # [2026-12-29] 换号/导入会话时备份文件命名
 import asyncio
 from telethon import TelegramClient
 from typing import Optional, Tuple
@@ -48,6 +49,9 @@ class MTProtoClient:
         
         # 代理逻辑：配了 PROXY 就走代理，没配就直连（不自动检测系统代理）
         proxy_tuple = _parse_proxy(proxy) if proxy else None
+        # [2026-12-29] 记下 loop 与代理参数：换号/导入会话后要原样重建实例，缺这两项会回到直连
+        self.loop = loop
+        self.proxy_tuple = proxy_tuple
         if proxy_tuple:
             # [FIX-20261024-A-19] 代理配置日志降 DEBUG（host:port 非敏感但启动期 INFO 冗余）
             logger.debug(f"🔌 MTProto 已配置代理: {proxy_tuple[0]}://{proxy_tuple[1]}:{proxy_tuple[2]}")
@@ -68,7 +72,11 @@ class MTProtoClient:
             auto_reconnect=True,
             sequential_updates=False,   
             timeout=10,
-            receive_updates=True
+            receive_updates=True,
+            # [2026-12-30] 关掉 Telethon 自己"偷偷睡"的重试：默认 60 秒内的 FloodWait 由它
+            #   内部 sleep 后重发，日志和我们的限流闸都看不到 → 表现为"忽快忽慢、撞墙次数对不上"。
+            #   设 0 全部抛给我们，由 core/flood_guard 统一记秒数、统一静默。
+            flood_sleep_threshold=0
         )
     
     async def ensure_connected(self, timeout: float = 10.0) -> bool:
@@ -110,6 +118,55 @@ class MTProtoClient:
             except Exception as e:
                 logger.error(f"❌ MTProto 重建连接失败: {e}")
                 return False
+
+    async def reset_client(self, backup: bool = True) -> bool:
+        """[2026-12-29] 重建 Telethon 客户端实例（换号 / 导入会话后必须走这里）。
+
+        原因：Telethon 的 log_out() 会删掉 session 文件并把原 client 变成不可用
+        （源码注释原话：The client is unusable after logging out and a new instance
+        should be created），所以退出登录后必须换一个新实例才能接着登别的号。
+        """
+        async with self._connect_lock:
+            try:
+                if self.client and self.client.is_connected():
+                    await self.client.disconnect()
+            except Exception:
+                pass
+            path = self.session_path + ".session"
+            try:
+                if os.path.exists(path) and backup:
+                    bak = path + ".bak-" + time.strftime("%Y%m%d-%H%M%S")
+                    os.replace(path, bak)
+                    logger.info(f"🗂 旧 session 已备份: {os.path.basename(bak)}")
+            except Exception as e:
+                logger.warning(f"⚠️ 备份 session 失败（继续重建）: {e}")
+            try:
+                self.client = TelegramClient(
+                    self.session_path,
+                    self.api_id,
+                    self.api_hash,
+                    loop=self.loop,
+                    proxy=self.proxy_tuple,
+                    connection_retries=10,
+                    retry_delay=5,
+                    auto_reconnect=True,
+                    sequential_updates=False,
+                    timeout=10,
+                    receive_updates=True,
+                )
+            except Exception as e:
+                logger.error(f"❌ 重建 Telethon 实例失败: {e}")
+                return False
+            logger.info("🔄 Telethon 实例已重建（session 文件路径不变）")
+
+        # 锁已释放，再连接（ensure_connected 内部还要拿同一把锁，不能嵌套）
+        ok = await self.ensure_connected(timeout=15.0)
+        if ok:
+            try:
+                self.client.max_concurrent_transfers = 16
+            except Exception:
+                pass
+        return ok
 
     async def start(self) -> bool:
         try:

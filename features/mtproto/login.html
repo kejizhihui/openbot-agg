@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OpenBot 账号登录</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%232AABEE'/%3E%3Ctext x='12' y='17' font-size='12' fill='%23fff' text-anchor='middle' font-family='monospace'%3E%F0%9F%94%90%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0e1526; --panel:#16203a; --panel2:#1b2746; --line:#25335a;
+    --txt:#e7ecf7; --muted:#93a3c8; --dim:#6b7ba3;
+    --blue:#2AABEE; --blue2:#58c6f5; --grn:#3ecf8e; --red:#ff5d7a; --yel:#f5c25a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 20px 80px}
+
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+  .logo{width:44px;height:44px;border-radius:11px;background:linear-gradient(135deg,#2AABEE,#1b6fd8);display:grid;place-items:center;font-size:19px;flex:none}
+  .ttl h1{font-size:24px;font-weight:800;letter-spacing:.2px}
+  .ttl p{color:var(--muted);font-size:13px;margin-top:2px}
+
+  .nav{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 18px}
+  .nav a{background:var(--panel);border:1px solid var(--line);color:var(--muted);font-size:13px;padding:8px 14px;border-radius:9px;text-decoration:none;transition:.15s;cursor:pointer}
+  .nav a:hover{border-color:var(--blue);color:var(--txt)}
+  .nav a.on{background:var(--blue);border-color:var(--blue);color:#08233b;font-weight:700}
+  .nav a.home{margin-left:auto;color:var(--dim)}
+
+  .statrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 20px}
+  .stats{display:flex;gap:10px;flex-wrap:wrap}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 14px;font-size:12px;color:var(--muted)}
+  .stat b{color:var(--blue2);font:700 14px var(--mono);margin-right:5px}
+  .stat.bad{border-color:rgba(255,93,122,.4)} .stat.bad b{color:var(--red)}
+  .stat.ok{border-color:rgba(62,207,142,.4)} .stat.ok b{color:var(--grn)}
+  .acts{margin-left:auto}
+
+  .sec{margin-top:8px}
+  .sec-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .sec-h .dot{width:10px;height:10px;border-radius:3px;flex:none}
+  .sec-h h2{font-size:16px;font-weight:800}
+  .sec-h .desc{font-size:12.5px;color:var(--muted)}
+
+  .pane{display:none}
+  .pane.on{display:block}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:16px}
+  .qrgrid{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+  .qrgrid>.qrimg{flex:0 0 236px}
+  .qrgrid>.qcol{flex:1 1 300px;min-width:240px}
+  .qrimg{width:224px;height:224px;background:#fff;border-radius:9px;padding:8px;display:grid;place-items:center;color:#0b1220;font:500 12px var(--mono);text-align:center;transition:filter .3s}
+  .qrimg.stale{filter:blur(3px) brightness(.65);position:relative}
+  .qrimg canvas{display:block;max-width:100%;height:auto}
+  .how{font-size:13px;color:var(--muted);line-height:1.9}
+  .how b{color:var(--txt)}
+  .how .stp{display:flex;gap:9px;margin-bottom:6px}
+  .how .num{width:18px;height:18px;flex:none;border-radius:5px;background:rgba(42,171,238,.14);border:1px solid rgba(42,171,238,.3);color:var(--blue2);font:700 11px var(--mono);display:grid;place-items:center}
+  .tick{font-size:12px;color:var(--dim);margin-top:10px}
+  .tick em{font-style:normal;color:var(--blue2);font-weight:700;font-family:var(--mono)}
+  .linkline{font:500 11px var(--mono);color:var(--dim);word-break:break-all;margin-top:8px}
+
+  .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .btn{background:var(--blue);border:1px solid var(--blue);color:#08233b;font-weight:700;font-size:13px;padding:9px 16px;border-radius:8px;cursor:pointer}
+  .btn.ghost{background:var(--panel2);border-color:var(--line);color:var(--muted);font-weight:600}
+  .btn.ghost:hover{color:var(--txt);border-color:var(--blue)}
+  .btn.grn{background:rgba(62,207,142,.18);border-color:rgba(62,207,142,.5);color:#7ce8b6}
+  .btn.red{background:rgba(255,93,122,.14);border-color:rgba(255,93,122,.45);color:#ff9aa9}
+  .btn:disabled{background:var(--panel2);border-color:var(--line);color:var(--dim);cursor:not-allowed}
+
+  .fld{margin-bottom:12px}
+  .fld label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+  .fld input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--txt);font-size:14px;padding:11px 12px;outline:0;font-family:var(--mono)}
+  .fld input:focus{border-color:var(--blue)}
+  .fld input::placeholder{color:var(--dim);font-family:inherit}
+  .fld.hide{display:none}
+.hide{display:none !important}
+
+  .msg{margin-top:14px;border-radius:9px;padding:11px 14px;font-size:13px;line-height:1.7}
+  .msg.info{background:rgba(42,171,238,.09);border:1px solid rgba(42,171,238,.28);color:#9ad3f5}
+  .msg.warn{background:rgba(245,194,90,.10);border:1px solid rgba(245,194,90,.3);color:#f3d49a}
+  .msg.ok{background:rgba(62,207,142,.10);border:1px solid rgba(62,207,142,.3);color:#8fe6bb}
+  .msg.bad{background:rgba(255,93,122,.10);border:1px solid rgba(255,93,122,.32);color:#ffb3c0}
+  .msg b{color:var(--yel)}
+  .msg.hide{display:none}
+
+  .sess{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:760px){.sess{grid-template-columns:1fr}}
+  .box{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .box h3{font-size:14px;font-weight:800;margin-bottom:6px}
+  .box .d{font-size:12.5px;color:var(--muted);line-height:1.8;min-height:52px}
+  .box code{font:500 12px var(--mono);color:var(--yel);word-break:break-all}
+  .hint{background:linear-gradient(90deg,rgba(245,194,90,.10),transparent);border:1px solid rgba(245,194,90,.25);border-radius:10px;padding:12px 16px;font-size:13px;color:var(--txt);margin-top:22px;line-height:1.8}
+  .hint b{color:var(--yel)}
+  footer{color:var(--dim);font-size:12px;margin-top:34px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🔐</div>
+    <div class="ttl">
+      <h1>OpenBot 账号登录</h1>
+      <p>MTProto 会话 · 扫码 / 验证码 / 会话备份 三选一</p>
+    </div>
+  </header>
+
+  <div class="nav">
+    <a class="on" data-pane="0">扫码登录</a>
+    <a data-pane="1">验证码登录</a>
+    <a data-pane="2">会话备份</a>
+    <a data-pane="3">账户配置</a>
+    <a class="home" href="/">← 返回导航</a>
+  </div>
+
+  <div class="statrow">
+    <div class="stats">
+      <div class="stat" id="stAuth"><b>—</b>查询中…</div>
+      <div class="stat"><b id="stSize">—</b>openbot.session</div>
+      <div class="stat"><b id="stMtime">—</b>最后写入</div>
+      <div class="stat"><b id="stAcct">—</b>账号</div>
+      <div class="stat"><b id="stPort">—</b>端口</div>
+    </div>
+    <div class="acts"><button class="btn ghost red" id="btnLogout" disabled>退出登录 / 换号</button></div>
+  </div>
+
+  <!-- 扫码 -->
+  <div class="pane on" id="p0">
+    <div class="sec">
+      <div class="sec-h"><span class="dot" style="background:var(--blue)"></span><h2>扫码登录</h2><span class="desc">不用验证码，绕开“码已共享”的拒签</span></div>
+      <div class="card">
+        <div class="msg ok hide" id="qrAuthNote">本账号已登录，扫码区已收起，不用再扫；要换号用右上角「退出登录 / 换号」。</div>
+        <div id="qrZone">
+        <div class="qrgrid">
+          <div class="qrimg" id="qrbox">点下面「生成二维码」</div>
+          <div class="qcol">
+            <div class="how">
+              <div class="stp"><span class="num">1</span><span>手机打开 <b>Telegram</b>（就是平时用这个账号的那台）</span></div>
+              <div class="stp"><span class="num">2</span><span>设置 → <b>设备</b> → <b>关联桌面设备</b></span></div>
+              <div class="stp"><span class="num">3</span><span>扫左边二维码 → 手机上点 <b>确认</b></span></div>
+              <div class="stp"><span class="num">4</span><span>本页自动变成“已登录”，不用再操作</span></div>
+              <div class="tick" id="qrtick">二维码 <em>—</em> 秒后自动换新</div>
+              <div class="linkline" id="qrurl"></div>
+            </div>
+            <div class="btns">
+              <button class="btn" id="btnQrStart">生成二维码</button>
+              <button class="btn ghost" id="btnQrNew">换一张</button>
+              <button class="btn ghost" id="btnQrCancel">取消扫码</button>
+            </div>
+          </div>
+        </div>
+        <div class="msg info hide" id="qmsg"></div>
+        <div class="hide" id="rowQrPass" style="margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)">
+          <div class="fld"><label>扫码已确认，这号开了两步验证 —— 填密码完成登录</label>
+            <input id="qrPass" type="text" name="ob2fa_qr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="两步验证密码（不是手机验证码）"></div>
+          <div class="btns"><button class="btn" id="btnQrPass">提交并完成登录</button></div>
+        </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 验证码 -->
+  <div class="pane" id="p1">
+    <div class="sec">
+      <div class="sec-h"><span class="dot" style="background:var(--yel)"></span><h2>验证码登录</h2><span class="desc">码只填在这里，绝不进聊天</span></div>
+      <div class="card">
+        <div class="msg ok hide" id="codeAuthNote">本账号已登录，登录区已收起，不用再发码；要换号用右上角「退出登录 / 换号」。</div>
+        <div id="codeZone">
+        <div class="fld"><label>手机号（11 位会自动补 +86）</label><input id="phone" placeholder="13800000000" autocomplete="off"></div>
+        <div class="fld hide" id="rowCode"><label>验证码（手机 Telegram 里最新那条 Login code）</label><input id="code" placeholder="6 位数字" inputmode="numeric" autocomplete="off"></div>
+        <div class="fld hide" id="rowPass"><label>两步验证密码</label><input id="pass" type="text" name="ob2fa_code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="这号开了两步验证才需要填"></div>
+        <div class="btns">
+          <button class="btn" id="btnGo">发送验证码</button>
+          <button class="btn ghost hide" id="btnRestart">重新填手机号</button>
+        </div>
+        <div class="msg warn"><b>只填在这里。</b>把码发到任何 Telegram 聊天（包括发给机器人），Telegram 会判“已共享”，这条码立刻作废，登录必失败。</div>
+        <div class="msg info hide" id="cmsg"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 会话 -->
+  <div class="pane" id="p2">
+    <div class="sec">
+      <div class="sec-h"><span class="dot" style="background:var(--grn)"></span><h2>会话备份</h2><span class="desc">就是 sessions 文件夹里的 openbot.session</span></div>
+      <div class="sess">
+        <div class="box">
+          <h3>⬇ 导出</h3>
+          <div class="d">下载 <code>sessions/openbot.session</code>（当前 <span id="expSize">—</span>）。会话丢了原样放回 <code>sessions/</code>，免二次发码。</div>
+          <div class="btns"><button class="btn grn" id="btnExport">下载 session 文件</button></div>
+        </div>
+        <div class="box">
+          <h3>⬆ 导入</h3>
+          <div class="d">把一份 session 文件传回去，替换当前文件后直接变已登录。<br><span style="color:#ff9aa9">拿到这个文件=拿到整个账号</span>，别外传。</div>
+          <div class="btns">
+            <input type="file" id="fileImp" accept=".session" style="display:none">
+            <button class="btn ghost" id="btnImport">选择文件并导入</button>
+          </div>
+        </div>
+      </div>
+      <div class="msg info hide" id="smsg"></div>
+    </div>
+  </div>
+
+  <!-- 账户配置（必填项） -->
+  <div class="pane" id="p3">
+    <div class="sec">
+      <div class="sec-h"><span class="dot" style="background:var(--blue)"></span><h2>账户配置（必填）</h2><span class="desc">bot 身份与 Web 口令都在这填，配置页不再重复</span></div>
+      <div class="card">
+        <div class="fld"><label>Bot Token（BotFather 给的 数字:密钥）</label>
+          <input id="ac-BOT_TOKEN" type="text" name="ob_bot_token" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="123456789:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></div>
+        <div class="fld"><label>MTProto API_ID（my.telegram.org 申请，纯数字）</label>
+          <input id="ac-API_ID" type="text" name="ob_api_id" autocomplete="off" inputmode="numeric" placeholder="34961038"></div>
+        <div class="fld"><label>MTProto API_HASH（32 位字符串；改它等于换应用，已登录会话要重登）</label>
+          <input id="ac-API_HASH" type="text" name="ob_api_hash" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="e4d3ebdeb56db66e86f570b9530d1bfa"></div>
+        <div class="fld"><label>超级管理员 ID（你的 Telegram 用户 id，不是 bot 的）</label>
+          <input id="ac-ADMIN_ID" type="text" name="ob_admin_id" autocomplete="off" inputmode="numeric" placeholder="123456789"></div>
+        <div class="fld"><label>Web 访问口令（外部访问本页要输的口令，立即生效）</label>
+          <input id="ac-WEB_AUTH_TOKEN" type="text" name="ob_web_token" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="admin"></div>
+        <div class="btns" id="acSaveBtns">
+          <button class="btn" id="btnAcSave">保存账户配置</button>
+          <button class="btn ghost" id="btnAcReload">重新读取</button>
+          <button class="btn ghost" id="btnAcRestart">重启容器让新配置生效</button>
+        </div>
+        <div class="btns hide" id="acLockBtns">
+          <button class="btn ghost red" id="btnAcUnlock">解锁修改（谨慎）</button>
+        </div>
+        <div class="msg info hide" id="acLockNote">账户配置已锁定：这 5 项都已保存，不允许直接改。要换 token / 换应用 / 换口令，点「解锁修改」并二次确认。</div>
+        <div class="msg info hide" id="acmsg"></div>
+        <div class="msg warn"><b>留空 = 不改</b>（不会把已存的值清掉）。Bot Token / API 凭证 / 管理员 ID 保存后要重启容器才完全生效；Web 口令保存即生效。值按明文显示，方便直接改，别把这页给别人看。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">
+    <b>二维码是“谁扫登谁的号”：</b>二维码内容就是一条 <code style="font-family:var(--mono);color:var(--blue2)">tg://login?token=…</code> 深链，<b>只有手机里已登录某个 Telegram 账号的 App 才扫得动</b>；谁扫，就把<b>他自己那个账号</b>登进这个容器。这个页面和 <code style="font-family:var(--mono)">/login</code> 共用同一把口令，口令别往外传。
+  </div>
+
+  <footer>OpenBot · MTProto 登录 · 验证码只走网页，聊天里发码必被拒</footer>
+</div>
+
+<script src="/mtlogin/qr.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let pane=0, qrTimer=null, qrLeftTimer=null, qrLeft=0, status=null;
+
+function show(el, cls, text){
+  el.className='msg '+cls;
+  el.innerHTML=text;
+  el.classList.remove('hide');
+}
+function hide(el){ el.classList.add('hide'); }
+function post(path, body){
+  return fetch(path, {method:'POST', credentials:'include',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(body||{})}).then(r=>r.json().catch(()=>({ok:false,error:'返回不是 JSON（HTTP '+r.status+'）'})));
+}
+function pk(i){
+  pane=i;
+  document.querySelectorAll('.nav a[data-pane]').forEach(a=>a.classList.toggle('on', +a.dataset.pane===i));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on', p.id==='p'+i));
+  if(i===3 && !acLoaded) acLoad();   // 账户配置页首次进入才读，别每次都打接口
+}
+
+/* ---------- 状态带 ---------- */
+function fmtSize(n){
+  if(!n) return '0B';
+  if(n<1024) return n+'B';
+  if(n<1048576) return (n/1024).toFixed(1)+'K';
+  return (n/1048576).toFixed(1)+'M';
+}
+function renderState(d){
+  status=d;
+  const auth=!!d.authorized, u=d.user||{};
+  $('stAuth').className='stat '+(auth?'ok':'bad');
+  $('stAuth').innerHTML='<b>'+(auth?'已授权':'未授权')+'</b>'+(auth?'可以下载/转发':'暂不能下载/转发');
+  $('stSize').textContent=fmtSize(d.session?.size||0);
+  $('expSize').textContent=fmtSize(d.session?.size||0);
+  $('stMtime').textContent=d.session?.mtime||'—';
+  $('stAcct').textContent=auth?((u.first_name||'')+' · '+(u.id||'')):'—';
+  $('stPort').textContent=d.port||'—';
+  $('btnLogout').disabled=!auth;
+  // 已登录：扫码区、登录区整体收起，按钮和输入框都不出现；要换号走右上角
+  $('qrZone').classList.toggle('hide', auth);
+  $('codeZone').classList.toggle('hide', auth);
+  $('qrAuthNote').classList.toggle('hide', !auth);
+  $('codeAuthNote').classList.toggle('hide', !auth);
+  // 扫码已确认、正在等二级密码 —— 刷新回来也要把输入框留在眼前
+  if(!auth && d.qr && d.qr.status==='need_password'){
+    $('rowQrPass').classList.remove('hide');
+    show($('qmsg'),'warn','扫码已确认 ✅ 这号开了两步验证：在下面框里填二级密码就完成登录（不是手机短信验证码）。');
+    $('qrtick').innerHTML='<em>扫码已确认，等填二级密码</em>';
+    $('qrbox').classList.add('stale');
+    return;
+  }
+  // 未登录且二维码区还空着 → 自动起一张（刷新回来也是这样）
+  if(!auth && pane===0 && !$('qrbox').querySelector('canvas') && $('qmsg').classList.contains('hide')) qrStart();
+}
+async function loadState(){
+  const d=await post('/api/mtlogin/state');
+  if(d.ok===false && d.error){ /* 引擎没起来也不要打断页面 */ }
+  renderState(d);
+  return d;
+}
+
+/* ---------- 二维码 ---------- */
+function drawQR(url){
+  const box=$('qrbox'); box.innerHTML='';
+  try{
+    const qr=qrcode(0,'M'); qr.addData(url); qr.make();
+    const n=qr.getModuleCount(), cell=5, pad=10, size=n*cell+pad*2;
+    const cv=document.createElement('canvas'); cv.width=size; cv.height=size;
+    const ctx=cv.getContext('2d');
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,size,size);
+    ctx.fillStyle='#0b1220';
+    for(let r=0;r<n;r++) for(let c=0;c<n;c++) if(qr.isDark(r,c)) ctx.fillRect(pad+c*cell,pad+r*cell,cell,cell);
+    box.appendChild(cv);
+    $('qrurl').textContent=url;
+  }catch(e){
+    box.textContent='二维码渲染失败：'+e;
+    $('qrurl').textContent=url||'';
+  }
+}
+function tickLeft(sec){
+  qrLeft=sec;
+  const t=$('qrtick');
+  const paint=()=>{
+    if(qrLeft>=9){
+      $('qrbox').classList.remove('stale');
+      t.innerHTML='二维码 <em>'+qrLeft+'</em> 秒后自动换新';
+    }else{
+      // 快过期的码别扫：扫了手机上就会报 AUTH_TOKEN_EXPIRED
+      $('qrbox').classList.add('stale');
+      t.innerHTML='<em>这张已作废，'+(qrLeft>0?qrLeft+' 秒后':'马上')+'出新码 —— 等新码出来再扫</em>';
+    }
+  };
+  paint();
+  clearInterval(qrLeftTimer);
+  qrLeftTimer=setInterval(()=>{ qrLeft--; paint(); if(qrLeft<=0) clearInterval(qrLeftTimer); },1000);
+}
+async function qrStart(){
+  hide($('qmsg'));
+  const d=await post('/api/mtlogin/qr/start');
+  if(!d.ok){ show($('qmsg'),'bad',d.error||'生成二维码失败'); return; }
+  drawQR(d.url); tickLeft(d.expires_in||0);
+  show($('qmsg'),'info','等待扫码…（每张码只有 30 秒寿命：倒计时少于 9 秒会变模糊，等新码出来再扫；扫旧码手机上就报 AUTH_TOKEN_EXPIRED）');
+  clearInterval(qrTimer);
+  qrTimer=setInterval(qrPoll, 2000);
+}
+async function qrPoll(){
+  const d=await post('/api/mtlogin/qr/poll');
+  if(d.status==='waiting'){
+    if(d.url && $('qrurl').textContent!==d.url){ drawQR(d.url); tickLeft(d.expires_in||0); }
+    return;
+  }
+  if(d.status==='need_password'){
+    clearInterval(qrTimer);
+    show($('qmsg'),'warn','扫码已确认 ✅ 这号开了两步验证：在下面框里填二级密码就完成登录（不是手机短信验证码）。');
+    $('rowQrPass').classList.remove('hide');
+    $('qrtick').innerHTML='<em>扫码已确认，等填二级密码</em>';
+    $('qrbox').classList.add('stale');
+    try{ $('qrPass').focus(); }catch(e){}
+    return;
+  }
+  if(d.status==='done'){
+    clearInterval(qrTimer);
+    show($('qmsg'),'ok','✅ 登录成功'+(d.user?('：'+d.user.first_name+' ('+d.user.phone+')'):'')+'，会话已保存');
+    loadState();
+    return;
+  }
+  if(d.status==='error'){
+    clearInterval(qrTimer);
+    show($('qmsg'),'bad','扫码失败：'+(d.err||'未知错误'));
+    return;
+  }
+}
+
+/* ---------- 扫码后的二级密码 ---------- */
+$('btnQrPass').onclick=async()=>{
+  const b=$('btnQrPass'); b.disabled=true;
+  try{
+    const d=await post('/api/mtlogin/qr/pass',{password:$('qrPass').value});
+    if(!d.ok){ show($('qmsg'),'bad',d.error||'密码错误'); return; }
+    show($('qmsg'),'ok','✅ '+d.msg+(d.user?('：'+d.user.first_name+' ('+d.user.phone+')'):''));
+    $('rowQrPass').classList.add('hide');
+    loadState();
+  }finally{ b.disabled=false; }
+};
+
+/* ---------- 验证码 ---------- */
+$('btnGo').onclick=async()=>{
+  const btn=$('btnGo'), mode=btn.dataset.mode||'send';
+  btn.disabled=true;
+  hide($('cmsg'));
+  try{
+    if(mode==='send'){
+      const d=await post('/api/mtlogin/send',{phone:$('phone').value.trim()});
+      if(!d.ok){ show($('cmsg'),'bad',d.error||'发码失败'); return; }
+      show($('cmsg'),'info',d.msg+'<br><span style="color:#93a3c8">投递方式：'+(d.deliver||'')+'</span><br>请到手机 Telegram 里看最新那条，填到下面的验证码框。');
+      $('rowCode').classList.remove('hide');
+      $('btnRestart').classList.remove('hide');
+      btn.textContent='登录'; btn.dataset.mode='code';
+      $('code').focus();
+    }else if(mode==='code'){
+      const d=await post('/api/mtlogin/code',{code:$('code').value.replace(/\D/g,'')});
+      if(!d.ok){ show($('cmsg'),'bad',d.error||'登录失败'); return; }
+      if(d.need_password){
+        // 开了两步验证的号：下一步填二级密码（普通输入框，不用密码框，免得浏览器弹保存密码）
+        show($('cmsg'),'info',d.msg||'这号开了两步验证，填二级密码完成登录');
+        $('rowPass').classList.remove('hide');
+        btn.textContent='提交并完成登录'; btn.dataset.mode='pass';
+        $('pass').focus(); return;
+      }
+      show($('cmsg'),'ok','✅ '+d.msg+(d.user?('：'+d.user.first_name+' ('+d.user.phone+')'):''));
+      btn.dataset.mode='done'; btn.disabled=true; $('rowCode').classList.add('hide'); $('rowPass').classList.add('hide');
+      loadState();
+    }else if(mode==='pass'){
+      const d=await post('/api/mtlogin/pass',{password:$('pass').value});
+      if(!d.ok){ show($('cmsg'),'bad',d.error||'密码错误'); return; }
+      show($('cmsg'),'ok','✅ '+d.msg+(d.user?('：'+d.user.first_name+' ('+d.user.phone+')'):''));
+      btn.dataset.mode='done'; btn.disabled=true; $('rowPass').classList.add('hide');
+      loadState();
+    }
+  }finally{
+    if(btn.dataset.mode!=='done') btn.disabled=false;
+  }
+};
+$('btnRestart').onclick=()=>{
+  $('rowCode').classList.add('hide'); $('rowPass').classList.add('hide');
+  $('btnRestart').classList.add('hide');
+  $('btnGo').textContent='发送验证码'; $('btnGo').dataset.mode='send'; $('btnGo').disabled=false;
+  $('phone').focus(); hide($('cmsg'));
+};
+
+/* ---------- 会话备份 ---------- */
+$('btnExport').onclick=()=>{ window.location.href='/api/mtlogin/session/export'; };
+$('btnImport').onclick=()=>{ $('fileImp').click(); };
+$('fileImp').onchange=async()=>{
+  const f=$('fileImp').files[0]; if(!f) return;
+  show($('smsg'),'info','正在导入 '+f.name+'（'+fmtSize(f.size)+'）…');
+  const r=await fetch('/api/mtlogin/session/import',{method:'POST',credentials:'include',
+    headers:{'Content-Type':'application/octet-stream'}, body:f});
+  let d={}; try{ d=await r.json(); }catch(e){ d={ok:false,error:'返回不是 JSON（HTTP '+r.status+'）'}; }
+  if(!d.ok){ show($('smsg'),'bad',d.error||'导入失败'); return; }
+  show($('smsg'), d.authorized?'ok':'warn', d.msg||'已导入');
+  $('fileImp').value='';
+  loadState();
+};
+
+/* ---------- 账户配置（必填项） ---------- */
+const AC_KEYS=['BOT_TOKEN','API_ID','API_HASH','ADMIN_ID','WEB_AUTH_TOKEN'];
+let acOrig={}, acLoaded=false, acUnlocked=false;
+
+/* 5 项全部有值（或账号已登录）＝账户已配置 → 锁住不许改 */
+function acShouldLock(){
+  const all = AC_KEYS.every(k=>{
+    const el=$('ac-'+k); if(!el) return true;
+    return String((el.value||acOrig[k]||'')).trim()!=='';
+  });
+  return all;
+}
+function acApplyLock(){
+  const locked = acShouldLock() && !acUnlocked;
+  AC_KEYS.forEach(k=>{ const el=$('ac-'+k); if(el) el.disabled=locked; });
+  $('acSaveBtns').classList.toggle('hide', locked);
+  $('acLockBtns').classList.toggle('hide', !locked);
+  $('acLockNote').classList.toggle('hide', !locked);
+}
+async function acLoad(){
+  const r=await fetch('/api/settings/current?plain=1',{credentials:'include'});
+  let d={}; try{ d=await r.json(); }catch(e){ show($('acmsg'),'bad','读取配置失败（HTTP '+r.status+'）'); return; }
+  if(d.ok===false){ show($('acmsg'),'bad','读取配置失败：'+(d.error||'')); return; }
+  const map={}; (d.fields||[]).forEach(f=>{ map[f.key]=String(f.value==null?'':f.value); });
+  AC_KEYS.forEach(k=>{
+    const el=$('ac-'+k); if(!el) return;
+    el.value=map[k]||'';
+    acOrig[k]=el.value;
+  });
+  acLoaded=true;
+  acApplyLock();
+}
+$('btnAcSave').onclick=async()=>{
+  if(!acLoaded) await acLoad();
+  if(acShouldLock() && !acUnlocked){
+    show($('acmsg'),'warn','账户配置已锁定（5 项都已保存），不能直接改。要改先点「解锁修改」并二次确认。');
+    return;
+  }
+  // 必填：5 项都不能空（空且原来也没值 → 直接拦下，不当成“不改”）
+  const missing=AC_KEYS.filter(k=>{
+    const el=$('ac-'+k);
+    const v=(el?(el.value||'').trim():'') || (acOrig[k]||'');
+    return !String(v).trim();
+  });
+  if(missing.length){
+    show($('acmsg'),'bad','这 5 项是必填，还缺：'+missing.join('、')+'（已经存过的项留空＝不改，从没填过的项必须填）');
+    return;
+  }
+  const vals={};
+  AC_KEYS.forEach(k=>{
+    const el=$('ac-'+k); if(!el) return;
+    const now=(el.value||'').trim();
+    if(now==='') return;                       // 留空＝不改
+    if(now===(acOrig[k]||'')) return;          // 没动
+    vals[k]=now;
+  });
+  if(!Object.keys(vals).length){ show($('acmsg'),'warn','没有改动'); return; }
+  const d=await post('/api/settings/save',{values:vals});
+  if(!d.ok){ show($('acmsg'),'bad','保存失败：'+(d.error||'')); return; }
+  let t='✅ 已保存：'+(d.written||[]).join('、');
+  (d.effects||[]).forEach(x=>{ t+='<br>'+x; });
+  acUnlocked=false;      // 保存完立刻重新上锁
+  await acLoad();
+  show($('acmsg'),'ok',t+'<br>账户配置已重新锁定。');
+};
+$('btnAcUnlock').onclick=()=>{
+  if(!confirm('确定解锁账户配置？\n\n解锁后这 5 项可以改（Bot Token / API 凭证 / 管理员 ID / Web 口令）。改错会导致 bot 连不上或本页口令失效。')) return;
+  acUnlocked=true; acApplyLock();
+  show($('acmsg'),'warn','已解锁：可以修改，但保存后会立即重新锁定。');
+};
+$('btnAcReload').onclick=()=>{ acUnlocked=false; acLoad().then(()=>show($('acmsg'),'warn','已重新读取（未保存的改动已丢弃）')); };
+$('btnAcRestart').onclick=async()=>{
+  if(!confirm('现在重启容器让新配置生效？\n\n约 5~10 秒，页面会短暂断开，bot 也会短暂离线。')) return;
+  const d=await post('/api/settings/restart',{});
+  show($('acmsg'), d.ok?'ok':'bad', d.ok?(d.msg||'已请求重启，稍后刷新本页'):('重启失败：'+(d.error||'')));
+};
+
+/* ---------- 退出登录 / 换号 ---------- */
+$('btnLogout').onclick=async()=>{
+  if(!confirm('确定退出当前账号？\n\n会把现在的 session 备份一份，然后断开并重建客户端；退出后可以马上扫码或填码登录另一个号。')) return;
+  $('btnLogout').disabled=true;
+  const d=await post('/api/mtlogin/logout',{confirm:true});
+  if(!d.ok){ show($('qmsg'),'bad',d.error||'退出失败'); $('btnLogout').disabled=false; return; }
+  await loadState();
+  show($('qmsg'), d.connected?'ok':'warn', d.msg+(d.connected?'':'（客户端重连失败，稍后会自动重试）'));
+};
+
+/* ---------- 轮询状态带 ---------- */
+$('btnQrStart').onclick=qrStart;
+$('btnQrNew').onclick=qrStart;
+$('btnQrCancel').onclick=async()=>{ clearInterval(qrTimer); await post('/api/mtlogin/qr/cancel'); show($('qmsg'),'info','已取消扫码'); };
+
+/* ---------- 页签 ---------- */
+document.querySelectorAll('.nav a[data-pane]').forEach(a=>{ a.onclick=()=>pk(+a.dataset.pane); });
+
+pk(0);
+loadState();
+setInterval(loadState, 8000);
+</script>
+</body>
+</html>

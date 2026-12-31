@@ -322,7 +322,8 @@ def register(manager):
     for h in handlers: h.manager = manager
 
     # 注册到全局 Registry
-    register_handler(CommandHandler("add_plugin", handle_start_add), __name__)
+    # [2026-12-30] /add_plugin（60 秒内发 .py 热装）已下线，统一走网页 /assets 上传整包
+    #   handle_start_add / handle_file_upload 保留不删（网页上传走的是另一条通道），只是不再挂命令入口
     register_handler(CommandHandler("reload_plugins", handle_reload), __name__)
     # ★ [FIX-20261213-N01] 加 /reload 别名：日常最顺口的名字原来回"未知命令"，
     #   容易让人以为热重载坏了。两个名字走同一个处理函数。

@@ -7,9 +7,29 @@ class ConfigValidator:
     def __init__(self, config):
         self.config = config
 
+    def missing_critical(self):
+        """[2026-12-30] 启动层新增：只判"必填项有没有值"，不判格式。
+        返回缺失键列表；非空 = 进 SETUP 网页向导（不再重置配置、不清数据）。
+        BOT_TOKEN / API_ID / API_HASH / WEB_AUTH_TOKEN 必填；管理员三选一。"""
+        missing = []
+        for k in ("BOT_TOKEN", "API_ID", "API_HASH", "WEB_AUTH_TOKEN"):
+            if not (self.config.get(k) or "").strip():
+                missing.append(k)
+        admin_id = (self.config.get("ADMIN_ID") or "").strip()
+        admin_list = (self.config.get("ADMIN_LIST") or "").strip()
+        web_owners = False
+        try:
+            from core.permission import load_perms
+            web_owners = bool((load_perms() or {}).get("owners"))
+        except Exception:
+            pass
+        if not admin_id and not admin_list and not web_owners:
+            missing.append("ADMIN_ID")
+        return missing
+
     def validate_all(self):
         """校验所有必要配置项，返回 (是否通过, 错误明细列表)。
-        错误明细为 [{"key": 配置键, "reason": 原因}, ...]（键级，供启动流程汇总并重置 .env）。"""
+        错误明细为 [{"key": 配置键, "reason": 原因}, ...]（键级，供启动流程汇总并进 SETUP）。"""
         errors = []
         errors.extend(self._validate_bot_token())
         errors.extend(self._validate_api_id_hash())

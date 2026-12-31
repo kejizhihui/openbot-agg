@@ -52,12 +52,3 @@ _*.py
 build_log.txt
 启动容器.bat
 docker-compose.yml
-
-# === 登录态与系统杂物（绝不上传）===
-*.session
-*.session-journal
-*.log
-.DS_Store
-Thumbs.db
-*.zip
-*.7z

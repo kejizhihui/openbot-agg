@@ -9,6 +9,7 @@
 从 features/downloader/mt_downloader.py 迁入（纯搬移，逻辑不变）：
   parse_filters / parse_link / run_job / start_run_job
 """
+import os
 import asyncio
 import logging
 
@@ -307,7 +308,7 @@ async def run_job(manager, jid):
     #    下载靠全局去重(media_id)防重复，全量重扫只重建文件清单）
     from core.media_scanner import scan_chat_to_cache
     from core import media_cache
-    SCAN_NET_RETRY = 5  # 扫描网络错误自动重试上限（每次等待受 DL_NETWORK_MAX_WAIT 约束）
+    SCAN_NET_RETRY = int(os.getenv("DL_SCAN_NET_RETRY", "5"))
     total_in_cache = None
     for _attempt in range(1, SCAN_NET_RETRY + 1):
         try:

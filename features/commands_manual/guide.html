@@ -89,7 +89,7 @@
         <li><b>局域网访问</b>（bot 在群晖）：<code>http://192.168.1.212:7777</code></li>
         <li><b>外网访问</b>：配合 tunnel 用公网域名反代，例如 <code>公网地址/7777</code></li>
       </ul>
-      <p style="margin-top:6px;color:var(--muted)">顶部有四个固定导航：「下载任务 / 群文件查询扫描 / 推广转发 / 自动推广转发」，所有页面共用；部分页面（群管理、管理员）是独立模块。完整安装启动见「部署手册」。</p>
+      <p style="margin-top:6px;color:var(--muted)">顶部有四个固定导航：「下载任务 / 群文件查询扫描 / 推广转发 / 监听推广转发」，所有页面共用；部分页面（群管理、管理员）是独立模块。完整安装启动见「部署手册」。</p>
     </div>
   </div>
 
@@ -127,11 +127,11 @@
       <div class="shot"><img src="/cmds/assets/promote.png" alt="推广转发"><figcaption>推广转发 · 选择来源群</figcaption></div>
       <ul>
         <li><b>① 选来源群</b>：页面顶部「来源群」选你要搬运的群（可搜索群名 / chat_id）；下方列表展示每个群的扫描状态。</li>
-        <li><b>② 自动推广转发</b>：从「推广转发」进入 /ztzf：选来源群后，配置转发目标（目标群 / 收藏夹）和转发开关。</li>
+        <li><b>② 监听推广转发</b>：从「推广转发」进入 /ztzf：选来源群后，配置转发目标（目标群 / 收藏夹）和转发开关。</li>
         <li><b>③ 附带信息</b>：可勾选「附带来源 #标签」「附带文件列表」：转发时自动带上来源标签和文件名清单，方便接收方识别。</li>
         <li><b>④ 状态查看</b>：任务区显示运行中 / 已停止 / 故障状态，并统计已转发数量；失败自动重试，最后统一补转。</li>
       </ul>
-      <div class="shot"><img src="/cmds/assets/ztzf.png" alt="自动推广转发"><figcaption>自动推广转发页（/ztzf）· 配置来源群</figcaption></div>
+      <div class="shot"><img src="/cmds/assets/ztzf.png" alt="监听推广转发"><figcaption>监听推广转发页（/ztzf）· 配置来源群</figcaption></div>
       <p style="color:var(--yel);font-size:12.5px">转发会占用 Telegram 接口额度，一次别选太多来源群同时转发，避免被限流（FloodWait）。</p>
     </div>
   </div>
@@ -155,7 +155,7 @@
     <div class="card">
       <div class="shot"><img src="/cmds/assets/admin.png" alt="Admin 权限"><figcaption>Admin 权限管理页</figcaption></div>
       <ul>
-        <li><b>① 管理员列表</b>：显示所有被授权的人：👑 超级管理员 + 🛡 普通管理员。.env 里配置的会标「.env 配置」，不可删除。</li>
+        <li><b>① 管理员列表</b>：显示所有被授权的人：👑 超级管理员 + 🛡 普通管理员。配置里设的（ADMIN_ID / ADMIN_LIST）会带来源标记，<b>不可删除</b>；只有网页上新增的普通管理员才能删。</li>
         <li><b>② 添加管理员</b>：搜索框输入好友姓名（下拉选中）或直接输数字 ID，点「添加超级管理员 / 添加普通管理员」。</li>
         <li><b>③ 命令权限矩阵</b>：命令控制台：超管默认全开；普通管理员只开勾选的命令；未勾选默认仅超管可用。</li>
         <li><b>④ 即时生效</b>：勾选 / 修改后点保存，命令执行权限立即生效，不用重启 bot。</li>
@@ -196,7 +196,7 @@
       <tr><td><code>/aimodels</code></td><td>列出已配置的 AI 模型及当前主模型</td><td>👑 <span class="p owner">超管</span></td></tr>
       <tr><td><code>/reload_plugins</code></td><td>热重载全部插件（无需重启）</td><td>👑 <span class="p owner">超管</span></td></tr>
       <tr><td><code>/add_plugin</code></td><td>热装临时插件（60 秒内发 .py）</td><td>👑 <span class="p owner">超管</span></td></tr>
-      <tr><td><code>/mtlogin</code></td><td>MTProto 账号登录流程</td><td>👑 <span class="p owner">超管</span></td></tr>
+      <tr><td><code>/mtlogin</code></td><td>查看 MTProto 登录状态（已登录显账户/ID/手机，未登录给网页登录地址）；网页 /mtlogin 四个页签：扫码 / 验证码 / 会话备份 / 账户配置（5 项必填，锁定后改需解锁+重启容器）</td><td>👑 <span class="p owner">超管</span></td></tr>
       <tr><td><code>/clweb</code></td><td>查看公网 Web 地址及访问入口</td><td>🛡 <span class="p gm">群管</span></td></tr>
     </table></div>
   </div>
@@ -217,7 +217,7 @@
 
   <div class="hint"><b>提示：</b>完整命令用法与示例见「命令手册」；三件套安装启动与故障排查见「部署手册」；镜像备份 / 代码排查见「运维备份手册」。</div>
 
-  <footer>OpenBot 使用教程 · 界面截图来自真实部署实例 · 命令清单已同步当前 35 命令</footer>
+  <footer>OpenBot 使用教程 · 界面截图来自真实部署实例 · 命令清单已同步当前版本（2026-12-31 · 镜像 beta.2.42）</footer>
 </div>
 <script>
 (function(){

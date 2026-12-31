@@ -978,3 +978,19 @@ def register(manager):
         logger.info("🌐 Web 下载/统计请求执行：写入即触发（非轮询）")
     except Exception as e:
         logger.error(f"❌ Web 请求执行初始化失败: {e}")
+
+
+# ---- 配置热更新（保存后由 core.config_runtime 调用）----
+def _refresh_from_env():
+    """重算本模块的模块级常量（保存配置后由 core.config_runtime 调用）"""
+    global STAT_CONCURRENT, STAT_GROUP_GAP, REQ_HEARTBEAT_SECONDS, REQ_STALE_SECONDS
+    STAT_CONCURRENT = int(os.getenv("STAT_CONCURRENT", "4"))        # 每次并行统计的群数
+    STAT_GROUP_GAP = float(os.getenv("STAT_GROUP_GAP", "0.4"))      # 相邻两次统计之间的间隔（秒）
+    REQ_HEARTBEAT_SECONDS = int(os.getenv("REQ_HEARTBEAT_SECONDS", "20"))   # 心跳刷新间隔
+    REQ_STALE_SECONDS = int(os.getenv("REQ_STALE_SECONDS", "240"))         # 心跳超过 4 个周期算失联
+
+try:
+    from core.config_runtime import register_refresher as _reg_cfg_rt
+    _reg_cfg_rt(_refresh_from_env)
+except Exception:  # pragma: no cover
+    pass

@@ -99,7 +99,7 @@ async def _retry_resume_until_ready(manager):
     global _resume_retry_task
     try:
         for _ in range(6):
-            await asyncio.sleep(10)
+            await asyncio.sleep(int(os.getenv("DL_RESUME_RETRY_WAIT", "10")))
             try:
                 if await manager.mtproto_client.ensure_ready():
                     await _resume_jobs_inner(manager, include_downloading=True)
@@ -160,7 +160,7 @@ async def _resume_jobs_inner(manager, include_downloading=True):
                 # 群监听任务：纯监听（不扫描历史），延迟注册监听并标记监听中
                 async def _restore_watch(jid=job["jid"]):
                     try:
-                        await asyncio.sleep(6)  # 等连接稳定
+                        await asyncio.sleep(int(os.getenv("WATCH_RESTORE_DELAY", "6")))  # 等连接稳定
                         await _wm.register_watch_by_job(manager, jid)
                         update_job_status(jid, JOB_LISTENING)
                         # ★ 补下长断网期间积压的待下载文件（文件级续传，不重扫历史）。
@@ -389,7 +389,8 @@ async def handle_dl_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"━━━━━━━━━━━━━━━\n"
                 f"用 /dls #{_dup['jid']} 查看进度，/dl_stop #{_dup['jid']} 停止"
             )
-        jid = create_job("channel", link, _tag_ids, update.effective_chat.id)
+        jid = create_job("channel", link, _tag_ids, update.effective_chat.id,
+                         mode="ids", filter_text=second_arg)
         
         await update.message.reply_html(
             f"📥 <b>已创建指定ID下载任务</b>\n"
@@ -422,7 +423,8 @@ async def handle_dl_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"━━━━━━━━━━━━━━━\n"
                 f"用 /dls #{_dup['jid']} 查看进度，/dl_stop #{_dup['jid']} 停止"
             )
-        jid = create_job("channel", link, _tag_single, update.effective_chat.id)
+        jid = create_job("channel", link, _tag_single, update.effective_chat.id,
+                         mode="ids", filter_text=str(link_msg_id))
         
         await update.message.reply_html(
             f"📥 <b>已创建单条下载任务</b>\n"

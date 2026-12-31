@@ -17,6 +17,7 @@ import asyncio
 import concurrent.futures
 import logging
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -124,7 +125,9 @@ def init_db():
         user_chat_id INTEGER,
         last_msg_id INTEGER DEFAULT 0,
         created_at TEXT,
-        updated_at TEXT
+        updated_at TEXT,
+        mode TEXT,
+        filter_text TEXT
     )''')
     # tasks 表：文件明细
     conn.execute('''CREATE TABLE IF NOT EXISTS tasks (
@@ -179,6 +182,18 @@ def init_db():
     except Exception as e:
         # [FIX-20261205-P-02] 迁移失败留痕（扫描进度字段缺失会导致续扫从 0 开始）
         logger.warning(f"⚠️ 迁移 jobs.scan_* 字段失败（续扫进度可能丢失）: {e}")
+    # [2026-12-30] 兼容旧表：添加任务模式/条件原文列（/xzrw 任务详情要显示"这任务是干嘛的"）
+    #   mode   = 模式枚举（all/latest/kw/ids/range/auto/watch/web）
+    #   filter_text = 下发时的条件原文（如 latest:50 video、12345,12350-12355）
+    try:
+        cols = [row[1] for row in conn.execute("PRAGMA table_info(jobs)").fetchall()]
+        if "mode" not in cols:
+            conn.execute("ALTER TABLE jobs ADD COLUMN mode TEXT")
+        if "filter_text" not in cols:
+            conn.execute("ALTER TABLE jobs ADD COLUMN filter_text TEXT")
+    except Exception as e:
+        # 加不上列只是页面显示退化成"按 tag 反推"，不影响下载本身
+        logger.warning(f"⚠️ 迁移 jobs.mode / filter_text 失败（任务条件将退回按 tag 反推）: {e}")
     # [FIX-20261214-N03] 清掉历史遗留的空字段 last_scanned_id：
     #   该列从未被任何代码写入，实际断点续扫由 media_cache 按对话维护
     #   （min/max msg_id + scan_complete），任务表这列只会误导排查。
@@ -200,15 +215,77 @@ def _now():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
-def create_job(job_type, source, tag, user_chat_id):
+# ===================== 任务模式（/xzrw 显示用） =====================
+# [2026-12-30] 任务表原来只存 tag（链接之后的原始筛选串），页面看不出这任务是
+#   "全量 / 最新N / 关键词 / 指定ID / 转发自动"。这里给它一个稳定枚举 + 人话，
+#   历史任务不必回填：tag 本身就是条件原文，直接反推即可。
+JOB_MODE_TEXT = {
+    "all": "全量扫描",
+    "latest": "最新 N 条",
+    "kw": "关键词筛选",
+    "ids": "指定消息 ID",
+    "range": "日期 / ID 区间",
+    "auto": "转发自动",
+    "watch": "频道监听",
+    "web": "网页下发",
+}
+
+
+def derive_job_mode(job_type, tag):
+    """从任务类型 + tag 反推任务模式（枚举值见 JOB_MODE_TEXT）"""
+    t = str(tag or "").strip()
+    jt = str(job_type or "").strip().lower()
+    if jt == "auto":
+        return "auto"
+    if jt == "watch":
+        return "watch"
+    if jt == "web":
+        return "web"
+    if t.startswith("ids:"):
+        return "ids"
+    if t and re.match(r"^[0-9,\-\s]+$", t):
+        return "ids"          # 直接传纯 ID 串（没带 ids: 前缀）也按指定 ID 认
+    low = t.lower()
+    parts = low.split()
+    if not parts or low == "all":
+        return "all"
+    if any(p.startswith("latest:") for p in parts):
+        return "latest"
+    if any(p.startswith("from:") or p.startswith("to:") for p in parts):
+        return "range"
+    if any(p.startswith("min_id:") or p.startswith("max_id:") for p in parts):
+        return "range"
+    return "kw"
+
+
+def derive_media_text(tag):
+    """从条件串里推媒体类型（video/photo 类型词）"""
+    low = str(tag or "").lower()
+    has_v = ("video" in low) or ("视频" in low)
+    has_p = ("photo" in low) or ("图片" in low)
+    if has_v and not has_p:
+        return "只下视频"
+    if has_p and not has_v:
+        return "只下图片"
+    return "视频+图片"
+
+
+def create_job(job_type, source, tag, user_chat_id, mode=None, filter_text=None):
     with _write_lock:
-        """创建任务，返回 jid"""
+        """创建任务，返回 jid
+
+        mode / filter_text 不传时自动按 type + tag 推导，调用方不必改全部调用点。
+        """
         conn = _db_conn()
         try:
             now = _now()
+            mode = mode or derive_job_mode(job_type, tag)
+            if filter_text is None:
+                filter_text = str(tag or "")
             cursor = conn.execute(
-                "INSERT INTO jobs (type, source, tag, status, user_chat_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (job_type, source, tag, JOB_PENDING, user_chat_id, now, now)
+                "INSERT INTO jobs (type, source, tag, status, user_chat_id, created_at, updated_at, mode, filter_text) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (job_type, source, tag, JOB_PENDING, user_chat_id, now, now, mode, filter_text)
             )
             jid = cursor.lastrowid
             conn.commit()
@@ -289,6 +366,8 @@ def get_job(jid):
         "scan_scanned": d.get("scan_scanned") or 0,
         "scan_total": d.get("scan_total") or 0,
         "scan_identified": d.get("scan_identified") or 0,
+        "mode": d.get("mode") or derive_job_mode(d.get("type"), d.get("tag")),
+        "filter_text": d.get("filter_text") if d.get("filter_text") is not None else (d.get("tag") or ""),
     }
 
 
@@ -313,6 +392,8 @@ def list_jobs(status_filter=None, limit=200):
             "scan_scanned": d.get("scan_scanned") or 0,
             "scan_total": d.get("scan_total") or 0,
             "scan_identified": d.get("scan_identified") or 0,
+            "mode": d.get("mode") or derive_job_mode(d.get("type"), d.get("tag")),
+            "filter_text": d.get("filter_text") if d.get("filter_text") is not None else (d.get("tag") or ""),
         })
     return result
 

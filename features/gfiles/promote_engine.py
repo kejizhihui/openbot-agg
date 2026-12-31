@@ -19,7 +19,11 @@ import random  # [FIX-20261024-D-19] 补顶部 import random（原函数内重�
 import re
 import time
 
-from telethon.errors import FloodWaitError
+from telethon.errors import FloodWaitError, FloodPremiumWaitError
+
+# [v4-20261230] FloodPremiumWaitError 不继承 FloodWaitError，必须两个一起抓，
+#   否则限流落到 except Exception 被当成失败 → 下一轮又打一遍（撞墙次数翻倍）
+_FLOOD_CATCH = (FloodWaitError, FloodPremiumWaitError)
 from core.download_engine import is_network_error as _is_network_error
 
 from core import media_cache
@@ -40,7 +44,7 @@ TAG_RE = re.compile(r'#[\w\u4e00-\u9fa5]+')
 # 原来整条发送链路没有任何超时：一次 forwardMessages/send_file 请求悬空（连接假死、限流后不回包），
 # 整个任务协程就永久挂住——任务行还留在 status=1「执行中」，进度不再更新，只能重启容器才恢复。
 # 超时后绝不能简单当"失败"直接重发（可能其实已送达 → 会重复），一律先强制刷新目标群索引核实。
-UNIT_RPC_TIMEOUT = 180
+UNIT_RPC_TIMEOUT = int(os.getenv("PROMOTE_RPC_TIMEOUT", "180"))
 
 
 def _extract_tags(text):
@@ -49,10 +53,10 @@ def _extract_tags(text):
         return ""
     return " ".join(TAG_RE.findall(text))
 
-SEND_INTERVAL = 3.0       # 连续发送间隔（秒），可调
-CHECK_EVERY = 1           # 每 N 条检查一次停止请求（1=每条都查，停止最及时）
-PROGRESS_EVERY = 1        # 每 N 条回写一次进度（1=每条回写，进度实时）
-FETCH_BATCH = 100         # 聚合模式批量拉取消息的分批大小
+
+CHECK_EVERY = int(os.getenv("PROMOTE_CHECK_EVERY", "1"))
+
+FETCH_BATCH = int(os.getenv("PROMOTE_FETCH_BATCH", "100"))
 
 
 def _parse_filters(filters):
@@ -197,7 +201,7 @@ async def _run_cond_download(client, src, msg_ids, task_id):
                             tmp = None
                         else:
                             fail += 1
-        except FloodWaitError as e:
+        except _FLOOD_CATCH as e:
             await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
             fail += 1
         except Exception as e:
@@ -621,7 +625,7 @@ async def _send_once(client, src_chat_id, msg_id, dst_chat_id, caption=None):
             dst = dst_chat_id
         await _send_file(client, dst, m.media, caption=caption or None)
         return "success"
-    except FloodWaitError as e:
+    except _FLOOD_CATCH as e:
         logger.warning("⏳ FloodWait %s 秒，等待后继续", e.seconds)
         await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
         return "failed"
@@ -757,7 +761,7 @@ async def _fetch_msgs_batch(client, src_chat_id, msg_ids, task_id=None):
                     if m:
                         out[m.id] = m
                 break
-            except FloodWaitError as e:
+            except _FLOOD_CATCH as e:
                 logger.warning("⏳ FloodWait %s 秒，等待后继续", e.seconds)
                 await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
                 retry += 1
@@ -771,7 +775,7 @@ async def _fetch_msgs_batch(client, src_chat_id, msg_ids, task_id=None):
                     if task_id:
                         await _wait_for_network(task_id)
                     else:
-                        await asyncio.sleep(15)
+                        await asyncio.sleep(int(os.getenv("PROMOTE_RETRY_WAIT", "15")))
                     continue
                 logger.warning("⚠️ 批量拉取消息失败（%s 条段）: %s", len(chunk), e)
                 break
@@ -814,7 +818,7 @@ async def _send_album(client, group_msgs, dst_chat_id, caption=None, relay=False
             return True, [], list(src_list)
         _n = min(len(_sl), len(src_list))
         return True, _sl, list(src_list[:_n])
-    except FloodWaitError as e:
+    except _FLOOD_CATCH as e:
         logger.warning("⏳ FloodWait %s 秒，等待后继续", e.seconds)
         await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
         raise
@@ -866,7 +870,7 @@ async def _send_promo(client, dst_chat_id, cfg, task_id=None):
         logger.info("📣 已插入推广消息（配置 #%s）", cfg.get("id"))
         if task_id and rec:
             pdb.record_sends(task_id, rec)
-    except FloodWaitError as e:
+    except _FLOOD_CATCH as e:
         await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
     except Exception as e:
         logger.warning("⚠️ 推广插入失败: %s", e)
@@ -1070,7 +1074,7 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
                 if sent_msg:
                     return "ok", [sent_msg], "", [m]
                 return "fail", [], "发送返回为空", []
-        except FloodWaitError as e:
+        except _FLOOD_CATCH as e:
             await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
             return "fail", [], "触发频率限制(FloodWait)", []
         except Exception as e:
@@ -1096,7 +1100,7 @@ async def _run_items(manager, client, task, cfg, items, album_mode=True, full_to
             else:
                 mid = unit.get("mid")
                 return await _send_one_unit(mid, send_by=send_by)
-        except FloodWaitError as e:
+        except _FLOOD_CATCH as e:
             await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
             return "fail", [], "触发频率限制(FloodWait)", []
         except Exception as e:
@@ -1637,7 +1641,7 @@ async def run_promote_task(manager, task_id):
             #   探到的新内容只并入清单（写快照 + 前移 last_scan），本任务不插队、不打断，下一轮自动带上。
             async def _bg_probe_new(_cn, _base_ids):
                 try:
-                    await asyncio.sleep(300)
+                    await asyncio.sleep(int(os.getenv("PROMOTE_PROBE_DELAY", "300")))
                     if int(_cn or 0) <= 0 or not task.get("cfg_id"):
                         return
                     fresh = await _iter_cond_media(
@@ -1799,7 +1803,6 @@ async def run_promote_task(manager, task_id):
     _advance_cursors()
 
 
-
 async def run_recall_task(manager, task_id):
     """撤回任务：按 src_task_id 查发送记录 → delete_messages 撤回目标群已发内容"""
     from features.gfiles import promote_db as pdb
@@ -1838,7 +1841,7 @@ async def run_recall_task(manager, task_id):
             # [FIX-20261213-PR] 撤回走 client_ops 带锁入口（与取消息/发送共用同一把锁）
             await _delete_messages(client, dst, ids)
             ok += len(ids)
-        except FloodWaitError as e:
+        except _FLOOD_CATCH as e:
             logger.warning("⏳ FloodWait %s 秒，等待后继续", e.seconds)
             await asyncio.sleep(min(int(getattr(e, "seconds", 30) or 30), 300))
             fail += len(ids)
@@ -1850,3 +1853,18 @@ async def run_recall_task(manager, task_id):
         pdb.update_task_progress(task_id, status=2, success=ok, failed=fail, result="撤回完成：成功 %s 失败 %s" % (ok, fail))
     else:
         pdb.update_task_progress(task_id, status=2, success=ok, result="撤回完成：成功 %s 条" % ok)
+
+
+# ---- 配置热更新（保存后由 core.config_runtime 调用）----
+def _refresh_from_env():
+    """重算本模块的模块级常量（保存配置后由 core.config_runtime 调用）"""
+    global UNIT_RPC_TIMEOUT, CHECK_EVERY, FETCH_BATCH
+    UNIT_RPC_TIMEOUT = int(os.getenv("PROMOTE_RPC_TIMEOUT", "180"))
+    CHECK_EVERY = int(os.getenv("PROMOTE_CHECK_EVERY", "1"))
+    FETCH_BATCH = int(os.getenv("PROMOTE_FETCH_BATCH", "100"))
+
+try:
+    from core.config_runtime import register_refresher as _reg_cfg_rt
+    _reg_cfg_rt(_refresh_from_env)
+except Exception:  # pragma: no cover
+    pass

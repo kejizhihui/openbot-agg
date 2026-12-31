@@ -1,15 +1,16 @@
 # OpenBot 最小部署编排
 #
 # 用法（在仓库根目录）：
-#   1) mkdir -p bot && cp .env.example bot/.env   然后按 README 填值
-#   2) docker compose up -d
+#   1) docker compose up -d
+#   2) 浏览器开 http://<宿主机IP>:7777/setup 走三步向导（设口令 / 填 TG 凭据 / 填代理）
+#      配置落在 bot/data/config/openbot.json，不用再写 .env
 #
-# 重点：下面 8 个挂载必须分开，不要用 -v ./app:/app 把整个目录挂进去。
+# 重点：下面 7 个挂载必须分开，不要用 -v ./app:/app 把整个目录挂进去。
 #       挂整个 /app 会让镜像里的代码被宿主覆盖，升级镜像无效，也会丢登录态。
 
 services:
   bot:
-    image: kejizhihui/openbot-bot:beta.2.38
+    image: kejizhihui/openbot-bot:beta.2.43
     container_name: openbot-bot
     restart: unless-stopped
     networks:
@@ -19,7 +20,6 @@ services:
     environment:
       - TZ=Asia/Shanghai
     volumes:
-      - ./bot/.env:/app/.env
       - ./bot/sessions:/app/sessions
       - ./bot/data:/app/data
       - ./bot/download:/app/download

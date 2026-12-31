@@ -99,12 +99,13 @@
     <a href="/cmds/ops">运维备份</a>
       <a href="/cmds/code">代码结构</a>
       <a href="/cmds/code2">代码明细</a>
+    <a href="/mtlogin">账号登录</a>
   </div>
 
   <div class="stats">
     <div class="stat"><b id="sTotal">35</b>条入口</div>
     <div class="stat"><b id="sModules">14</b>个模块</div>
-    <div class="stat"><b>35</b>主命令（help.txt 口径）</div>
+    <div class="stat"><b>34</b>已注册命令（源码实测）</div>
     <div class="stat"><b>7777</b>Web管理端口</div>
   </div>
 
@@ -137,7 +138,7 @@
 
   <div class="hint"><b>提示：</b>带 <code>#xxx</code> 的任务编号在创建通知与 <code>/dls</code> 中显示；<code>latest:N</code>、<code>from:/to:日期</code> 等筛选可组合使用；修改插件代码后发 <code>/reload_plugins</code> 即可热重载，无需重启容器。</div>
 
-  <footer>OpenBot 命令手册 · 2026-12-14 按线上 35 条命令核对 · 数据来源：各插件 help.txt（/cmds/api/commands 实时同步）</footer>
+  <footer>OpenBot 命令手册 · 2026-12-31 按线上实测核对（镜像 beta.2.42）· 数据来源：各插件 help.txt（/cmds/api/commands 实时同步）</footer>
 </div>
 
 <script>
@@ -152,7 +153,7 @@ const MOD = [
     {n:'/admins', tag:'所有人', use:'查看当前管理团队列表及权限等级', syn:'/admins', ex:''},
     {n:'/add_admin', tag:'仅超管', use:'添加普通管理员权限', syn:'/add_admin <用户ID>', ex:'<b>/add_admin 123456789</b>'},
     {n:'/remove_admin', tag:'仅超管', use:'移除普通管理员权限', syn:'/remove_admin <用户ID>', ex:'<b>/remove_admin 123456789</b>'},
-    {n:'/czbot', tag:'仅超管·危险', use:'重置 Bot 全部配置：先回清单 + 随机验证码 → 回复验证码才执行。执行时备份 <b>.env</b> 到 data/env.bak（不覆盖原文件），清空 6 个库并按表结构重建、清权限档、删登录态、清日志与下载目录，随后进程原地重启', syn:'/czbot（120 秒内回复验证码；回复“取消”或发 /cancel 中止）', ex:'重置后需重新 <b>/mtlogin</b>；插件、ai_memory、feed_box 不受影响'},
+    {n:'/czbot', tag:'仅超管·危险', use:'重置 Bot 全部配置：先回清单 + 随机验证码 → 回复验证码才执行。执行时把现有配置备份到 data/env.bak（老部署有 .env 会一并备份，不覆盖原文件），清空 6 个库并按表结构重建、清权限档、删登录态、清日志与下载目录，随后进程原地重启', syn:'/czbot（120 秒内回复验证码；回复“取消”或发 /cancel 中止）', ex:'重置后需重新 <b>/mtlogin</b>；插件、ai_memory、feed_box 不受影响'},
     {n:'/cancel', tag:'取消·仅超管', use:'取消正在进行的 /czbot 重置（回复“取消”文本同样有效）', syn:'/cancel', ex:''}
   ]},
   {id:'autopost', name:'自动投稿 autopost', color:'#ffb35a', desc:'审稿群/发布频道', cmds:[
@@ -175,7 +176,6 @@ const MOD = [
     {n:'/dl_clear', tag:'清理·仅超管', use:'清理所有已完成和已取消的任务记录', syn:'/dl_clear', ex:''}
   ]},
   {id:'gfiles', name:'群文件/转发 gfiles', color:'#9aa7ff', desc:'转发/收藏', cmds:[
-    {n:'/sc', tag:'仅管理员', use:'转发相册/消息到收藏夹（保留 # 标签）', syn:'/sc [链接]', ex:'<b>/sc https://t.me/相册链接</b>'}
   ]},
   {id:'gm', name:'群管理 gm', color:'#ff9d5a', desc:'封禁/权限/自动治理', cmds:[
     {n:'/gm', tag:'配置·群管', use:'群管理配置入口（Web 面板 http://127.0.0.1:7777/qungl）', syn:'/gm', ex:''},
@@ -194,7 +194,7 @@ const MOD = [
     {n:'/cmds', tag:'手册·仅超管', use:'命令手册 Web 面板（含开发/部署/使用/运维四本子手册）', syn:'/cmds', ex:'http://127.0.0.1:7777/cmds'}
   ]},
   {id:'mtproto', name:'MTProto 登录 mtproto', color:'#6ee7d0', desc:'对话登录', cmds:[
-    {n:'/mtlogin', tag:'登录·仅超管', use:'MTProto 账号登录（手机号 → 验证码 → 可选两步密码）；登录成功后自动预热对话列表', syn:'/mtlogin', ex:'重置后必做这一步'}
+    {n:'/mtlogin', tag:'登录·仅超管', use:'查看 MTProto 登录状态：已登录显示账户/ID/手机；未登录直接给本账号的网页登录地址。<b>网页 /mtlogin 四个页签</b>：扫码 / 验证码 / 会话备份(导出·导入) / <b>账户配置</b>（BOT_TOKEN·API_ID·API_HASH·超管ID·Web 访问口令，5 项必填，存齐即锁定；要改先「解锁修改」再「重启容器」生效）', syn:'/mtlogin', ex:'码只填网页、别发聊天（发会被 Telegram 判“已共享”拒签）；/setup 设的访问口令也在这页改'}
   ]},
   {id:'plugin_mgr', name:'插件管理 plugin_mgr', color:'#c8b6ff', desc:'热装/重载/卸载', cmds:[
     {n:'/add_plugin', tag:'热装·仅超管', use:'进入“热安装”模式，60 秒内发送 .py 文件即可免重启部署新插件', syn:'/add_plugin', ex:'发送后 60s 内发 .py 文件'},

@@ -109,6 +109,9 @@ def get_perms():
     owners_env = _parse_env_ids(config.get("ADMIN_ID")) if config else set()
     admins_env = _parse_env_ids(config.get("ADMIN_LIST")) if config else set()
 
+    # 默认登录账户（ADMIN_ID）＝ 超级管理员本人，永久保留、不可移除
+    protected = set(owners_env)
+
     owners_ids = sorted(owners_env | owners_web)
     admins_ids = sorted(admins_env | admins_web)
     names = _resolve_names(set(owners_ids) | set(admins_ids))
@@ -121,7 +124,8 @@ def get_perms():
                 "id": x,
                 "name": n,
                 "username": u,
-                "src": "web" if x in web_set else "env",
+                "src": "web" if (x in web_set and x not in protected) else "env",
+                "protected": bool(x in protected),
             })
         return out
 
@@ -134,7 +138,13 @@ def get_perms():
 
 
 def save_perms(body):
-    """保存 web 配置。body: {owners:[id...], admins:[id...], cmds:{cmd:{owner,admin,user}}}"""
+    """保存 web 配置 + 处理 .env 来源条目的移除。
+
+    body: {owners:[id], admins:[id], cmds:{...}, env_remove:{owners:[], admins:[]}}
+      - 默认登录账户（ADMIN_ID）是超级管理员本人，永远保留，不可移除
+      - 移除 .env 的 ADMIN_LIST 项 → 直接从配置删掉（写 data/config/openbot.json，立即生效）
+      - .env 里的 id 不再重复写进 admin_permissions.json（一个 id 只有一个来源）
+    """
     try:
         owners = [int(x) for x in (body.get("owners") or []) if str(x).lstrip("-").isdigit()]
         admins = [int(x) for x in (body.get("admins") or []) if str(x).lstrip("-").isdigit()]
@@ -143,6 +153,35 @@ def save_perms(body):
     cmds = body.get("cmds") or {}
     if not isinstance(cmds, dict):
         return {"error": "cmds 格式错误"}
+
+    env_remove = body.get("env_remove") or {}
+    rm_owners = [int(x) for x in (env_remove.get("owners") or []) if str(x).lstrip("-").isdigit()]
+    rm_admins = [int(x) for x in (env_remove.get("admins") or []) if str(x).lstrip("-").isdigit()]
+
+    from core.config_store import ConfigStore
+    st = ConfigStore()
+    cur = st.read_merged()
+    admin_ids = _parse_env_ids(cur.get("ADMIN_ID"))
+    keep_admins = _parse_env_ids(cur.get("ADMIN_LIST"))
+    changes = {}
+
+    if rm_owners and (set(rm_owners) & admin_ids):
+        return {"error": "「默认登录账户」是超级管理员本人，不可移除"}
+    if rm_owners:
+        return {"error": "该超管来自配置文件 ADMIN_ID，无法在这里移除"}
+
+    if rm_admins:
+        keep_admins = keep_admins - set(rm_admins)
+        changes["ADMIN_LIST"] = ",".join(str(x) for x in sorted(keep_admins))
+
+    # 至少保留一个管理员，否则下次启动校验不过
+    if not (admin_ids or keep_admins or owners or admins):
+        return {"error": "至少要保留一个管理员"}
+
+    if changes:
+        r = st.save(changes)
+        if not r.get("ok"):
+            return {"error": "写配置失败：" + str(r.get("errors") or r)}
 
     # 清理无效矩阵条目（非 / 开头的命令丢弃）
     clean = {}
@@ -155,10 +194,15 @@ def save_perms(body):
             "user": bool(v.get("user")),
         }
 
+    # 一个 id 只有一个来源：.env 里的 id 不重复塞进 json
+    owners = [x for x in owners if x not in admin_ids]
+    admins = [x for x in admins if x not in keep_admins]
+
     data = core_save_perms(owners, admins, clean)
     return {
         "ok": True,
         "owners": data.get("owners", []),
         "admins": data.get("admins", []),
-        "msg": "已保存：超管/管理员/命令权限矩阵已写入 admin_permissions.json，bot 读取后立即生效",
+        "env_removed": {"owners": rm_owners, "admins": rm_admins},
+        "msg": "已保存：权限配置已写入；被移除的 .env 管理员已同步写回配置，立即生效",
     }

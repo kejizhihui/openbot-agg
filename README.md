@@ -64,29 +64,23 @@
 
 > `API_ID` / `API_HASH` 是**用户账号**（MTProto）用的，`BOT_TOKEN` 是**机器人**用的。两者都要填，缺一个就有半边功能不能用。
 
-### 2. 写 `.env`
+### 2. 首次配置（浏览器 `/setup` 向导）
 
-```bash
-mkdir -p ~/openbot/bot
-cd ~/openbot
-cp .env.example bot/.env
+`beta.2.43` 起**不再用 `.env` 下发配置**，全部配置落到 `data/config/openbot.json`。首次启动后打开：
+
+```
+http://<宿主机IP>:7777/setup
 ```
 
-最少要改这五行：
+三步向导：
 
-```ini
-WEB_ENABLED=true
-BOT_TOKEN=你的机器人token
-API_ID=123456
-API_HASH=你的apihash
-ADMIN_ID=你的数字ID
-```
+1. **设访问口令**（`WEB_AUTH_TOKEN`，之后进 `/settings` 改配置要登录）
+2. **填 Telegram 凭据**：`BOT_TOKEN`（[@BotFather](https://t.me/BotFather)）、`API_ID` / `API_HASH`（<https://my.telegram.org>）、`ADMIN_ID`（[@userinfobot](https://t.me/userinfobot)）
+3. **填代理**（可选）：填你自己的 Clash/mihomo 地址，容器内写 `http://openbot-clash:7897`
 
-需要代理时再加一行（容器名按你自己的实际情况填）：
+必填项没填完会停在 SETUP 状态、不连 bot；保存后服务自动重启加载配置。配置每次保存都在 `data/config/` 留快照（保留 10 份），改坏了可以直接回滚。
 
-```ini
-PROXY=http://openbot-clash:7897
-```
+> 老部署的 `.env` 会在首次启动时被一次性导入，导入后可以删掉；镜像不再读取 `.env`。
 
 ### 3. 起容器
 
@@ -110,7 +104,6 @@ docker run -d --name openbot-bot \
   --restart unless-stopped \
   -p 7777:7777 \
   -e TZ=Asia/Shanghai \
-  -v ~/openbot/bot/.env:/app/.env \
   -v ~/openbot/bot/sessions:/app/sessions \
   -v ~/openbot/bot/data:/app/data \
   -v ~/openbot/bot/download:/app/download \
@@ -118,16 +111,15 @@ docker run -d --name openbot-bot \
   -v ~/openbot/bot/tmp_plugins:/app/tmp_plugins \
   -v ~/openbot/bot/ai_memory:/app/ai_memory \
   -v ~/openbot/bot/feed_box:/app/feed_box \
-  kejizhihui/openbot-bot:beta.2.38
+  kejizhihui/openbot-bot:beta.2.43
 ```
 
-> 版本对照：Docker Hub 已发布到 `beta.2.38`，本仓库代码与镜像同版本（含「下载任务明细按唯一文件合并 + 每页 200 个可分页」「转发漏发全量补漏」等改动）。
+> 版本对照：Docker Hub 已发布到 `beta.2.43`，本仓库代码与镜像同版本。相对 `beta.2.38` 的主要变化：配置从 `.env` 迁到 `data/config/openbot.json` + `/setup` 三步向导、`/mtlogin` 四页签网页登录、下载三层块数模型（最多块天花板／开局使用块／实时现用块）+ 按任务「忽略撞墙」+ 单块限速 + 全局串行队列与断点续传、`/xzrw` 承载全部下载参数、转发参数迁 `/qwjcxsm`、新增「数据与插件」页（投喂箱／知识库／临时插件整包下载与上传替换）。
 
-八个挂载分别是干什么的：
+七个挂载分别是干什么的（配置不在挂载里，在 `data/` 下的 `config/openbot.json`）：
 
 | 挂载 | 作用 | 丢了会怎样 |
 |---|---|---|
-| `.env` | 全部配置 | 配置全丢，等于重装 |
 | `sessions/` | MTProto 登录态 | 要重新收验证码登录 |
 | `data/` | 数据库（任务、规则、群信息） | 任务和规则全丢 |
 | `download/` | 下载下来的文件 | 文件全丢（库里还留着记录） |
@@ -140,10 +132,10 @@ docker run -d --name openbot-bot \
 
 机器人 token 起来就能收发，但**读群、下载、转发**这些走用户账号，需要登录一次：
 
-1. 私聊你的 bot，发 `/mtlogin`
-2. 按提示输入手机号（带国际区号，如 `+86138xxxxxxxx`）
-3. 收到 Telegram 里的验证码，回给 bot
-4. 有两步验证密码的，再补一次密码
+两条路都可以：
+
+- **网页**：`http://<宿主机IP>:7777/mtlogin`，四个页签——扫码登录（`tg://login?token` 深链）／验证码登录（手机号 11 位自动补 `+86`）／会话导入导出／当前登录状态
+- **bot 私聊**：发 `/mtlogin` 按提示走（手机号带国际区号、验证码、两步验证密码）
 
 登录成功后 `sessions/` 里会生成 session 文件，**这个文件等于你的账号钥匙，别外传、别提交到 git**。
 
@@ -180,7 +172,6 @@ docker run -d --name openbot-bot \
 | 命令 | 作用 |
 |---|---|
 | `/setgroup` | 设置审稿群（sg）/ 发布频道（fs），管理员可用 |
-| `/sc 链接` | 把相册/消息转发到收藏夹，保留 #标签 |
 
 自动转发规则在网页 `/7777/ztzf` 里配：选源群、选目标频道、填关键词/正则/媒体类型/条数/间隔，保存即生效。
 

@@ -7,6 +7,7 @@
   重载不会回溯旧消息，故不会重复转发已处理内容；_recent 仅用于防 Telegram 重复投递。
 """
 # [FIX-20261024-D-13] 已删除顶部重复的 import logging（原 L2）
+import os
 import asyncio
 import logging
 import time
@@ -462,8 +463,8 @@ async def _startup_scan_cfg(manager, cfg):
 # ===================== 任务轮询 =====================
 
 # [FIX-20261227-C8] 任务假活看门狗阈值（秒）
-STALL_SEC_SEND = 600    # 已进入发送阶段（processed>0）：正常 6.5 秒一个单元，10 分钟不动必然是挂了
-STALL_SEC_SCAN = 2400   # 仍在扫描/准备阶段（processed==0）：26,213 条实测扫 5.5 分钟，留足余量
+STALL_SEC_SEND = int(os.getenv("PROMOTE_STALL_SEND", "600"))
+STALL_SEC_SCAN = int(os.getenv("PROMOTE_STALL_SCAN", "2400"))
 
 
 async def _stall_watchdog(manager):
@@ -484,7 +485,7 @@ async def _stall_watchdog(manager):
     _last = {}   # task_id -> [指纹, 首次观察时间, 已警告次数]
     while True:
         try:
-            await asyncio.sleep(60)
+            await asyncio.sleep(int(os.getenv("PROMOTE_WATCHDOG_SEC", "60")))
             for t in (promote_db.list_tasks(limit=50) or []):
                 tid = t.get("id")
                 if int(t.get("status") or 0) != 1:
@@ -619,3 +620,17 @@ def register(manager):
                     STALL_SEC_SEND, STALL_SEC_SCAN)
     except Exception as e:
         logger.warning("⚠️ 任务看门狗启动失败: %s", e)
+
+
+# ---- 配置热更新（保存后由 core.config_runtime 调用）----
+def _refresh_from_env():
+    """重算本模块的模块级常量（保存配置后由 core.config_runtime 调用）"""
+    global STALL_SEC_SEND, STALL_SEC_SCAN
+    STALL_SEC_SEND = int(os.getenv("PROMOTE_STALL_SEND", "600"))
+    STALL_SEC_SCAN = int(os.getenv("PROMOTE_STALL_SCAN", "2400"))
+
+try:
+    from core.config_runtime import register_refresher as _reg_cfg_rt
+    _reg_cfg_rt(_refresh_from_env)
+except Exception:  # pragma: no cover
+    pass

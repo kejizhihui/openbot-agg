@@ -1,162 +1,130 @@
 #openbot\features\mtproto\login_manager.py
-import logging
+# [2026-12-29-R2] 聊天收码整段下线：登录改走网页 /mtlogin
+#   为什么：Telegram 会扫描聊天消息里的登录码，一旦发现码被发进任何聊天（包括发给机器人），
+#   就把这条码标记为 "previously shared by your account"，之后 sign_in 一律拒绝：
+#   "The code was entered correctly, but sign in was not allowed,
+#    because this code was previously shared by your account."
+#   所以这里不再收手机号/验证码/二级密码，只保留：
+#     1) /mtlogin 指令：已登录 → 显示当前登录状态；未登录 → 提示网页地址
+#     2) 网页登录需要复用的工具函数（号码归一化、发码、掩码等）
+#     3) 登录成功后的收尾（刷新收藏夹监听 ID、预热实体缓存）
 import asyncio
-import time  # [FIX-20261024-E-03] 登录状态超时清理
+import logging
+import os
+import re
+import time
 import traceback
+
 from telegram import Update
-from telegram.ext import ContextTypes, MessageHandler, CommandHandler, filters
+from telegram.ext import ContextTypes, CommandHandler
+
 from core.client_ops import READ_TIMEOUT
-from core.utils import is_valid_phone, is_admin
+from core.utils import is_admin
 from core.command_registry import register_handler
 
-# 1. 初始化
 logger = logging.getLogger(__name__)
-user_login_states = {}
-# [FIX-20261024-E-03] 登录状态超时（秒）：超过则视为放弃，自动清理
-_LOGIN_STATE_TTL = 300  # 5 分钟
 
-# 元数据定义 (用于看板显示标题)
 __MODULE_NAME__ = "MTProto 登录管理器"
 
-async def _clean_user_state(user_id: int) -> None:
-    """清理内存中的登录中间状态"""
-    if user_id in user_login_states:
-        del user_login_states[user_id]
-        logger.info(f"🧹 已从内存销毁用户 {user_id} 的登录凭据")
+# [2026-12-29-R2] 兼容占位：聊天收码流程已下线，登录中间状态不再存在。
+# features/autopost/plugin.py 会 import 这个名字来决定是否给登录输入让路（它自己 try/except 兜着），
+# 这里保留一个永远为空的字典，避免那边拿不到名字。
+user_login_states = {}
 
-async def mtlogin_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """/mtlogin 指令入口"""
-    user_id = update.effective_user.id
-    # 优先从函数属性获取 manager
-    manager = getattr(mtlogin_handler, "manager", None)
-    
-    if not is_admin(user_id, manager.config):
-        await update.message.reply_html("🚫 <b>权限不足</b>")
-        return
+# 元数据定义 (用于看板显示标题)
+# [2026-12-30] 只报「本容器这一套」的地址：多账号各跑一个容器，
+#   以前这里写死 7777/7788 两条，账户1 的 bot 也把账户2 的地址贴出来，看着像串号。
+_WEB_PORT = (os.getenv("WEB_PORT") or "7777").strip()
+_WEB_HOST = (os.getenv("WEB_HOST") or "192.168.1.212").strip()
+LOGIN_PAGE_HINT = (
+    "🌐 <b>未登录，请打开网页登录</b>\n"
+    f"<code>http://{_WEB_HOST}:{_WEB_PORT}/mtlogin</code>（本账号 · 端口 {_WEB_PORT}）\n\n"
+    "页面里可以扫码登录、也可以填验证码，还能导出/导入会话备份、退出登录换号。\n"
+    "⛔ <b>不要把验证码发到这个聊天</b>：发进 Telegram 的码会被判“已共享”，"
+    "即使码是对的也会拒绝签入。"
+)
 
-    status_msg = await update.message.reply_html("🔍 <b>正在查询 MTProto 会话状态...</b>")
-    client_wrapper = manager.mtproto_client
+# [FIX-20261229-B] 手机号归一化：is_valid_phone 太宽松（只要 + 和 1~15 位数字），
+# "+18687800000" 这种把 11 位中国号写成 +1 开头的输入也能通过，码会发到别的国家号段。
+_CN_MOBILE = re.compile(r"^1[3-9]\d{9}$")
 
+
+def _err_line(e: Exception) -> str:
+    """统一的异常描述，方便排障"""
+    return f"{type(e).__name__}: {str(e).split('(caused by')[0].strip()}"
+
+
+def _akfp(client) -> str:
+    """auth key 指纹：用来判定“发码”和“签入”是否同一个密钥。
+    Telegram 的 phone_code_hash 绑定 auth key，换 key 必然 PHONE_CODE_EXPIRED。"""
     try:
-        # 检查是否已登录
-        is_auth = await asyncio.wait_for(client_wrapper.is_authorized(), timeout=5.0)
-        if is_auth:
-            me = await client_wrapper.client.get_me()
-            await status_msg.edit_text(
-                f"✅ <b>MTProto 已就绪</b>\n"
-                f"👤 账户：<code>{me.first_name}</code>\n"
-                f"📱 手机：<code>+{me.phone}</code>",
-                parse_mode="HTML"
-            )
-            return
+        return client.session.auth_key.key[:6].hex()
     except Exception:
-        pass
+        return "?"
 
-    # 进入状态机
-    # [FIX-20261024-E-03] 状态带时间戳，超时自动清理
-    user_login_states[user_id] = {"step": "wait_phone", "manager": manager, "_ts": time.time()}
-    await status_msg.edit_text("🚀 <b>开始登录流程</b>\n请输入手机号 (带国家码，例如 +86138...)：", parse_mode="HTML")
 
-async def handle_login_steps(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """处理登录步骤：自动撤回敏感消息 + 内存销毁"""
-    user_id = update.effective_user.id
-    if user_id not in user_login_states:
-        logger.info(f"[MTLogin] handle_login_steps 被调用但无状态: user={user_id} text={update.message.text[:24] if update.message and update.message.text else ''!r}")
-        return
-    # [FIX-20261024-E-03] 状态超时检查：超过 5 分钟自动清理，用户需重新 /mtlogin
-    state = user_login_states[user_id]
-    _elapsed = time.time() - state.get("_ts", time.time())
-    if _elapsed > _LOGIN_STATE_TTL:
-        await _clean_user_state(user_id)
-        await update.message.reply_text("⏰ 登录状态已超时（5 分钟），请重新 /mtlogin 开始。")
-        return
-    text = update.message.text.strip()
-    # 核心修复：确保从 state 或属性稳定获取 manager
-    manager = state.get("manager") or getattr(handle_login_steps, "manager", None)
-    # [FIX-20261024-E-02] None 防御：mtproto_client 未就绪时不裸访问 .client
-    if not manager or not manager.mtproto_client:
-        await update.message.reply_html("❌ <b>MTProto 未就绪</b>\n请等待引擎启动后再试 /mtlogin。")
-        user_login_states.pop(user_id, None)
-        return
-    client = manager.mtproto_client.client
+def _normalize_phone(raw: str):
+    """返回 (规范化号码 或 None, 提示类型)
+    提示类型: None=正常 / 'suspect'=11位1开头疑似漏了86，需用户确认 / 'bad'=格式不合法"""
+    t = (raw or "").replace(" ", "").replace("-", "").strip()
+    if not t:
+        return None, "bad"
+    if not t.startswith("+"):
+        t = "+" + t                       # 用户省了 + 号
+    digits = t.lstrip("+")
+    if not digits.isdigit() or not (7 <= len(digits) <= 15):
+        return None, "bad"
+    if digits.startswith("86") and len(digits) == 13:
+        return "+" + digits, None         # 标准中国号
+    if _CN_MOBILE.match(digits):
+        if t.startswith("+1") and len(digits) == 11:
+            return None, "suspect"        # 到底是 +1 还是漏了 86？必须让用户确认
+        return "+86" + digits, None
+    return t, None
 
-    # 💡 【物理撤回】保护隐私
+
+def _mask_phone(p: str) -> str:
+    """掩码显示，便于用户核对号码是否写对"""
+    d = (p or "").lstrip("+")
+    if len(d) <= 6:
+        return "+" + d[:2] + "*" * max(0, len(d) - 2)
+    return "+" + d[:4] + "*" * (len(d) - 7) + d[-3:]
+
+
+_CODE_TYPE_TEXT = {
+    "SentCodeTypeSms": "手机短信（去短信里找那条 6 位码）",
+    "SentCodeTypeApp": "Telegram 应用内提示（打开 Telegram，看「Telegram」服务号里最新一条 Login code）",
+    "SentCodeTypeCall": "电话播报（接听后按语音输入）",
+    "SentCodeTypeFlashCall": "闪断来电（按来电号码末位输入）",
+    "SentCodeTypeMissedCall": "未接来电（按末位输入）",
+    "SentCodeTypeEmailCode": "邮箱验证码",
+    "SentCodeTypeFragmentSms": "Fragment 短信",
+}
+
+
+def _code_type_name(sent_code) -> str:
+    return _CODE_TYPE_TEXT.get(type(sent_code.type).__name__, type(sent_code.type).__name__)
+
+
+async def _send_code(client, phone: str):
+    """发码：优先强推短信（SMS 码不会和 Telegram 应用里那堆历史码混在一起），
+    强推失败再退回默认投递。返回 SentCode。"""
     try:
-        await update.message.delete()
+        sc = await client.send_code_request(phone, force_sms=True)
+        if type(sc.type).__name__ == "SentCodeTypeSms":
+            logger.info(f"[MTLogin] 已强推短信发码 ak={_akfp(client)}")
+        else:
+            logger.info(f"[MTLogin] 强推短信被服务端降级为 {type(sc.type).__name__}（该号可能不允许短信发码）")
+        return sc
     except Exception as e:
-        logger.warning(f"无法撤回消息: {e}")
+        logger.warning(f"[MTLogin] 强推短信失败，退回默认投递: {_err_line(e)}")
+        return await client.send_code_request(phone)
 
-    try:
-        # 🔌 确保 MTProto 客户端已连接（带异步锁防止并发连接竞态条件）
-        # 【诊断+防护】等锁/连接整体加超时，防止共享 _connect_lock 被下载监听占用时永久挂起导致"没反应"
-        try:
-            _conn_ok = await asyncio.wait_for(manager.mtproto_client.ensure_connected(), timeout=15)
-        except asyncio.TimeoutError:
-            _conn_ok = False
-            logger.error("[MTLogin] ensure_connected 等锁或连接超时（>15s），可能被下载监听占用锁")
-        logger.info(f"[MTLogin] ensure_connected 结果={_conn_ok}")
-        if not _conn_ok:
-            await update.message.reply_html("❌ <b>MTProto 连接失败/超时</b>\n请稍后重试或检查代理。")
-            return
 
-        # 步骤 1：处理手机号
-        if state["step"] == "wait_phone":
-            if not is_valid_phone(text):
-                await update.message.reply_html("⚠️ <b>格式错误</b>，请重新输入（需带+号和国家码）：")
-                return
-            
-            state["phone"] = text
-            sent_code = await client.send_code_request(text)
-            state["phone_code_hash"] = sent_code.phone_code_hash
-            state["step"] = "wait_code"
-            await update.message.reply_html("📩 <b>验证码已发送</b>\n(已撤回您的手机号，请在此回复验证码)：")
-
-        # 步骤 2：处理验证码
-        elif state["step"] == "wait_code":
-            try:
-                await client.sign_in(
-                    phone=state["phone"], 
-                    phone_code_hash=state["phone_code_hash"], 
-                    code=text
-                )
-                await _login_success_feedback(update, user_id, client)
-            except Exception as e:
-                if "password" in str(e).lower():
-                    state["step"] = "wait_password"
-                    await update.message.reply_html("🔐 <b>两步验证</b>\n检测到二级密码，请输入：\n(您的验证码已撤回)")
-                else: 
-                    await _clean_user_state(user_id)
-                    await update.message.reply_html(f"❌ <b>验证码错误</b>\n流程已中断。请重新执行 /mtlogin")
-
-        # 步骤 3：处理二级密码（密码错误可重试，不中断流程）
-        elif state["step"] == "wait_password":
-            try:
-                await client.sign_in(password=text)
-                await _login_success_feedback(update, user_id, client)
-            except Exception as e:
-                err_msg = str(e).lower()
-                if "password" in err_msg or "invalid" in err_msg or "hash" in err_msg:
-                    # 密码错误，保持在 wait_password 状态，允许重试
-                    await update.message.reply_html(
-                        "❌ <b>二级密码错误</b>\n"
-                        "请重新输入（不会重新发送验证码）：\n"
-                        "(您的密码已撤回)"
-                    )
-                else:
-                    # 其他错误，中断流程
-                    logger.error(f"二级密码登录异常: {traceback.format_exc()}")
-                    await _clean_user_state(user_id)
-                    await update.message.reply_html(f"❌ <b>操作失败</b>\n原因：<code>{str(e)}</code>")
-
-    except Exception as e:
-        logger.error(f"登录失败: {traceback.format_exc()}")
-        await _clean_user_state(user_id)
-        await update.message.reply_html(f"❌ <b>操作失败</b>\n原因：<code>{str(e)}</code>")
-
-async def _login_success_feedback(update: Update, user_id: int, client) -> None:
-    """成功反馈 + 刷新收藏夹监听用户ID + 内存销毁"""
-    # S5修复：登录成功后刷新 mt_downloader 的 SAVED_USER_ID，
-    # 否则启动时未登录、登录后才 /mtlogin 的场景下，收藏夹新消息监听会一直失效
+async def post_login_hook(manager, client) -> None:
+    """登录成功后的收尾：网页登录和导入会话都调它。
+    S5修复：刷新 mt_downloader 的 SAVED_USER_ID，否则启动时未登录、登录后才登录的场景下，
+    收藏夹新消息监听会一直失效。"""
     try:
         me = await asyncio.wait_for(client.get_me(), timeout=READ_TIMEOUT)
         from core import download_engine as _engine
@@ -164,10 +132,9 @@ async def _login_success_feedback(update: Update, user_id: int, client) -> None:
         logger.info(f"👤 登录成功，刷新收藏夹监听用户ID: {me.id}")
     except Exception as e:
         logger.warning(f"⚠️ 刷新收藏夹监听用户ID失败: {e}")
-    # [FIX-BETA.1.98] 全新登录的会话是空壳，里面没有任何实体缓存，
-    # 不预热的话 devverify / 按 id 定位群或用户都会报
-    # "Could not find the input entity for PeerUser(...)"，要手动同步一次才恢复。
-    # 登录成功后主动拉一次对话列表把实体缓存灌进去；放后台任务，不拖慢成功提示。
+
+    # [FIX-BETA.1.98] 全新登录的会话是空壳，里面没有任何实体缓存，不预热的话
+    # devverify / 按 id 定位群或用户都会报 "Could not find the input entity"。
     async def _warmup_dialogs():
         try:
             _dlgs = await asyncio.wait_for(client.get_dialogs(limit=None), timeout=45)
@@ -175,32 +142,68 @@ async def _login_success_feedback(update: Update, user_id: int, client) -> None:
         except Exception as e:
             logger.warning(f"⚠️ 登录后预热对话列表失败（不影响登录，可稍后手动同步）: {e}")
 
-    asyncio.create_task(_warmup_dialogs())
-    await update.message.reply_html(
-        "✨ <b>MTProto 授权成功！</b>\n\n"
-        "✅ 会话已保存至本地文件\n"
-        "🧹 内存中间件已清理完毕。"
-    )
-    await _clean_user_state(user_id)
+    try:
+        asyncio.create_task(_warmup_dialogs())
+    except Exception:
+        pass
+
+
+async def mtlogin_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """/mtlogin 指令入口：已登录显示状态，未登录只给网页地址（聊天里不收码）"""
+    user_id = update.effective_user.id
+    manager = getattr(mtlogin_handler, "manager", None)
+    if manager is None:
+        from core.context import get_manager
+        manager = get_manager()
+
+    if not is_admin(user_id, manager.config if manager else None):
+        await update.message.reply_html("🚫 <b>权限不足</b>")
+        return
+
+    cw = getattr(manager, "mtproto_client", None) if manager else None
+    if not cw:
+        await update.message.reply_html("❌ <b>MTProto 未就绪</b>\n请等引擎启动后再试 /mtlogin。")
+        return
+
+    # 已登录 → 直接显示当前登录状态（与登录成功后的反馈一致）
+    try:
+        is_auth = await asyncio.wait_for(cw.is_authorized(), timeout=8.0)
+    except Exception:
+        is_auth = False
+    if is_auth:
+        try:
+            me = await asyncio.wait_for(cw.client.get_me(), timeout=READ_TIMEOUT)
+            uname = f" · @{me.username}" if getattr(me, "username", None) else ""
+            await update.message.reply_html(
+                "✅ <b>MTProto 已就绪（已登录）</b>\n"
+                f"👤 账户：<code>{me.first_name or ''}</code>{uname}\n"
+                f"🆔 ID：<code>{me.id}</code>\n"
+                f"📱 手机：<code>+{me.phone}</code>\n\n"
+                "要换号或导出会话，打开网页：<code>http://192.168.1.212:7777/mtlogin</code>"
+            )
+        except Exception as e:
+            logger.warning(f"[MTLogin] 读取登录信息失败: {_err_line(e)}")
+            await update.message.reply_html("✅ <b>MTProto 已就绪（已登录）</b>\n（读取账户信息失败，可打开网页查看）")
+        return
+
+    # 未登录 → 只给网页地址
+    await update.message.reply_html(LOGIN_PAGE_HINT)
+
 
 # ===================== 注册入口 =====================
 
 def register(manager):
-    # 1. 预挂载资源，防止 handle_login_steps 找不到 manager
     mtlogin_handler.manager = manager
-    handle_login_steps.manager = manager
-    
-    # 2. 注册主指令
+
+    # [2026-12-29] 网页登录：扫码 / 验证码 / 会话备份 全在网页里，码不经过 Telegram 消息通道
+    if getattr(manager, "web_app", None):
+        try:
+            from .web_login import register_routes
+            register_routes(manager.web_app)
+            logger.info("✅ [MTProto 登录] 网页登录页已挂载：/mtlogin")
+        except Exception as e:
+            logger.warning(f"⚠️ 网页登录路由注册失败: {e}")
+
     register_handler(CommandHandler("mtlogin", mtlogin_handler), __name__)
-    
-    # 3. 核心修复：注册 MessageHandler 并显式绑定 __name__
-    # 这样系统看板就能识别到这个监听器属于"MTProto 登录管理器"
-    register_handler(
-        MessageHandler(
-            filters.TEXT & ~filters.COMMAND & filters.ChatType.PRIVATE, 
-            handle_login_steps
-        ), 
-        __name__
-    )
-    
-    logger.info(f"✅ [{__MODULE_NAME__}] V1.0 已就绪")
+
+    logger.info(f"✅ [{__MODULE_NAME__}] V1.1 已就绪（网页登录 + 状态查询）")

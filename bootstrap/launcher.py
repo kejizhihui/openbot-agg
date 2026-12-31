@@ -1,4 +1,5 @@
 #openbot\bootstrap\launcher.py
+import os
 import asyncio
 import logging
 import sys
@@ -82,8 +83,44 @@ def run_bot():
         return
     config = ConfigManager()
 
-    # 🌐 可选：启动Web服务 + Cloudflare隧道（由 .env 里 WEB_ENABLED 控制）
-    if config.get("WEB_ENABLED", "true").lower() == "true":
+    # [2026-12-30] 配置改为 config.json + 网页：必填项缺失时进 SETUP 网页配置模式
+    #   —— 只起 Web（/setup 向导），不连 bot、不起隧道、不退进程；
+    #   —— 页面保存后由 /api/setup/save 触发 os.execv 进程自重启，自动进 NORMAL；
+    #   —— 绝不 reset 配置、不清数据（老 .env 已由 ConfigManager 一次性迁移）。
+    try:
+        _missing = ConfigValidator(config).missing_critical()
+    except Exception as e:
+        _missing = []
+        logger.warning(f"⚠️ 必填项检查异常（按已配置继续）: {e}")
+    # bootstrap.done=false 也算"要进 SETUP"：用户主动点"重新进入 SETUP"、
+    # 或上次配置格式错误被重置，都是这个标记；值本身不动。
+    try:
+        from core.config_store import ConfigStore as _CS
+        _setup_forced = not _CS().is_bootstrap_done()
+    except Exception:
+        _setup_forced = False
+    if _missing or _setup_forced:
+        if _missing:
+            logger.warning("⚠️ 必要配置缺失：%s → 进入 SETUP 网页配置模式", ", ".join(_missing))
+        else:
+            logger.warning("⚠️ bootstrap.done=false → 进入 SETUP 网页配置模式（现有值保留）")
+        try:
+            from bootstrap.web_server import start_setup_web
+            start_setup_web()
+            logger.warning("🌐 SETUP 已就绪：浏览器打开 http://<本机IP>:7777/setup 完成配置（保存后自动重启）")
+        except Exception as e:
+            logger.error(f"❌ SETUP Web 服务启动失败，无法网页配置: {e}")
+            return
+        import time as _time
+        try:
+            while True:
+                _time.sleep(1)
+        except KeyboardInterrupt:
+            logger.warning("🛑 SETUP 模式收到停止信号，退出")
+            return
+
+    # 🌐 可选：启动Web服务 + Cloudflare隧道（由配置项 WEB_ENABLED 控制）
+    if (config.get("WEB_ENABLED", "true") or "true").lower() == "true":
         try:
             from bootstrap.web_server import start_web_with_tunnel
             start_web_with_tunnel()
@@ -93,17 +130,28 @@ def run_bot():
     else:
         logger.info("ℹ️ WEB_ENABLED=false，跳过Web服务启动")
 
+    # ★ [20261231] 启动时补一次配置重算（放在 Web 起来之后：此时 features / 下载引擎
+    #   都已经 import 完、各自的 _refresh_from_env 也都注册好了）。
+    #   坑：download_engine 这类模块的 `X = int(os.getenv("X", 默认))` 在 import 阶段
+    #   就已经算死，而落库配置要等 ConfigManager() 里的 apply_environ() 才注入
+    #   os.environ（更晚）→「网页改完保存时热生效，一重启又退回 .env / 默认值」。
+    try:
+        from core.config_runtime import refresh_all as _cfg_refresh_all
+        _cfg_refresh_all("启动")
+    except Exception as _e:
+        logger.warning(f"⚠️ 启动配置重算失败（按 import 阶段的值继续）: {_e}")
+
     # [FIX-20261209-A4] 内置代理不再在这里启动：原实现先 start 再校验，校验失败直接 return，
     #   后面的 finally（含 proxy stop）永远走不到 → mihomo 子进程留在容器里。
     #   现在挪到校验通过之后、且放进下面的 try 内，确保 finally 一定收尾。
     validator = ConfigValidator(config)
     ok, errors = validator.validate_all()
     if not ok:
-        # 配置错误：汇总键级错误 → 自动重置 .env 为模板（备份旧配置）→ 提示后重启
+        # [2026-12-30] 配置格式错误：不再用模板覆盖配置（会丢 token），改为进 SETUP 网页修正
         detail = '；'.join('{}: {}'.format(e.get('key', '?'), e.get('reason', '')) for e in errors)
         logger.error('❌ 配置错误: ' + detail)
         if config.reset_to_template():
-            logger.error('已自动用 .env.example 重置 .env（旧配置备份为 data/env.bak），请填写后重启')
+            logger.error('已把 bootstrap 标记为未完成（配置值全部保留），重启后进 SETUP 网页修正，或直接打开 /setup')
         return
 
     # Python 3.10+ 主线程无运行 loop 时 get_event_loop() 会触发 DeprecationWarning，
@@ -120,13 +168,13 @@ def run_bot():
     manager = None  # [FIX-20261024-A-04] manager 移入重试循环，每次重试新建实例
 
     try:
-        # [FIX-20261209-A4] 配置已校验通过，这里才拉起内置代理（配了 SUB_URL 才起，没配就直连）
-        #   放在 ConfigManager 之后，避免 load_dotenv(override=True) 覆盖我们设的 PROXY
+        # [2026-12-30] 内置 mihomo/订阅已下线，代理统一走外部容器（PROXY）或直连；
+        #   proxy_manager.start() 现在是空实现，只为兼容旧调用保留
         from core import proxy_manager
         proxy_manager.start()
 
         # 1. 启动所有组件 (此处内部会完成所有插件的 register_handler 动作)
-        MAX_START_RETRY = 5
+        MAX_START_RETRY = int(os.getenv("START_MAX_RETRY", "5"))
         for _attempt in range(1, MAX_START_RETRY + 1):
             try:
                 # [FIX-20261024-A-04] 每次重试新建 ClientManager：若失败发生在 initialize 之后，

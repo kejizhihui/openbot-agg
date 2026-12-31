@@ -33,7 +33,10 @@ except Exception:
 
 
 def _page(name, base=_GF):
-    return FileResponse(os.path.join(base, name))
+    # 页面一律不缓存：改完 HTML 直接生效，避免手机浏览器拿旧副本（表现成"按钮没变/删不掉"）
+    return FileResponse(os.path.join(base, name),
+                        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+                                 "Pragma": "no-cache"})
 
 
 def _qs(request: Request):
@@ -362,6 +365,9 @@ def register_routes(app):
         "/api/dl_task/retry": logic_download.post_retry,
         "/api/dl_task/delete": logic_download.post_delete,
         "/api/dl_task/batch": logic_download.post_batch,
+        "/api/pose/parts": logic_download.post_pose_parts,
+        "/api/pose/ignore": logic_download.post_pose_ignore,
+        "/api/pose/rule": logic_download.post_pose_rule,
         "/api/dl_task/cleanup": logic_download.post_cleanup,
         "/api/download_batch": logic_files.download_batch,
         "/api/watch_toggle": logic_files.watch_toggle,

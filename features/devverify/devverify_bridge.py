@@ -567,15 +567,6 @@ async def process_request(manager, req_type, params):
         from features.gfiles import logic_promote
         return logic_promote.post_stop({"task_id": params.get("task_id")})
 
-    elif req_type == "sc_save":
-        # 收藏转发：抓源消息媒体 → 智能发送到收藏夹（引用式，保护频道自动降级下载上传）
-        from features.gfiles import sc_command
-        src = await client_ops.get_messages(client, int(params["from_chat_id"]), ids=int(params["message_id"]))
-        if not src or not src.media:
-            raise ValueError("源消息没有媒体内容")
-        ok, err, used_download = await sc_command._send_smart(client, [src], params.get("tags_text", ""))
-        return {"ok": ok, "err": err, "used_download": used_download}
-
     elif req_type == "gm_ban":
         entity = await client_ops.get_entity(client, int(params["chat_id"]))
         uid = params["user_id"]

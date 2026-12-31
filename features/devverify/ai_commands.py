@@ -19,7 +19,7 @@ async def _run_ai_task(thinking_msg, user_text):
         # 准备消息
         from features.devverify.memory_store import build_memory_context, append_memory
         _mem_ctx = build_memory_context()
-        _base = "你是一个聪明的中文AI助手，可以回答用户的各种问题，包括常识、聊天、解释等。如果用户需要操作Telegram bot（查询群列表、下载任务、推广配置、创建下载、发消息、扫描群统计等），你可以调用对应的工具。用中文简洁友好地回答。\n\n【执行纪律·硬规则】只要这次要动手（装插件、改配置、发消息、封禁、下载、删东西等任何写操作），第一步必须先调用 read_knowledge_file 读 '知识库/命令手册/1-工具使用纪律.md'，按里面五条执行：①先查后做 ②专用工具优先（shell 只兜底）③用 shell 前先说意图 ④干完必须回查真实验证 ⑤失败就说失败、不许编。纯聊天/纯知识问答可以跳过；跳过时不许调用任何写工具。【装插件铁律】用户说“装插件/加个命令/做个临时插件”时，必须真的调用 deploy_plugin 把插件装进 bot，不许只贴代码、不许让用户自己保存。调用用包裹模式：plugin_name=<英文名>，command=<命令名不带斜杠>，body=<只写 async handler 函数体>，例如 body 就写 await update.message.reply_text(‘hi’)。imports 和 register 由框架生成（datetime/time/random/json/re/asyncio 已自动导入），你不要写 import core / register / CommandHandler。必须同时给 description（一句话说明，如“看当前时间”），否则该命令不会出现在用户输入 / 时的菜单里。禁止出现 devverify、pyrogram、manager.register_command、manager.register_handler、app.add_handler、BasePlugin。工具返回 stage=api 或 success=false 时，按它给的骨架/报错立刻改 body 再调一次 deploy_plugin（最多 3 轮），不许直接向用户报失败。成功后看 commands_live 里有没有你的命令，没有就 get_plugin_logs 再看。\n\n【自主学习规则】每次干完活后，先判断这次有没有'以后任何AI都还用得上的可复用信息'，有就主动调用 record_memory_note 工具写一条说明进投喂箱（不要等用户要求）：\n- 【该记】可复用的操作规则/要点（如'建群拉管理员用 usernames=[\\'your_admin_username\\']'）、踩坑与修复（如'create_chat 标题不能带换行符'）、接口或功能用法（如'转发自动下载的触发方式'）、长期结论。\n- 【不记】一次性任务、临时状态（当前配置值/任务进度/群列表这种会变的）、流水账、投喂箱已有的内容。\n只写真正长期有用的，每条要人话说清楚（背景/做法/注意）。内容要简洁（300字内），过长会失败。**铁律：只要判断该记，就必须真实调用 record_memory_note 工具；在真正调用成功前，禁止在回复里说'已记入/已写入/已存'。如果只是承诺，用户会认为你没干。**"
+        _base = "你是一个聪明的中文AI助手，可以回答用户的各种问题，包括常识、聊天、解释等。如果用户需要操作Telegram bot（查询群列表、下载任务、推广配置、创建下载、发消息、扫描群统计等），你可以调用对应的工具。用中文简洁友好地回答。\n\n【执行纪律·硬规则】只要这次要动手（装插件、改配置、发消息、封禁、下载、删东西等任何写操作），第一步必须先调用 read_knowledge_file 读 '知识库/命令手册/1-工具使用纪律.md'，按里面五条执行：①先查后做 ②专用工具优先（shell 只兜底）③用 shell 前先说意图 ④干完必须回查真实验证 ⑤失败就说失败、不许编。纯聊天/纯知识问答可以跳过；跳过时不许调用任何写工具。【装插件铁律】用户说“装插件/加个命令/做个临时插件”时，必须真的调用 deploy_plugin 把插件装进 bot，不许只贴代码、不许让用户自己保存。调用用包裹模式：plugin_name=<英文名>，command=<命令名不带斜杠>，body=<只写 async handler 函数体>，例如 body 就写 await update.message.reply_text(‘hi’)。imports 和 register 由框架生成（datetime/time/random/json/re/asyncio 已自动导入），你不要写 import core / register / CommandHandler。必须同时给 description（一句话说明，如“看当前时间”），否则该命令不会出现在用户输入 / 时的菜单里。禁止出现 devverify、pyrogram、manager.register_command、manager.register_handler、app.add_handler、BasePlugin。工具返回 stage=api 或 success=false 时，按它给的骨架/报错立刻改 body 再调一次 deploy_plugin（最多 3 轮），不许直接向用户报失败。成功后看 commands_live 里有没有你的命令，没有就 get_plugin_logs 再看。\n\n【自主学习规则】每次干完活后，先判断这次有没有'以后任何AI都还用得上的可复用信息'，有就主动调用 record_memory_note 工具写一条说明进投喂箱（不要等用户要求）：\n- 【该记】可复用的操作规则/要点（如'建群拉管理员用 usernames=[\\'food_123_food\\']'）、踩坑与修复（如'create_chat 标题不能带换行符'）、接口或功能用法（如'转发自动下载的触发方式'）、长期结论。\n- 【不记】一次性任务、临时状态（当前配置值/任务进度/群列表这种会变的）、流水账、投喂箱已有的内容。\n只写真正长期有用的，每条要人话说清楚（背景/做法/注意）。内容要简洁（300字内），过长会失败。**铁律：只要判断该记，就必须真实调用 record_memory_note 工具；在真正调用成功前，禁止在回复里说'已记入/已写入/已存'。如果只是承诺，用户会认为你没干。**"
         if _mem_ctx:
             _base += "\n\n===== 以下是你的长期记忆（用户偏好+项目知识+历史结论），必须遵守并参考 =====" + _mem_ctx
         messages = [
@@ -143,49 +143,52 @@ async def ai_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     asyncio.create_task(_run_ai_task(thinking_msg, user_text))
 
 
-def _switch_env_model(new_main: str):
-    """把 AI_MODEL 切换为 new_main 并写回 /app/.env（持久化，下次调用即生效）。
+def _read_ai_triples():
+    """读当前 AI 配置，整理成 [(模型, 地址, Key), ...]，第 0 个是首选，其余是备用。
+    备用地址/Key 按位置一一对应；写少了就沿用首选的地址/Key。"""
+    from features.devverify.ai_client import _load_env_ai
+    cfg = _load_env_ai()
+    triples = [(cfg["model"], cfg["base_url"], cfg["api_key"])]
+    bl, kl = cfg["base_url_list"], cfg["key_list"]
+    for i, name in enumerate(cfg["model_list"]):
+        triples.append((
+            name,
+            bl[i] if i < len(bl) else cfg["base_url"],
+            kl[i] if i < len(kl) else cfg["api_key"],
+        ))
+    return cfg, triples
 
-    同时维护 AI_MODEL_LIST：原主模型自动进备用、新主从备用移除，
-    保证历史主模型始终可切回。"""
-    envp = "/app/.env"
-    if not os.path.exists(envp):
-        envp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".env")
-    # 过最底层写守卫：.env 在白名单内允许，异常则拒绝
-    from features.devverify.path_guard import guard_write
-    ok, err = guard_write(envp)
-    if not ok:
-        return err
-    import re
-    with open(envp, encoding="utf-8") as f:
-        lines = f.read().splitlines()
-    kv = {}
-    for ln in lines:
-        m = re.match(r"^([A-Za-z0-9_]+)=(.*)$", ln)
-        if m:
-            kv[m.group(1)] = m.group(2)
-    cur_main = kv.get("AI_MODEL", "")
-    backups = [x.strip() for x in kv.get("AI_MODEL_LIST", "").split(",") if x.strip()]
-    # 新备用：原主进备用 + (旧备用中排除新主)
-    new_backups = [cur_main] if (cur_main and cur_main != new_main) else []
-    for b in backups:
-        if b != new_main and b not in new_backups:
-            new_backups.append(b)
-    out = []
-    for ln in lines:
-        if re.match(r"^AI_MODEL=", ln):
-            out.append(f"AI_MODEL={new_main}")
-        elif re.match(r"^AI_MODEL_LIST=", ln):
-            out.append("AI_MODEL_LIST=" + ",".join(new_backups))
-        else:
-            out.append(ln)
-    if not any(re.match(r"^AI_MODEL=", x) for x in out):
-        out.append(f"AI_MODEL={new_main}")
-    if not any(re.match(r"^AI_MODEL_LIST=", x) for x in out):
-        out.append("AI_MODEL_LIST=" + ",".join(new_backups))
-    # [FIX-20261212-R4] 原子写 .env（这里写坏同样会丢 token / api_hash）
-    from core.atomic_io import atomic_write_text
-    atomic_write_text(envp, "\n".join(out) + "\n")
+
+def _switch_model(new_main: str):
+    """把首选模型切到 new_main，写进 Web 配置（ConfigStore），不再改 .env。
+
+    原首选自动降为第 1 个备用，且地址/Key 跟着它一起走，保证随时能切回、
+    跨平台（智谱 ↔ 方舟）也不会把模型发到错地址。"""
+    cfg, triples = _read_ai_triples()
+    target = None
+    for t in triples[1:]:
+        if t[0] == new_main:
+            target = t
+            break
+    if target is None:
+        if new_main == cfg["model"]:
+            return "OK"
+        return f"❌ '{new_main}' 不在已配置模型里"
+    backups = [triples[0]] + [t for t in triples[1:] if t[0] != new_main]
+    vals = {
+        "AI_MODEL": target[0],
+        "AI_BASE_URL": target[1],
+        "AI_API_KEY": target[2],
+        "AI_MODEL_LIST": ",".join(t[0] for t in backups),
+        "AI_BASE_URL_LIST": ",".join(t[1] for t in backups),
+        "AI_API_KEY_LIST": ",".join(t[2] for t in backups),
+    }
+    from core.config_store import ConfigStore
+    st = ConfigStore()
+    r = st.save(vals)
+    if not r.get("ok"):
+        return "❌ 保存失败：" + "；".join(r.get("errors") or [])
+    return "OK"
 
 
 def _is_admin(update) -> bool:
@@ -199,13 +202,7 @@ def _is_admin(update) -> bool:
             return bool(is_admin(user_id, mgr.config))
     except Exception:
         pass
-    # 回退：从 .env 的 ADMIN_ID 读取，不硬编码
-    try:
-        import os
-        admin_id = int(os.getenv("ADMIN_ID", "0") or 0)
-    except Exception:
-        admin_id = 0
-    return admin_id != 0 and user_id == admin_id
+    return False  # 取不到配置时不授权，避免硬编码超管 ID
 
 
 async def aimodels_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -214,16 +211,19 @@ async def aimodels_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("❌ 无权限")
         return
     try:
-        from features.devverify.ai_client import _load_env_ai
-        cfg = _load_env_ai()
-        lines = ["🤖 已配置AI模型："]
-        lines.append(f"主模型：{cfg['model']}（当前使用）")
-        all_names = [cfg["model"]] + cfg["model_list"]
-        if len(all_names) > 1:
-            lines.append("备用：")
-            for n in cfg["model_list"]:
-                lines.append(f"  • {n}")
-        lines.append("用法：/aimodel <模型名> 可切换主模型")
+        cfg, triples = _read_ai_triples()
+        def _host(u):
+            return (u or "").replace("https://", "").replace("http://", "").split("/")[0] or "默认"
+        lines = ["🤖 已配置 AI 模型（先用①，失败才按顺序试备用）："]
+        if not cfg["api_key"]:
+            lines.append("⚠️ 未配置首选 Key，AI 现在不可用（去 /settings 的「AI 插件」③ 填）")
+        lines.append(f"① {triples[0][0]}  @{_host(triples[0][1])}  （当前首选）")
+        if len(triples) > 1:
+            for i, t in enumerate(triples[1:], start=1):
+                lines.append(f"{i+1} {t[0]}  @{_host(t[1])}  （备用）")
+        else:
+            lines.append("备用：无")
+        lines.append("用法：/aimodel <模型名> 切首选；/aimodel 不带参数看列表")
         await update.message.reply_text("\n".join(lines))
     except Exception as e:
         await update.message.reply_text(f"❌ 获取模型列表失败: {e}")
@@ -248,25 +248,29 @@ async def aimodel_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             text = text[8:]
     text = text.strip()
     if not text:
-        from features.devverify.ai_client import _load_env_ai
-        cfg = _load_env_ai()
+        cfg, triples = _read_ai_triples()
         await update.message.reply_text(
             "用法：/aimodel <模型名>\n"
-            f"当前主模型：{cfg['model']}\n"
-            f"可用（备用）：{', '.join(cfg['model_list']) or '无'}"
+            f"当前首选：{triples[0][0]}\n"
+            f"可切（备用）：{', '.join(t[0] for t in triples[1:]) or '无'}"
         )
         return
-    # 校验：必须是已配置模型（当前主或备用）之一
-    from features.devverify.ai_client import _load_env_ai
-    cfg = _load_env_ai()
-    all_names = [cfg["model"]] + cfg["model_list"]
+    # 校验：必须是已配置模型（当前首选或备用）之一
+    cfg, triples = _read_ai_triples()
+    all_names = [t[0] for t in triples]
     if text not in all_names:
         await update.message.reply_text(
             f"❌ '{text}' 不在已配置列表中。可用模型：\n"
-            f"主：{cfg['model']}\n"
-            f"备：{', '.join(cfg['model_list']) or '无'}\n"
-            "（如确需新增，请先改 .env 的 AI_MODEL_LIST）"
+            f"首选：{triples[0][0]}\n"
+            f"备用：{', '.join(t[0] for t in triples[1:]) or '无'}\n"
+            "（如确需新增，请先到 /settings 的「AI 插件」④ 备用模型里加）"
         )
         return
-    _switch_env_model(text)
-    await update.message.reply_text(f"✅ 已切换主模型为：{text}\n下次 /ai 调用立即生效，无需重启。")
+    r = _switch_model(text)
+    if r != "OK":
+        await update.message.reply_text(r)
+        return
+    await update.message.reply_text(
+        f"✅ 已切换首选模型为：{text}（地址/Key 已跟着切）\n"
+        "配置已写进 Web 配置（data/config/openbot.json），下次 /ai 立即生效，无需重启。"
+    )

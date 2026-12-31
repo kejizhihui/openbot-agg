@@ -104,7 +104,7 @@
   <!-- ===== 管理员列表（全部：超管 + 普通管理员） ===== -->
   <div class="card">
     <h2>🛡️ 管理员列表 <span class="num" id="mgrCount">…</span></h2>
-    <div class="desc">显示<b>所有被授予权限的用户</b>：👑 超级管理员（全权限）+ 🛡 普通管理员（仅矩阵勾选命令）。<b>.env 中配置的</b>自动合并显示（标注 .env，不可删除）；<b>本页/命令添加的</b>可移除。输入框支持<b>按姓名搜索好友</b>（来自账号聊天记录）。</div>
+    <div class="desc">显示<b>所有被授予权限的用户</b>：👑 超级管理员（全权限）+ 🛡 普通管理员（仅矩阵勾选命令）。<b>.env 中配置的</b>也会合并显示（标注 .env），<b>除「默认登录账户」外都能在这里移除</b>；<b>本页添加的</b>存 admin_permissions.json。输入框支持<b>按姓名搜索好友</b>（来自账号聊天记录）。</div>
 
     <div class="add-zone">
       <div class="search-box">
@@ -156,7 +156,7 @@
 
   <div class="foot">
     <b>命令：</b><code>/admins</code> 查看管理团队（所有用户）· <code>/add_admin</code> 添加普通管理员（仅超管）· <code>/remove_admin</code> 移除普通管理员（仅超管）· <code>/czbot</code> 重置全部配置（验证码二次确认，仅超管）<br>
-    <b>存储：</b>本页配置保存到 <code>download/admin_permissions.json</code>；<code>.env</code> 的 ADMIN_ID / ADMIN_LIST 合并生效、标注来源，不受本页删除操作影响。
+    <b>存储：</b>本页配置保存到 <code>download/admin_permissions.json</code>；<code>.env</code> 的 ADMIN_ID / ADMIN_LIST 合并生效并标注来源——移除它们会写回配置（ADMIN_LIST 直接删掉那一项；ADMIN_ID 是默认登录账户，永远保留）。
   </div>
 </div>
 
@@ -173,6 +173,7 @@
 </script>
 <script>
 var STATE = { owners: [], admins: [], cmds: {}, cmdList: [] };
+var ENV_REMOVE = { owners: [], admins: [] };   // 标记要移除的 .env 项，点保存才写配置
 var CHANGED = false;
 var pickId = null;
 var pickName = "";
@@ -265,16 +266,23 @@ function renderList() {
 }
 function item(u, role, i, isOwner) {
   var isWeb = u.src === "web";
+  var prot = !!u.protected;             // 默认登录账户（ADMIN_ID）→ 永久保留
   var roleBadge = isOwner ? '<span class="badge b-owner">👑 超级管理员</span>' : '<span class="badge b-admin">🛡 普通管理员</span>';
   var srcBadge = isWeb ? '<span class="badge b-web">Web / 命令添加</span>' : '<span class="badge b-env">.env 配置</span>';
   var disp = u.name ? esc(u.name) : String(u.id);
+  var btn;
+  if (isWeb) {
+    btn = '<button class="btn btn-red" onclick="delMgr(\'' + (isOwner ? "owner" : "admin") + '\',' + i + ')">移除</button>';
+  } else if (prot) {
+    btn = '<button class="btn btn-line" disabled title="默认登录账户，不可移除">不可移除</button>';
+  } else {
+    btn = '<button class="btn btn-red" onclick="delMgrEnv(\'' + (isOwner ? "owner" : "admin") + '\',' + i + ')">移除</button>';
+  }
   return '<div class="mgr-item">' +
     '<div class="ava">' + esc(disp.slice(-2)) + '</div>' +
     '<div class="info"><div class="n">' + disp + ' <code style="font-size:12px;color:#7f8c9b;">' + u.id + '</code></div>' +
     '<div class="m">' + (u.username ? "@" + esc(u.username) : "Telegram 用户") + '</div></div>' +
-    roleBadge + srcBadge +
-    (isWeb ? '<button class="btn btn-red" onclick="delMgr(\'' + (isOwner ? "owner" : "admin") + '\',' + i + ')">移除</button>'
-           : '<button class="btn btn-line" disabled>不可移除</button>') +
+    roleBadge + srcBadge + btn +
     '</div>';
 }
 function addMgr(role) {
@@ -295,10 +303,23 @@ function addMgr(role) {
 }
 function delMgr(role, i) {
   var list = role === "owner" ? STATE.owners : STATE.admins;
-  if (list[i].src !== "web") return;
+  if (!list[i] || list[i].src !== "web") return;
+  var it = list[i];
   list.splice(i, 1);
   renderList(); markChanged();
-  toast("已移除（点保存生效）");
+  toast("已移除，正在写配置...");
+  savePerm();   // 点一下就立即生效，不用再点保存
+}
+/* .env 来源的（ADMIN_LIST / ADMIN_ID）：除默认登录账户外也能移除，点了立即写回配置 */
+function delMgrEnv(role, i) {
+  var list = role === "owner" ? STATE.owners : STATE.admins;
+  var it = list[i];
+  if (!it || it.src === "web" || it.protected) return;
+  list.splice(i, 1);
+  if (role === "owner") ENV_REMOVE.owners.push(it.id); else ENV_REMOVE.admins.push(it.id);
+  renderList(); markChanged();
+  toast("已移除，正在写配置...");
+  savePerm();   // 点一下就立即生效，不用再点保存
 }
 
 /* ===== 命令矩阵 ===== */
@@ -337,7 +358,8 @@ function savePerm() {
   var body = {
     owners: STATE.owners.map(function (o) { return o.id; }),
     admins: STATE.admins.map(function (a) { return a.id; }),
-    cmds: collectCmds()
+    cmds: collectCmds(),
+    env_remove: { owners: ENV_REMOVE.owners.slice(), admins: ENV_REMOVE.admins.slice() }
   };
   var btn = document.querySelector(".save-bar .btn");
   btn.disabled = true;
@@ -353,6 +375,7 @@ function savePerm() {
     if (d.error) { el.className = "err"; el.textContent = "❌ " + d.error; toast("保存失败", true); return; }
     el.className = "ok";
     el.textContent = "✅ " + (d.msg || "已保存，立即生效");
+    ENV_REMOVE.owners = []; ENV_REMOVE.admins = [];   // 已写回配置，清空待删队列
     CHANGED = false;
     document.getElementById("saveTag").textContent = "已保存";
     document.getElementById("saveTag").style.background = "#27ae60";

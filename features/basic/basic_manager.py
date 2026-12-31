@@ -32,8 +32,8 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "🗂 任务：下载/转发任务后台管理，进度可查、失败自动重试\n"
         "📡 自动推送：订阅内容自动分发到群\n"
         "🌐 公网穿透：Web 面板远程管理（/clweb）\n\n"
-        "📂 项目地址：https://github.com/kejizhihui/openbot-agg\n"
-        "📣 更新与交流：https://t.me/openbot_agg\n\n"
+        "📂 项目地址：https://github.com/kejizhihui/kejizhihui-bot\n"
+        "👥 联系作者：@food_123_food\n\n"
         "发送 /help 查看全部命令。"
     )
     await update.effective_message.reply_text(text)

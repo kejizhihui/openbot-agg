@@ -16,6 +16,53 @@
 
   /* ===== 新增①：链接直接下载 ===== */
   .link-dl { background: #fff; border: 1px solid #e3e8ee; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  /* [v6-20261230] 分块升降总览条（置顶，链接下载上面） */
+  .posebar { background: #fff; border: 1px solid #e3e8ee; border-left: 4px solid #3498db; border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); display: flex;
+    align-items: center; gap: 8px 16px; flex-wrap: wrap; font-size: 12.5px; color: #44505c; }
+  .posebar .pbh { font-weight: 700; color: #2c3e50; white-space: nowrap; }
+  .posebar .plitem { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    background: #f7fafc; border: 1px solid #eaeff4; border-radius: 8px; padding: 4px 10px; }
+  .posebar .pt { font-weight: 700; color: #3498db; font-family: Consolas, monospace; }
+  .posebar .psep { color: #c3ccd6; }
+  .posebar .pstt.rest, .posebar .pstt.quiet { color: #b02a1e; font-weight: 600; }
+  .posebar .pstt.down { color: #1e7e45; font-weight: 600; }
+  .posebar .pbtns { display: inline-flex; gap: 4px; }
+  .pmb { width: 22px; height: 22px; line-height: 18px; padding: 0; border-radius: 5px; cursor: pointer;
+    font-size: 14px; font-weight: 700; border: 1px solid #cfd8e3; background: #fff; color: #44505c; }
+  .pmb:hover { background: #f0f4f8; }
+  .pmb.dn { border-color: #e6b0aa; color: #b02a1e; }
+  .pmb.up { border-color: #a9dfbf; color: #1e7e45; }
+  .pmb:disabled { opacity: .45; cursor: default; }
+  .pmb.ign { width: auto; padding: 0 8px; font-size: 11.5px; font-weight: 600; letter-spacing: 0;
+    border-color: #d9b44a; transition: background .15s ease, color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+  .pmb.ign.on { border-color: #c0392b; background: #c0392b; color: #fff; font-weight: 700;
+    box-shadow: 0 0 0 2px rgba(192,57,43,.18); }
+  .posebar .pign { color: #8a6d1a; font-weight: 600; }
+  /* [v7g-20261231] 忽略撞墙的当前模式说明（点/不点差别摆明，不只藏在 title 里） */
+  .posebar .pigmode { font-size: 11px; color: #8a6d1a; background: #fdf8e8; border: 1px solid #f0e0b8;
+    border-radius: 9px; padding: 1px 7px; white-space: nowrap; }
+  .posebar .pigmode.on { color: #fff; background: #c0392b; border-color: #c0392b; font-weight: 600; }
+  /* [v7-20261231] 控制条上半行＝全局规则（并行/最多分块/单块限速），常驻可调 */
+  /* [v7h-20261231] 规则条改纵向三行，每行是一句完整的话，不再拆成"并行 | 1 | 个文件" */
+  .posebar .prbar { display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    background: #f4f8fd; border: 1px solid #dce8f5; border-radius: 8px; padding: 6px 10px; width: 100%; }
+  .posebar .prbar .prow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .posebar .prbar .pbh { margin-bottom: 1px; }
+  .posebar .prbar .rlab { color: #57606a; font-size: 12px; white-space: nowrap; }
+  .posebar .prin { width: 52px; height: 24px; text-align: center; border: 1px solid #cfd8e3; border-radius: 6px;
+    font-size: 12.5px; padding: 0 3px; background: #fff; color: #2c3e50; }
+  .posebar .prin:focus { outline: none; border-color: #3498db; box-shadow: 0 0 0 2px rgba(52,152,219,.15); }
+  .posebar .phint { color: #8b95a1; font-size: 11.5px; }
+  .posebar .pidle { color: #8b95a1; }
+  .posebar .pzero { color: #b02a1e; font-weight: 600; font-size: 11.5px; }
+  /* [v7d-20261231] 现用分块数：可手改的小输入框 + 来源标记（自动 / 手动） */
+  .posebar .pcnum { width: 38px; height: 22px; text-align: center; border: 1px solid #cfd8e3; border-radius: 5px;
+    font-size: 12.5px; font-weight: 600; padding: 0 2px; background: #fff; color: #2c3e50; }
+  .posebar .pcnum:focus { outline: none; border-color: #3498db; box-shadow: 0 0 0 2px rgba(52,152,219,.15); }
+  .posebar .psrc { font-size: 11px; padding: 1px 6px; border-radius: 9px; white-space: nowrap; }
+  .posebar .psrc.auto { background: #eef2f6; color: #6b7785; }
+  .posebar .psrc.man { background: #fdf1e0; color: #a8620d; font-weight: 600; }
   .link-dl .label { font-weight: 600; color: #2c3e50; white-space: nowrap; }
   .link-dl input[type=text] { flex: 1; min-width: 320px; padding: 8px 12px; border: 1px solid #d5dbe3; border-radius: 6px; font-size: 13px; outline: none; }
   .link-dl input[type=text]:focus { border-color: #3498db; box-shadow: 0 0 0 2px rgba(52,152,219,.15); }
@@ -51,9 +98,67 @@
   td { padding: 9px 12px; border-bottom: 1px solid #eee; font-size: 13px; vertical-align: middle; }
   tbody tr:hover { background: #f0f4ff; }
   .tmono { font-family: Consolas, monospace; font-size: 12px; color: #c0392b; white-space: nowrap; }
-  .src-cell { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .src-cell { max-width: 320px; }
   .tag-watch { background: #e8f8ef; color: #1a7f37; border: 1px solid #b7e4c7; border-radius: 4px; padding: 0 6px; font-size: 11px; margin-left: 6px; white-space: nowrap; }
+  /* [2026-12-30] 任务条件摘要：来源格下面一行小字 + 模式胶囊（一眼看出全量/最新N/关键词/指定ID/转发自动） */
+  .jcond { display: block; font-size: 11px; color: #8b95a1; line-height: 1.7; word-break: break-all; margin-top: 2px; }
+  .jchip { display: inline-block; border-radius: 4px; padding: 0 6px; font-size: 11px;
+    border: 1px solid transparent; white-space: nowrap; margin-right: 5px; }
+  .jchip.all { background: #eafaf1; color: #1e7e45; border-color: #bfe8cf; }
+  .jchip.latest { background: #eef6ff; color: #1a5276; border-color: #c6dcec; }
+  .jchip.kw { background: #f3ecff; color: #6c3483; border-color: #dcccf5; }
+  .jchip.ids { background: #fdf1e3; color: #b9770e; border-color: #f5d6ae; }
+  .jchip.range { background: #eaf4fb; color: #1a5276; border-color: #c6dcec; }
+  .jchip.auto, .jchip.watch, .jchip.web { background: #f2f3f4; color: #5d6d7e; border-color: #dcdfe3; }
+  /* 详情弹窗顶部的「任务条件」卡 */
+  .condbox { background: #f6faff; border: 1px solid #cfe3f7; border-left: 4px solid #3498db;
+    border-radius: 8px; padding: 10px 12px 8px; margin-bottom: 14px; }
+  .condbox .ch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 9px; }
+  .condbox .ch .tt { font-size: 12px; font-weight: 700; color: #2471a3; letter-spacing: .5px; }
   .badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
+  /* [v5-20261230] 详情弹窗「下载姿态」卡：几个并行/几个分块/单块限速/本情况持续多久 + 升降档事件流 */
+  .posebox { background: #fffdf6; border: 1px solid #f0e2bd; border-left: 4px solid #e0a800;
+    border-radius: 8px; padding: 10px 12px 9px; margin-bottom: 14px; }
+  .posebox .ph { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 9px; }
+  .posebox .ph .tt { font-size: 12px; font-weight: 700; color: #96700a; letter-spacing: .5px; }
+  .posebox .ph .pst { font-size: 11px; padding: 1px 9px; border-radius: 10px; border: 1px solid transparent; }
+  .pst.down { background: #eafaf1; color: #1e7e45; border-color: #bfe8cf; }
+  .pst.rest { background: #fdecea; color: #b02a1e; border-color: #f5c6c0; font-weight: 600; }
+  .pst.quiet { background: #fdf1e3; color: #b9770e; border-color: #f5d6ae; font-weight: 600; }
+  .pmetrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+  .pm { background: #fff; border: 1px solid #efe6d0; border-radius: 6px; padding: 6px 9px; }
+  .pm .mk { display: block; font-size: 10.5px; color: #9a8b6b; line-height: 1.5; }
+  .pm .mv { display: block; font-size: 16px; font-weight: 700; color: #2c3e50; line-height: 1.35; }
+  .pm .mv small { font-size: 11px; font-weight: 400; color: #8b95a1; }
+.pm .mv small.hint { display: block; margin-top: 1px; }
+  .pm.hot { border-color: #f5c6c0; background: #fff6f5; }
+  .pm.hot .mv { color: #b02a1e; }
+  .pladder { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; }
+  .pladder .st { flex: 1; height: 20px; border-radius: 4px; background: #eceff1; border: 1px solid #dfe4e8;
+    font-size: 10.5px; color: #90a4ae; display: flex; align-items: center; justify-content: center; }
+  .pladder .st.ok { background: #e8f2fb; border-color: #cfe0f0; color: #5d8cb5; }
+  .pladder .st.hit { background: #fbe3e0; border-color: #f0bdb7; color: #b02a1e; }
+  .pladder .st.cur { background: #3498db; border-color: #2471a3; color: #fff; font-weight: 700; }
+  .pladder .st.cur.hit { background: #e67e22; border-color: #c56a12; color: #fff; }
+  .pladder-note { font-size: 10.5px; color: #9a8b6b; margin-bottom: 8px; line-height: 1.6; }
+  .pstat-line { font-size: 11.5px; color: #5d6d7e; line-height: 1.7; }
+  .pstat-line b { color: #b02a1e; }
+  /* [v6-20261230] 升降档汇总 + 行内块数徽标 */
+  .pmoves { font-size: 11.5px; color: #5d6d7e; line-height: 1.7; margin-bottom: 4px; }
+  .pmoves b { color: #1a5276; }
+  .pmv { white-space: nowrap; }
+  .mup { color: #1e7e45; font-weight: 600; }
+  .mdn { color: #b02a1e; font-weight: 600; }
+  .mpk { color: #9a8b6b; font-size: .92em; }
+  .pevts { border-top: 1px dashed #efe6d0; margin-top: 8px; padding-top: 6px; }
+  .pevts .ev { display: flex; gap: 8px; font-size: 11.5px; line-height: 1.8; color: #5d6d7e; }
+  .pevts .ev .tm { flex: 0 0 60px; font-family: Consolas, monospace; font-size: 11px; color: #9aa4ae; }
+  .pevts .ev .kx { flex: 1; word-break: break-all; }
+  .pevts .ev.up .kx { color: #1e7e45; }
+  .pevts .ev.down .kx, .pevts .ev.rest .kx, .pevts .ev.quiet .kx { color: #b02a1e; }
+  .pevts .ev.lock .kx { color: #b9770e; }
+  .pevts .ev.man .kx { color: #2471a3; }
+  .pevts .more { font-size: 11px; color: #2471a3; cursor: pointer; margin-top: 3px; display: inline-block; }
   .b-wait { background: #95a5a6; color: #fff; }
   .b-run { background: #3498db; color: #fff; }
   .b-done { background: #27ae60; color: #fff; }
@@ -74,8 +179,12 @@
   .live.off { color: #a8b2bd; }
   .op .g-btn:disabled { opacity: .65; cursor: not-allowed; }
   .g-btn-cont { background: #2980b9; } .g-btn-cont:hover { background: #21618c; }
-  #opNotice { display: none; position: relative; margin-bottom: 12px; padding: 10px 40px 10px 14px;
-    border-radius: 8px; font-size: 13px; line-height: 1.6; }
+  /* [v7c-20261231] 结果条改浮在视口底部：以前在页面中部，手机上一滚就看不见，
+     用户点了 ± / 忽略 总觉得"没生效"。现在点完立刻在屏幕上弹出来，8 秒自动收。 */
+  #opNotice { display: none; position: fixed; left: 50%; transform: translateX(-50%);
+    bottom: 14px; top: auto; z-index: 9999; width: min(680px, calc(100% - 24px));
+    margin-bottom: 0; padding: 10px 40px 10px 14px; border-radius: 10px; font-size: 13px; line-height: 1.6;
+    box-shadow: 0 8px 26px rgba(0,0,0,.18); }
   #opNotice.err { background: #fff0f0; border: 1px solid #e0a0a0; color: #b03030; }
   #opNotice.ok { background: #eafaf1; border: 1px solid #a9dfbf; color: #1e7e45; }
   #opNotice .x { position: absolute; right: 10px; top: 8px; cursor: pointer; color: #95a5a6; font-size: 16px; }
@@ -142,10 +251,13 @@
   <span class="brand">OpenBot</span>
   <a class="ntab active" href="xzrw">📥 下载任务</a>
   <a class="ntab" href="qwjcxsm">🔍 群文件查询扫描</a>
-  <a class="ntab" href="tgzf">📤 推广转发</a> <a class="ntab" href="ztzf">⚡ 自动推广转发</a>
+  <a class="ntab" href="tgzf">📤 推广转发</a> <a class="ntab" href="ztzf">⚡ 监听推广转发</a>
 </div>
 <div class="wrap">
 <div id="mtStatusBar">⚠️ <b>MTProto 未登录</b>：请先在 Telegram 私聊机器人发送 <b>/mtlogin</b> 完成登录，才能扫描群文件。登录后刷新此页即可。</div>
+
+<!-- ===== [v6-20261230] 分块升降总览：放在「链接下载」上面，进页面第一眼看到在跑几块、加了几次减了几次 ===== -->
+<div id="poseBar" class="posebar" style="display:none"></div>
 
 <!-- ===== 新增①：链接直接下载 ===== -->
 <div class="link-dl">
@@ -333,6 +445,7 @@ async function loadTasks() {
     var d = await r.json();
     if (d.error) { document.getElementById("meta").textContent = "❌ " + d.error; return; }
     TASKS = d.tasks || [];
+    if (d.rule) RULE = d.rule;      // [v7-20261231] 全局下载规则（控制条常驻要显示）
     var gCnt = (d.groups || []).length, dCnt = (d.dialogs || []).length;
     var total = d.total_tasks || TASKS.length;
     document.getElementById("meta").textContent =
@@ -345,12 +458,244 @@ async function loadTasks() {
   }
 }
 
+// [v7f-20261231] 点「忽略撞墙」立刻看得见变化（不等 3 秒轮询）：
+//   ①按钮当场变红底「忽略中 · 点恢复」②顶部条给结果 ③失败回滚
+function _paintIgnore(on) {
+  on = !!on;
+  var bs = document.querySelectorAll(".pmb.ign");
+  for (var i = 0; i < bs.length; i++) {
+    bs[i].className = "pmb ign" + (on ? " on" : "");
+    bs[i].textContent = on ? "🚫 忽略中 · 点恢复" : "🚫 忽略撞墙";
+    bs[i].setAttribute("title", on ? "正在忽略撞墙（全局生效）：撞了不降档/不静默/不歇长觉，点一下恢复自动阶梯"
+                                    : "忽略撞墙：全局生效，撞了不降档/不静默/不歇长觉，缓一下接着下");
+    bs[i].onclick = (function (v) { return function () { poseIgnore(v); }; })(!on);
+  }
+  // [v7g] 模式说明也跟着当场变（这是"点了/没点"最直观的证据）
+  var ms = document.querySelectorAll(".pigmode");
+  for (var j = 0; j < ms.length; j++) {
+    var full = ms[j].getAttribute("data-full") === "1";
+    ms[j].className = "pigmode" + (on ? " on" : "");
+    ms[j].textContent = _pigText(on, full);
+  }
+  if (typeof RULE !== "undefined" && RULE) RULE.ignore = on;
+  var old = document.getElementById("prIgn");
+  if (old) { old.className = "pmb ign" + (on ? " on" : ""); old.textContent = on ? "🚫 忽略中 · 点恢复" : "🚫 忽略撞墙"; old.onclick = function () { poseIgnore(!on); }; }
+}
+
+// [v7g-20261231] 两种模式各是什么行为，直接写在页面上（点了/没点一眼能分出差别）
+function _pigText(on, full) {
+  if (on) return full
+    ? "🚫 忽略中：撞了只缓 5~20 秒，不降档 / 不静默 / 不休息，档位冻结，一直下到完"
+    : "忽略中";
+  return full
+    ? "自动阶梯：撞了 → 降 1 块 + 账号静默 ≥10 秒；降到 1 块还撞 → 歇一会再来"
+    : "自动";
+}
+
+function pigModeHtml(r, full) {
+  var on = !!(r && r.ignore);
+  return '<span class="pigmode' + (on ? ' on' : '') + '" data-full="' + (full ? 1 : 0) + '">' +
+    _pigText(on, full) + '</span>';
+}
+
+// [v7f-20261231] 忽略撞墙：全局规则，手点＝永久改（后端写回 DL_IGNORE_FLOOD 落盘，重启仍在）
+function poseIgnore(on) {
+  on = !!on;
+  _paintIgnore(on);                                  // 先变样子，用户点了马上有反馈
+  apiPost("/api/pose/ignore", { on: on }).then(function (d) {
+    _paintIgnore(d.ignore === undefined ? on : !!d.ignore);
+    notice(d.msg || "已切换", false);
+    loadTasks();
+  }).catch(function (e) {
+    _paintIgnore(!on);                               // 没存上：回滚，别让人以为开了
+    notice("切换失败：" + (e.message || e), true);
+  });
+}
+
+// [v7c-20261231] 手动加/减分块：两层分开
+//   有文件在跑（带 jid）→ 只改这个文件此刻的档位，不写回全局上限
+//   没在跑（jid=0）→ 直接改全局「最多分块」这条规则
+function poseParts(jid, act) {
+  if (POSE_BUSY) { toast("上一下还没回来，慢点"); return; }
+  POSE_BUSY = true; setTimeout(function () { POSE_BUSY = false; }, 2000);
+  apiPost("/api/pose/parts", { jid: jid || 0, action: act }).then(function (d) {
+    notice(d.msg || "已调整", false);
+    loadTasks();
+  }).catch(function (e) {
+    notice("调整失败：" + (e.message || e), true);
+  });
+}
+// [v7d-20261231] 直接改「现用分块数」：只动这个文件此刻开几块，上面的上限不动
+function poseSetParts(jid, val) {
+  var n = parseInt(val, 10);
+  if (!isFinite(n) || n < 1) { toast("块数要填 1 以上的整数"); loadTasks(); return; }
+  if (POSE_BUSY) { toast("上一下还没回来，慢点"); return; }
+  POSE_BUSY = true; setTimeout(function () { POSE_BUSY = false; }, 2000);
+  apiPost("/api/pose/parts", { jid: jid || 0, set: n }).then(function (d) {
+    notice(d.msg || ("已改成 " + n + " 块"), false);
+    loadTasks();
+  }).catch(function (e) {
+    notice("调整失败：" + (e.message || e), true);
+  });
+}
+var POSE_BUSY = false;
+// [v7e-20261231] 记住最近一次点击/触摸时间：实况区（#poseItems）每 3 秒重画，
+//   刚点下去的按钮不能当场被换掉，否则「点了没反应」。
+var _lastTap = 0;
+["mousedown", "touchstart", "pointerdown"].forEach(function (ev) {
+  document.addEventListener(ev, function () { _lastTap = Date.now(); }, true);
+});
+var RULE = null;    // 全局下载规则（并行文件数 / 最多分块 / 单块限速 / 忽略撞墙）
+
+// [v7-20261231] 控制条上的三个规则输入：改了立刻写回（永久生效），0 = 不限速
+function poseRule() {
+  var o = {};
+  var c = document.getElementById("prConc"),
+      p = document.getElementById("prParts"),
+      k = document.getElementById("prKb");
+  if (c) o.max_conc = c.value.trim();
+  if (p) o.max_parts = p.value.trim();
+  if (k) o.chunk_kb = k.value.trim();
+  apiPost("/api/pose/rule", o).then(function (d) {
+    if (d && d.rule) RULE = d.rule;
+    notice((d && d.msg) || "规则已保存", false);
+    loadTasks();
+  }).catch(function (e) {
+    notice("规则没存上：" + (e.message || e), true);
+  });
+}
+
+// [v7-20261231] 置顶常驻控制条：上半行＝全局规则（并行/最多分块/单块限速/忽略撞墙），
+//   下半行＝在下的任务各自几块、升降几次、撞了几次。没任务时条也不消失，按钮照样可点（＝改规则）。
+function renderPoseBar(rows, rule) {
+  var bar = document.getElementById("poseBar");
+  if (!bar) return;
+  var r = rule || RULE || {};
+  var ruleHtml = poseRuleHtml(r);
+  var ds = (rows || []).filter(function (t) { return t.jstatus === 3 && t.pose; });
+  var items;
+  if (!ds.length) {
+    var sp = (r.start_parts || 4);
+    items = '<div class="plitem"><span class="pidle">待命</span>' +
+      '<span class="pmv">🧩 使用块数 <input id="pcDef" class="pcnum" type="number" min="1" max="' + (r.max_parts || 8) + '" value="' + sp +
+        '" title="每个文件开局开几路并发（1~' + (r.max_parts || 8) + '，不能超过上面的天花板）：改完回车，下一个文件按这个跑" onchange="poseStartParts(this.value)" onkeydown="if(event.key===\'Enter\')this.blur()"> 块</span>' +
+      '<span class="psrc auto">默认</span>' +
+      '<span class="psep">·</span><span class="pidle">现在没有在下的文件，下一轮按这个跑</span>' +
+      '<span class="psep">·</span>' + igBtn(r) + pigModeHtml(r, true) + '</div>';
+  } else {
+    items = ds.slice(0, 5).map(function (t) {
+      var pz = t.pose, cur = pz.parts || 0, mx = pz.parts_max || pz.parts_budget || 4;
+      var st = pz.ignore
+        ? (pz.state === "down" ? (t.speed > 0 ? "⚡ " + (t.speed_text || "") : "下载中")
+           : "🚫 忽略中·短退避 " + fmtDur(pz.pieces_wait || 0))
+        : (pz.state === "rest" ? "😴 休息 剩 " + fmtDur(pz.pieces_wait || 0)
+        : pz.state === "quiet" ? "⏸ 静默 剩 " + fmtDur(pz.pieces_wait || 0)
+        : (t.speed > 0 ? "⚡ " + (t.speed_text || "") : "下载中"));
+      var lm = pz.last_move || {};
+      var src = pz.src === "man" ? "man" : "auto";
+      return '<div class="plitem"><span class="pt">#' + t.jid + '</span>' +
+        '<span class="pmv">🧩 <input id="pcj' + t.jid + '" class="pcnum" type="number" min="1" max="' + mx + '" value="' + cur +
+          '" title="现在这个文件开几块（1~' + mx + '）：改完回车立即生效；上面「最多」的 ' + mx + ' 块上限不动" onchange="poseSetParts(' + t.jid + ',this.value)" onkeydown="if(event.key===\'Enter\')this.blur()"> / ' + mx + ' 块</span>' +
+        '<span class="psrc ' + src + '">' + (src === "man" ? "🖐 手动" : "自动") + '</span>' +
+        '<span class="mup">↑' + (pz.up_n || 0) + '</span>' +
+        '<span class="mdn">↓' + (pz.down_n || 0) + '</span>' +
+        ((pz.peak || 0) > cur ? '<span class="mpk">最高 ' + pz.peak + ' 块</span>' : '') +
+        '<span class="psep">·</span><span>并行 ' + (t.downloading || 0) + '/' + (pz.files_max || 1) + '</span>' +
+        '<span class="psep">·</span><span>' + (pz.chunk_kb > 0 ? pz.chunk_kb + ' KB/s' : '不限速') + '</span>' +
+        '<span class="psep">·</span><span class="pstt ' + esc(pz.state || '') + '">' + st + '</span>' +
+        '<span class="psep">·</span><span>' +
+          (pz.ignore ? '忽略期撞 ' + (pz.ign_n || 0) + ' 次' : '撞墙 ' + (pz.flood_n || 0) + ' 次') + '</span>' +
+        (lm.t ? '<span class="psep">·</span><span class="mpk">最近 ' + esc(lm.t) + ' ' +
+          (lm.from || "?") + '→' + (lm.to || "?") + ((lm.to || 0) > (lm.from || 0) ? ' ↑' : ' ↓') +
+          (lm.k === "man" ? ' 🖐手动' : '') + '</span>' : '') +
+        '<span class="psep">·</span>' + igBtn(r) + pigModeHtml(r, false) +
+        '</div>';
+    }).join("");
+  }
+  if (!document.getElementById("prbar")) {
+    bar.innerHTML = '<span class="pbh">分块升降 <b style="font-weight:600;color:#8b95a1;font-size:10.5px">v7h</b></span>' + ruleHtml + '<div id="poseItems" style="display:contents"></div>';
+  }
+  syncRuleInputs(r);
+  var box = document.getElementById("poseItems");
+  // [v7e-20261231] 重画保护：①有人在框里打字 ②刚点过按钮（1.2s 内）→ 本轮不重画，
+  //   否则 3 秒轮询会把输入冲掉、或把刚点下去的按钮换掉（点了像没反应）。
+  if (box) {
+    var ae = document.activeElement;
+    var typing = ae && box.contains(ae) && ae.tagName === "INPUT";
+    if (!typing && (Date.now() - _lastTap > 1200)) box.innerHTML = items;
+  }
+  bar.style.display = "";
+}
+
+// [v7e-20261231] 规则行（只建一次）：并行文件数 / 最多分块（天花板=切几段） / 单块限速
+//   「使用块数」和「忽略撞墙」已经挪到下面实况行（用户口径：实时的东西放实况区）
+// [v7h-20261231] 改成纵向三行，每行一句完整的话（用户：原来"并行 | 1 | 个文件"读不通）
+function poseRuleHtml(r) {
+  var conc = (r.max_conc || 1), mp = (r.max_parts || 4), kb = (r.chunk_kb || 0);
+  return '<div id="prbar" class="prbar"><span class="pbh">下载规则</span>' +
+    '<div class="prow"><span class="rlab">并行下载</span><input id="prConc" class="prin" value="' + conc + '" title="同时下载几个文件（改了要重启容器才生效）" onchange="poseRule()" onkeydown="if(event.key===\'Enter\')this.blur()"><span class="rlab">个文件</span></div>' +
+    '<div class="prow"><span class="rlab">每个文件最多</span><input id="prParts" class="prin" value="' + mp + '" title="天花板：文件切成几段，引擎自动加块最多加到这么多（1~8）；它不等于开局用几块，开局看下面「使用块数」" onchange="poseRule()" onkeydown="if(event.key===\'Enter\')this.blur()"><span class="rlab">块（天花板）</span></div>' +
+    '<div class="prow"><span class="rlab">单块限速</span><input id="prKb" class="prin" value="' + kb + '" title="每条流自己的速度上限（KB/s），0 = 不限速" onchange="poseRule()" onkeydown="if(event.key===\'Enter\')this.blur()"><span class="rlab">KB/s</span>' +
+    '<span id="prHint" class="' + (kb > 0 ? 'phint' : 'pzero') + '">' + (kb > 0 ? '0=不限速' : '0=不限速（现在就是不限）') + '</span></div>' +
+    '</div>';
+}
+
+// [v7e-20261231] 实况区的忽略撞墙按钮（全局开关，多行都放，点哪个都一样）
+function igBtn(r) {
+  var on = !!(r && r.ignore);
+  return '<button class="pmb ign' + (on ? ' on' : '') + '" title="' +
+    (on ? "正在忽略撞墙（全局生效），点一下恢复自动阶梯" : "忽略撞墙：全局生效，撞了不降档/不静默/不歇长觉，缓一下接着下") +
+    '" onclick="poseIgnore(' + (on ? 'false' : 'true') + ')">' +
+    (on ? '🚫 忽略中 · 点恢复' : '🚫 忽略撞墙') + '</button>';
+}
+
+// [v7e-20261231] 待命时改「使用块数」= 每个文件开局开几路并发（存 DL_CHUNK_PARTS，下一个文件生效）
+function poseStartParts(val) {
+  var n = parseInt(val, 10);
+  if (!isFinite(n) || n < 1) { toast("块数要填 1 以上的整数"); loadTasks(); return; }
+  apiPost("/api/pose/rule", { start_parts: n }).then(function (d) {
+    // [v7g] 回读服务端真实值：存的和填的不一样，当场说出来（别再"页面显示 4、实际是 2"）
+    var real = (d && d.rule && d.rule.start_parts) ? parseInt(d.rule.start_parts, 10) : n;
+    if (real !== n) notice("⚠️ 你填了 " + n + " 块，实际存成 " + real + " 块（超过天花板会被夹住）", true);
+    else notice(d.msg || ("使用块数已改成 " + n + " 块"), false);
+    loadTasks();
+  }).catch(function (e) {
+    notice("保存失败：" + (e.message || e), true);
+  });
+}
+
+// [v7b-20261231] 规则值同步：正在输入的那个框一律不碰，其它框/提示按服务端值更新
+function syncRuleInputs(r) {
+  var pairs = [["prConc", (r.max_conc || 1)], ["prParts", (r.max_parts || 4)], ["prKb", (r.chunk_kb || 0)]];
+  for (var i = 0; i < pairs.length; i++) {
+    var el = document.getElementById(pairs[i][0]);
+    if (!el) continue;
+    if (document.activeElement === el) continue;     // 光标在这个框里：绝不覆盖
+    if (String(el.value) === String(pairs[i][1])) continue;
+    el.value = pairs[i][1];
+  }
+  var kb = parseInt(r.chunk_kb || 0, 10) || 0;
+  var h = document.getElementById("prHint");
+  if (h) {
+    h.className = kb > 0 ? "phint" : "pzero";
+    h.textContent = kb > 0 ? "0=不限速" : "0=不限速（现在就是不限）";
+  }
+  var ig = document.getElementById("prIgn");
+  if (ig) {
+    var on = !!r.ignore;
+    ig.className = "pmb ign" + (on ? " on" : "");
+    ig.textContent = on ? "↩ 恢复" : "🚫 忽略撞墙";
+    ig.onclick = function () { poseIgnore(!on); };
+  }
+}
 function render() {
   var q = document.getElementById("q").value.trim().toLowerCase();
   var st = document.getElementById("fst").value;
   var rows = TASKS.filter(function (t) {
     if (q && ("#" + t.jid).toLowerCase().indexOf(q) < 0 &&
         (t.chat_name || "").toLowerCase().indexOf(q) < 0 &&
+        (t.cond_text || "").toLowerCase().indexOf(q) < 0 &&
+        (t.mode_text || "").toLowerCase().indexOf(q) < 0 &&
         (t.cur_file || "").toLowerCase().indexOf(q) < 0) return false;
     // 按任务状态筛选（jobs.status），不是文件状态
     if (st !== "" && String(t.jstatus) !== st) return false;
@@ -381,12 +726,15 @@ function render() {
     '<div class="stat s-skip"><span>⏭️ 重复跳过</span><b>' + c.skip + '</b></div>';
 
   var tb = document.getElementById("tbody");
+  renderPoseBar(rows, RULE);
   if (!rows.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">📭 没有匹配的任务</td></tr>'; return; }
   var h = "";
   rows.forEach(function (t) {
     var b = jobBadge(t);
-    var fin = (t.done || 0) + (t.failed || 0) + (t.skipped || 0);
-    var pct = t.total ? Math.round(fin / t.total * 100) : 0;
+    // [2026-12-30] 进度条按"唯一文件"口径：分子分母都不再用消息数（旧版 83/91 = 文件数/消息数，永不齐）
+    var uTot = t.uniq_total || t.total || 0;
+    var uFin = (t.uniq_done || 0) + (t.uniq_skip || 0);
+    var pct = uTot ? Math.round(uFin / uTot * 100) : 0;
     // 进度条颜色只跟任务阶段走：失败明细进详情，不把整条变红/变橙
     var progColor = (t.jstatus === 4) ? "#27ae60"
       : (t.jstatus === 3) ? "#3498db"
@@ -400,8 +748,9 @@ function render() {
       '<td><span class="badge ' + b[1] + '">' + b[0] + '</span></td>' +
       '<td class="src-cell" title="' + esc(t.chat_id) + '">' + esc(t.chat_name) +
         (t.type === "watch" ? ' <span class="tag-watch" title="自动监听：来源群有新内容自动下载">🔁 自动监听中</span>' : '') +
-        (t.source ? ' <span class="hint">[' + esc(t.source) + ']</span>' : '') + '</td>' +
-      '<td><div class="prog"><div class="prog-track"><div class="prog-bar" style="width:' + pct + '%;background:' + progColor + ';"></div></div><span class="prog-txt">' + fin + '/' + t.total + '</span></div>' +
+        (t.source ? ' <span class="hint">[' + esc(t.source) + ']</span>' : '') +
+        condLine(t) + '</td>' +
+      '<td><div class="prog"><div class="prog-track"><div class="prog-bar" style="width:' + pct + '%;background:' + progColor + ';"></div></div><span class="prog-txt">' + uFin + '/' + uTot + '</span></div>' +
         (live ? live : '') + '</td>' +
       '<td class="res ' + resCls + '" title="' + esc(t.res) + '">' + esc(t.res) + '</td>' +
       '<td>' + opsHtml(t) + '</td>' +
@@ -410,6 +759,26 @@ function render() {
   tb.innerHTML = h;
 }
 
+// [2026-12-30] 列表行·任务条件摘要（模式胶囊 + 一句话条件）
+function condLine(t) {
+  var txt = (t.cond_text || "").trim();
+  if (!txt && !t.mode_text) return "";
+  return '<span class="jcond"><span class="jchip ' + esc(t.mode || "web") + '">' +
+    esc(t.mode_text || "—") + '</span>' + (txt ? esc(txt) : "") + '</span>';
+}
+
+// 行内一条：🧩 2/4 块 ↑1 ↓2 最高 4（升绿降红，不改闸，只报数）
+function partMoveText(pz) {
+  if (!pz) return "";
+  var cur = pz.parts || 0, mx = pz.parts_max || pz.parts_budget || 4;
+  var s = '<span class="pmv">🧩 ' + cur + '/' + mx + ' 块';
+  if (pz.up_n || pz.down_n) {
+    s += ' <span class="mup">↑' + (pz.up_n || 0) + '</span>' +
+         ' <span class="mdn">↓' + (pz.down_n || 0) + '</span>';
+  }
+  if ((pz.peak || 0) > cur) s += ' <span class="mpk">最高 ' + pz.peak + '</span>';
+  return s + '</span>';
+}
 // 行内实时：速度 · 当前文件 · 剩余 · ETA（没有速度时显示剩余量）
 function liveLine(t) {
   var parts = [];
@@ -418,7 +787,19 @@ function liveLine(t) {
     return '<div class="live off">⏳ 排队中：同时下载已满 6 个，前面的文件下完就自动接力（还剩 ' +
       t.pending + ' 个）</div>';
   }
+  // [v5-20261230] 在休息/账号静默：先说这个，别让用户看着"下载中"其实 0 字节在等
+  if (t.waits > 0 && t.jstatus === 3) {
+    var _w = "😴 休息中 剩 " + fmtDur(t.waits);
+    if (t.pose && t.pose.state === "quiet") _w = "⏸ 账号静默 剩 " + fmtDur(t.waits);
+    var _pc = (t.cur_downloaded > 0 && t.cur_size > 0)
+      ? "（" + fmtSize(t.cur_downloaded) + "/" + fmtSize(t.cur_size) + "）" : "";
+    return '<div class="live" style="color:#b02a1e">' + _w + ' · 已下 ' + _pc +
+      ' · ' + (t.pose && t.pose.parts ? partMoveText(t.pose) + ' · ' : '') +
+      '撞墙 ' + ((t.pose && t.pose.flood_n) || 0) + ' 次</div>';
+  }
   if (t.speed > 0) parts.push("⚡ " + (t.speed_text || fmtSize(t.speed) + "/s"));
+  // [v6-20261230] 行内直接看"这个文件几块在跑、升了几次降了几次、最高到过几块"
+  if (t.jstatus === 3 && t.pose && t.pose.parts) parts.push(partMoveText(t.pose));
   if (t.jstatus === 3 && t.cur_file) {
     var cf = t.cur_file.length > 26 ? t.cur_file.slice(0, 26) + "…" : t.cur_file;
     var prog = (t.cur_downloaded > 0 && t.cur_size > 0)
@@ -519,6 +900,14 @@ function actRetry(jid) { _do("retry", jid); }
 function actDelete(jid) { _do("delete", jid); }
 
 // ===== 任务详情（打开期间跟随列表刷新，不做死快照） =====
+// [v5-20261230] 下载姿态：事件流默认只看最近 10 条，点「查看全部」展开该文件的全部留痕
+var POSE_ALL = {};
+function poseAll(jid) { POSE_ALL[jid] = !POSE_ALL[jid]; renderDetail(); }
+function poseStateText(pz) {
+  if (pz.state === "quiet") return "⏸ 账号静默 · 剩 " + fmtDur(pz.pieces_wait);
+  if (pz.state === "rest") return "😴 休息中 · 剩 " + fmtDur(pz.pieces_wait);
+  return "⬇️ 下载中";
+}
 function showTask(jid) {
   var t = TASKS.find(function (x) { return x.jid === jid; });
   if (!t) { toast("任务不存在"); return; }
@@ -612,11 +1001,110 @@ function renderDetail() {
   var dups = d ? (d.dup_total || 0) : (t.dup_total || 0);
   var fileLedger = '<span class="k">文件账</span><span class="v">唯一文件 <b>' + uniq + '</b> 个 ｜ 消息 <b>' + msgs + '</b> 条' +
     (dups ? ' ｜ 重复消息 <b>' + dups + '</b> 条（已并入，不是丢失）' : '') + '</span>';
+
+  // [2026-12-30] 任务条件卡（放弹窗最上面：进详情第一眼就知道这任务是干嘛的）
+  var _raw = (t.cond_raw || "").trim();
+  var _srcCell = (t.source || "").indexOf("http") === 0
+    ? '<a href="' + esc(t.source) + '" target="_blank" rel="noopener" style="color:#2471a3">' + esc(t.source) + '</a>'
+    : (t.source ? '<span class="hint">[' + esc(t.source) + ']</span>' : "—");
+  var condSect = '<div class="condbox"><div class="ch"><span class="tt">任务条件</span>' +
+    '<span class="jchip ' + esc(t.mode || "web") + '">' + esc(t.mode_text || "—") + '</span>' +
+    (t.media_text && t.mode !== "ids" ? '<span class="jchip ids">' + esc(t.media_text) + '</span>' : '') +
+    '<span class="badge ' + b[1] + '" style="margin-left:auto">' + b[0] + '</span></div>' +
+    '<div class="kv">' +
+      '<span class="k">模式</span><span class="v">' + esc(t.mode_text || "—") +
+        (t.mode === "all" ? '（从最早一条扫到最新）' : '') + '</span>' +
+      (t.mode === "ids" ? '<span class="k">消息 ID</span><span class="v mono">' + esc(_raw || "—") + '</span>' : '') +
+      (_raw && t.mode !== "ids" ? '<span class="k">条件原文</span><span class="v mono">' + esc(_raw) + '</span>' : '') +
+      (t.media_text ? '<span class="k">媒体类型</span><span class="v">' + esc(t.media_text) + '</span>' : '') +
+      '<span class="k">来源</span><span class="v">' + _srcCell + '</span>' +
+      (t.scan_desc ? '<span class="k">扫描范围</span><span class="v">' + esc(t.scan_desc) + '</span>' : '') +
+      '<span class="k">创建时间</span><span class="v">' + esc(t.created_at || "—") + '</span>' +
+    '</div></div>';
+  // [v5-20261230] 下载姿态卡：任务条件下面、进度上面
+  //   4 个指标（并行文件 / 这个文件分块 / 单块限速 / 本档已持续或休息剩余）
+  //   + 1~N 块阶梯 + 「撞墙几次·休息几次·累计静默」+ 升降档事件时间线
+  var poseSect = "";
+  var pz = t.pose;
+  if (pz) {
+    var _cur = pz.parts || 0, _mx = pz.parts_max || pz.parts_budget || 4;
+    var _steps = "";
+    for (var _i = 1; _i <= _mx; _i++) {
+      var _cls = "st";
+      if (_i <= _cur) _cls += " ok";
+      if (_i === _cur) _cls += " cur";
+      if (_i <= _cur && pz.state !== "down") _cls += " hit";
+      _steps += '<div class="' + _cls + '">' + _i + '</div>';
+    }
+    var _evs = pz.events || [];
+    var _all = POSE_ALL[CUR_JID] === true;
+    var _show = _all ? _evs : _evs.slice(-10);
+    var _evHtml = _show.map(function (e) {
+      return '<div class="ev ' + esc(e.k) + '"><span class="tm">' + esc(e.t) + '</span>' +
+        '<span class="kx">' + esc(e.x) + '</span></div>';
+    }).join("");
+    var _more = _evs.length > _show.length
+      ? '<span class="more" onclick="poseAll(' + t.jid + ')">查看全部 ' + _evs.length + ' 条 ▾</span>'
+      : (_all && _evs.length > 10 ? '<span class="more" onclick="poseAll(' + t.jid + ')">收起 ▴</span>' : "");
+    poseSect = '<div class="posebox">' +
+      '<div class="ph"><span class="tt">下载姿态</span>' +
+        '<span class="pst ' + esc(pz.state) + '">' + esc(poseStateText(pz)) + '</span>' +
+        '<span class="hint" style="margin-left:auto">' + esc(pz.key || "") +
+          (pz.adapt_on === false ? " · 固定分块" : "") +
+          (pz.guard_on === false ? " · 闸已关" : "") + '</span></div>' +
+      '<div class="pmetrics">' +
+        '<div class="pm"><span class="mk">并行文件</span><span class="mv">' + (t.downloading || 0) +
+          '<small> / 上限 ' + (pz.files_max || 1) + '</small></span></div>' +
+        '<div class="pm"><span class="mk">这个文件分块</span><span class="mv">' +
+          '<input class="pcnum" type="number" min="1" max="' + _mx + '" value="' + _cur +
+            '" title="现用分块数：改完回车立即生效，上面的上限 ' + _mx + ' 块不动" onchange="poseSetParts(' + t.jid + ',this.value)" onkeydown="if(event.key===\'Enter\')this.blur()">' +
+          '<small> / 上限 ' + _mx + '</small>' +
+          '<span class="psrc ' + (pz.src === "man" ? "man" : "auto") + '" style="margin-left:8px">' +
+            (pz.src === "man" ? "🖐 手动设的" : "自动调的") + '</span></span></div>' +
+        '<div class="pm"><span class="mk">单块限速</span><span class="mv">' +
+          (pz.chunk_kb > 0 ? pz.chunk_kb + '<small> KB/s</small>' : '不限<small class="hint">0=不限</small>') +
+          '</span></div>' +
+        (pz.state === "down"
+          ? '<div class="pm"><span class="mk">本档已持续</span><span class="mv">' + fmtDur(pz.since || 0) + '</span></div>'
+          : '<div class="pm hot"><span class="mk">' + (pz.state === "quiet" ? "账号静默剩余" : "休息剩余") +
+            '</span><span class="mv">' + fmtDur(pz.pieces_wait || 0) + '</span></div>') +
+      '</div>' +
+      '<div class="pladder">' + _steps + '</div>' +
+      '<div class="pladder-note">阶梯 1~' + _mx + ' 块：' +
+        (pz.state === "down" ? '蓝=当前在用' : '橙=当前档（撞过墙）') +
+        '，红=撞墙降过的档，灰=还没用到（1 块 1 块加减；' + (pz.up_blocks || 30) +
+        ' 块顺畅升一档；1 块仍撞就歇 ' + (pz.rest_sec || 600) + 's）</div>' +
+      '<div class="pmoves">升降档：<span class="mup">🔼 升 ' + (pz.up_n || 0) + ' 次</span> · ' +
+        '<span class="mdn">🔽 降 ' + (pz.down_n || 0) + ' 次</span> · 最高到过 <b>' +
+        (pz.peak || _cur) + ' 块</b>' +
+        (pz.last_move && pz.last_move.t
+          ? ' · 最近 ' + esc(pz.last_move.t) + ' ' + (pz.last_move.from || "?") + '→' + (pz.last_move.to || "?") +
+            ((pz.last_move.to || 0) > (pz.last_move.from || 0) ? '（升）' : '（降）') +
+            (pz.last_move.k === "man" ? '🖐 手动调的' : '')
+          : ' · 还没升降过') +
+        '　<span class="pbtns"><button class="pmb ign' + (pz.ignore ? ' on' : '') + '" title="' +
+          (pz.ignore ? "正在忽略撞墙，点一下恢复自动阶梯" : "忽略撞墙：撞了不降档/不静默/不歇长觉，一直下到完") +
+          '" onclick="poseIgnore(' + (pz.ignore ? 'false' : 'true') + ')">' +
+          (pz.ignore ? '🚫 忽略中 · 点恢复' : '🚫 忽略撞墙（一直下到完）') + '</button></span>' +
+        ' <span class="pigmode' + (pz.ignore ? ' on' : '') + '" data-full="1">' + _pigText(pz.ignore, true) + '</span>' +
+        (pz.ignore ? ' <span class="pign">撞了 ' + (pz.ign_n || 0) + ' 次照拉</span>' : '') + '</div>' +
+      '<div class="pstat-line">撞墙 <b>' + (pz.flood_n || 0) + '</b> 次 · 休息 <b>' + (pz.rest_n || 0) +
+        '</b> 次 · 累计静默 ' + fmtDur(pz.quiet_sec || 0) +
+        (pz.locked ? ' · 锁在 ' + pz.locked + ' 块' : '') +
+        ' · 起步 ' + (pz.parts_start || pz.parts || 0) + ' 块' +
+        ((pz.parts_total && pz.parts_total > _mx) ? '（文件共分 ' + pz.parts_total + ' 段）' : '') + '</div>' +
+      (_evs.length ? '<div class="pevts">' + _evHtml + _more + '</div>'
+        : '<div class="pevts"><div class="ev"><span class="kx" style="color:#9aa4ae">（这个文件还没撞过墙，没有升降档记录）</span></div></div>') +
+      '</div>';
+  }
   var liveSect = "";
   if (t.jstatus === 3 || t.speed > 0) {
+
     liveSect = '<div class="sect"><div class="sect-t">实时下载</div><div class="kv">' +
       '<span class="k">当前文件' + (t.downloading > 1 ? '（' + t.downloading + ' 个并行）' : '') + '</span><span class="v">' + esc(t.cur_file || "—") + '</span>' +
-      '<span class="k">下载速度</span><span class="v">' + (t.speed > 0 ? "⚡ " + esc(t.speed_text) : (t.jstatus === 3 ? "刚开始，采样中…" : "—")) + '</span>' +
+      '<span class="k">下载速度</span><span class="v">' + (t.speed > 0 ? "⚡ " + esc(t.speed_text)
+        : (t.waits > 0 ? "0（" + (t.pose && t.pose.state === "quiet" ? "账号静默" : "休息中") + " 剩 " + fmtDur(t.waits) + "，字节没在涨）"
+        : (t.jstatus === 3 ? "刚开始，采样中…" : "—"))) + '</span>' +
       '<span class="k">本文件已下</span><span class="v">' + fmtSize(t.cur_downloaded) + (t.cur_size ? " / " + fmtSize(t.cur_size) : "") + '</span>' +
       '<span class="k">剩余总量</span><span class="v">' + fmtSize(t.remain_size) + (t.eta_sec > 0 ? '（' + fmtDur(t.eta_sec) + '）' : '') + '</span>' +
       '</div></div>';
@@ -644,13 +1132,19 @@ function renderDetail() {
   }
 
   document.getElementById("tdBody").innerHTML =
+    condSect + poseSect +
     '<div class="sect"><div class="sect-t">任务信息</div><div class="kv">' +
       '<span class="k">任务号</span><span class="v mono">#' + t.jid + '</span>' +
       '<span class="k">状态</span><span class="v"><span class="badge ' + b[1] + '">' + b[0] + '</span></span>' +
       '<span class="k">来源群</span><span class="v">' + esc(t.chat_name) + ' <span class="hint">[' + esc(t.chat_id) + ']</span></span>' +
       '<span class="k">来源类型</span><span class="v">' + esc(t.source || "—") + '</span>' +
       fileLedger +
-      '<span class="k">消息进度</span><span class="v">' + ((t.done || 0) + (t.failed || 0) + (t.skipped || 0)) + ' / ' + (t.total || 0) + ' 条（其中已下载 ' + (t.done || 0) + '、失败 ' + (t.failed || 0) + '、跳过 ' + (t.skipped || 0) + '）</span>' +
+      '<span class="k">文件进度</span><span class="v"><b>' + ((t.uniq_done || 0) + (t.uniq_skip || 0)) + ' / ' + (t.uniq_total || 0) + '</b> 个文件' +
+        ((t.skipped || 0) ? '（跳过 ' + (t.skipped || 0) + ' 条' +
+          ((t.gone || 0) && (t.dup_skip || 0) ? '：源文件失效 ' + (t.gone || 0) + ' / 重复 ' + (t.dup_skip || 0)
+            : (t.gone || 0) ? '：源文件失效 ' + (t.gone || 0)
+            : (t.dup_skip || 0) ? '：重复 ' + (t.dup_skip || 0) : '') + '）' : '') + '</span>' +
+      '<span class="k">消息账</span><span class="v">' + (t.total || 0) + ' 条（已下载 ' + (t.done || 0) + '、失败 ' + (t.failed || 0) + '、跳过 ' + (t.skipped || 0) + '）</span>' +
       '<span class="k">结果</span><span class="v">' + esc(t.res) + '</span>' +
       '<span class="k">最近更新</span><span class="v">' + esc(t.updated_at || "—") + '</span>' +
     '</div></div>' + liveSect +

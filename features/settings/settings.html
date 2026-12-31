@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>系统配置 · OpenBot</title>
+<style>
+:root{
+  --bg:#0f1115; --card:#171a21; --line:#252a34; --txt:#e6e9ef; --dim:#8b93a3;
+  --acc:#4c8dff; --grn:#35c46a; --red:#ff5d7a; --yel:#f5b83d;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--dim);font-size:12px}
+.bar{position:sticky;top:0;z-index:9;background:linear-gradient(180deg,var(--bg) 70%,rgba(15,17,21,.6));padding:10px 0 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+button{cursor:pointer;border:1px solid var(--line);background:#1d222c;color:var(--txt);border-radius:8px;padding:8px 14px;font-size:13px}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.gray{background:transparent;color:var(--dim)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.msg{font-size:13px;padding:8px 12px;border-radius:8px;display:none;flex:1 1 240px}
+.msg.ok{display:block;background:rgba(53,196,106,.12);color:var(--grn);border:1px solid rgba(53,196,106,.3)}
+.msg.err{display:block;background:rgba(255,93,122,.12);color:var(--red);border:1px solid rgba(255,93,122,.3)}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:14px 0;overflow:hidden}
+.sec-h{display:flex;align-items:baseline;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.sec-h h2{font-size:15px;margin:0}
+.sec-h .desc{color:var(--dim);font-size:12px;flex:1}
+.rows{padding:6px 14px 14px}
+.row{padding:10px 0;border-bottom:1px dashed #20242d}
+.row:last-child{border-bottom:0}
+.row label{display:flex;gap:8px;align-items:baseline;font-size:13px;margin-bottom:6px}
+.row label .k{color:var(--dim);font-size:11px;font-family:ui-monospace,Consolas,monospace}
+.row input,.row textarea{width:100%;background:#11141a;border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:9px 11px;font-size:13px;font-family:ui-monospace,Consolas,monospace}
+.row textarea{min-height:74px;resize:vertical}
+.row input:focus,.row textarea:focus{outline:none;border-color:var(--acc)}
+.row .hint{color:var(--dim);font-size:12px;margin-top:5px}
+.row .detail{margin-top:6px;background:#11141a;border:1px solid var(--line);border-radius:8px;padding:8px 11px}
+.row .detail div{font-size:12px;line-height:1.7;color:#8a94a1}
+.row .detail div:first-child{color:#c9d1d9}
+.row.mod{border-left:3px solid var(--yel);padding-left:10px;margin-left:-13px}
+.tag{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+.tag.s{color:var(--yel);border-color:rgba(245,184,61,.35)}
+.tag.d{color:var(--grn);border-color:rgba(53,196,106,.35)}
+.tag.m{color:var(--acc);border-color:rgba(76,141,255,.35)}
+.moved{padding:10px 14px;font-size:12px;color:var(--dim);background:#141821;border-bottom:1px solid var(--line)}
+.moved a{color:var(--acc);text-decoration:none}
+.foot{color:var(--dim);font-size:12px;margin-top:22px;text-align:center;line-height:1.9}
+.foot a{color:var(--acc);text-decoration:none}
+#impBox{display:none;padding:0 14px 14px}
+#impBox textarea{width:100%;min-height:120px;background:#11141a;border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:10px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+
+/* AI 模型：首选 1 组 + 备用 N 组，可加行、可删本条 */
+.ai-wrap{padding:8px 14px 14px}
+.ai-sec{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;background:#141821}
+.ai-hd{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);margin-bottom:8px}
+.ai-hd b{color:var(--txt);font-size:13px}
+.ai-grid{display:grid;grid-template-columns:1.1fr 1.4fr 1.4fr;gap:8px}
+.ai-roww{display:grid;grid-template-columns:1.1fr 1.4fr 1.4fr auto;gap:8px;align-items:center;margin-top:8px}
+.ai-in{width:100%;background:#11141a;border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:9px 11px;font-size:13px;font-family:ui-monospace,Consolas,monospace}
+.ai-in:focus{outline:none;border-color:var(--acc)}
+.ai-touch{border-left:3px solid var(--yel);padding-left:9px;margin-left:-12px}
+.ai-del{padding:8px 10px;font-size:12px}
+.ai-add{margin-top:10px}
+.ai-tip{color:var(--dim);font-size:12px;margin-top:8px}
+@media (max-width:640px){
+  .ai-grid,.ai-roww{grid-template-columns:1fr}
+  .ai-roww .ai-act{justify-content:stretch}
+}
+.ai-act{display:flex;gap:6px;flex-wrap:wrap}
+.ai-swap{padding:8px 10px;font-size:12px;border-color:rgba(76,141,255,.5);color:var(--acc)}
+
+/* 生效方式筛选条 */
+.fbar{display:flex;gap:10px 8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.fbtn{background:#151922;border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer;white-space:nowrap}
+.fbtn:hover{border-color:var(--acc)}
+.fbtn.on{background:rgba(76,141,255,.18);border-color:var(--acc);color:#a9c8ff;font-weight:600}
+.fbtn .n{opacity:.7;font-size:12px;margin-left:6px}
+.fbar .tip{color:var(--dim);font-size:12px}
+/* 分类筛选行（功能子分组） */
+.subbar{border-top:1px dashed var(--line);padding-top:10px}
+.subbar .fbtn{font-size:12px;padding:6px 11px;background:#101620;color:#9fb0c4}
+.subbar .fbtn.on{background:rgba(56,214,168,.16);border-color:#38d6a8;color:#7cf0c4}
+/* 每项标题前的生效色点 */
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.dot.hot{background:#2ecc71}
+.dot.restart{background:#e6a23c}
+.dot.relogin{background:#e05a5a}
+.dot.none{background:#7f8c9b}
+/* 功能子分组标题 */
+.sh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:22px 0 10px;padding:9px 12px;background:#ffffff10;border-left:3px solid #4a9eff;border-radius:4px}
+.sh .st{font-size:14px;font-weight:700;color:#9ecbff;white-space:nowrap}
+.sh .sd{font-size:12px;color:var(--dim);flex:1 1 180px}
+.sh .sn{font-size:12px;color:var(--dim);white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>⚙️ 系统配置</h1>
+    <span class="sub">默认值随镜像走，这里只存「跟默认不一样」的值 · 敏感项明文显示（需口令）</span>
+    <span class="tag" style="background:#1f6feb22;color:#7fd1ff;margin-left:8px;" title="页面版本标识：看到这枚标记说明已加载最新的细分版页面">V4 · 9 大类 / 19 小节</span>
+    <span class="sub">默认值随镜像走，这里只存「跟默认不一样」的值 · 敏感项明文显示（需口令）</span>
+  </header>
+
+  <div class="bar">
+    <button class="pri" id="btnSave">保存修改</button>
+    <button class="gray" id="btnReload">放弃修改，重新读取</button>
+    <button class="gray" id="btnExport">导出配置（txt）</button>
+    <button class="gray" id="btnImport">导入配置（txt）</button>
+    <button class="gray" id="btnRestart" title="保存后需要重启才生效的项">重启服务</button>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="fbar" id="fbar"></div>
+  <div class="fbar subbar" id="subbar"></div>
+
+  <div id="pages"></div>
+
+  <div id="impBox">
+    <div class="row">
+      <label>选择 .txt 文件，或把内容粘到下面（KEY=VALUE，一行一个）</label>
+      <input type="file" id="impFile" accept=".txt,.env,text/plain">
+      <textarea id="impText" placeholder="BOT_TOKEN=123:abc&#10;PROXY=http://openbot-clash:7897"></textarea>
+      <div class="row" style="padding-top:10px">
+        <button class="pri" id="btnDoImport">开始导入</button>
+        <button class="gray" id="btnCancelImport">取消</button>
+      </div>
+      <div class="hint">只认白名单键；必填项缺失会整批回滚（不会半套生效）。</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    首次向导 <a href="setup">/setup</a> ·
+    账号登录与账户配置 <a href="mtlogin">/mtlogin</a> ·
+    数据与插件 <a href="assets">/assets</a> ·
+    导航首页 <a href="/">/</a>
+  </div>
+</div>
+
+<script>
+var API = "api/settings/";
+// 页面上不显示的项：内部参数，按默认值走
+// [2026-12-30] 不再藏项：所有配置项一律显示（分块/扫描/转发/推广等都要能看见能改）
+var HIDDEN = [];
+// 已搬到 /mtlogin 的「账户配置」里，本页不再重复
+var MOVED = ["BOT_TOKEN","API_ID","API_HASH","ADMIN_ID","WEB_AUTH_TOKEN"];
+// AI 六键交给专用的行式编辑器（不走通用输入框）
+var AI_KEYS = ["AI_MODEL","AI_BASE_URL","AI_API_KEY","AI_MODEL_LIST","AI_BASE_URL_LIST","AI_API_KEY_LIST"];
+var AP_TXT = {
+  restart: '生效：保存后需重启服务（页面顶部「重启服务」按钮）；不重启仍按旧值跑',
+  hot: '生效：保存后立即生效；正在跑的任务下一轮/下一条就按新值走',
+  instant: '生效：保存后立即生效（当前页面/会话立刻变）',
+  relogin: '生效：保存后需要重新登录 MTProto（/mtlogin）',
+  reconnect: '生效：保存后自动重连，不需要重启',
+  none: '只读项：改了也不会生效，仅作展示'
+};
+
+var DATA = null;      // 接口原样
+var ORIG = {};        // key -> 原始值（判脏用）
+var FILTER = "all";   // 生效方式筛选：all / hot / restart / relogin / none
+var SUBF = "";        // 功能分类筛选：""=全部，否则 "组id/子组id"
+var APPLAB = { hot: "立即生效", restart: "需重启", relogin: "需重新登录", none: "只读" };
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function showMsg(kind, text){ var m=$("msg"); m.className="msg "+kind; m.textContent=text; }
+
+async function post(path, body){
+  const r = await fetch(API+path, {method:"POST", headers:{"Content-Type":"application/json"}, credentials:"include", body:JSON.stringify(body||{})});
+  const d = await r.json().catch(function(){ return {ok:false,error:"返回不是 JSON"}; });
+  return d;
+}
+
+async function load(){
+  var r = await fetch(API+"current?plain=1", {credentials:"include"});
+  var d = await r.json();
+  if(!d.ok){ showMsg("err", d.error || "读取失败"); return; }
+  DATA = d; ORIG = {};
+  d.fields.forEach(function(f){ ORIG[f.key] = f.value; });
+  render();
+}
+
+function multiVal(v){ return String(v==null?"":v).split(",").filter(function(x){return x.trim()!=="";}); }
+
+/* ============ AI 模型编辑器 ============ */
+
+// 从 ORIG 还原成 [{model,base,key}, ...]，第 0 个是首选
+function aiFromOrig(){
+  var main = {model:String(ORIG["AI_MODEL"]||""), base:String(ORIG["AI_BASE_URL"]||""), key:String(ORIG["AI_API_KEY"]||"")};
+  var ml = multiVal(ORIG["AI_MODEL_LIST"]), bl = multiVal(ORIG["AI_BASE_URL_LIST"]), kl = multiVal(ORIG["AI_API_KEY_LIST"]);
+  var out = [];
+  for(var i=0;i<ml.length;i++) out.push({model:ml[i], base:(bl[i]||""), key:(kl[i]||"")});
+  return [main].concat(out);
+}
+
+function aiRowHtml(m, b, k){
+  return '<div class="ai-roww">'+
+    '<input class="ai-in ai-m" placeholder="模型名，如 glm-4-flash" value="'+esc(m)+'">'+
+    '<input class="ai-in ai-b" placeholder="接口地址（留空＝沿用首选地址）" value="'+esc(b)+'">'+
+    '<input class="ai-in ai-k" placeholder="Key（留空＝沿用首选 Key）" value="'+esc(k)+'">'+
+    '<div class="ai-act">'+
+      '<button type="button" class="gray ai-swap">⇅ 设为首选</button>'+
+      '<button type="button" class="gray ai-del">✕ 删除本条</button>'+
+    '</div>'+
+  '</div>';
+}
+
+function aiSectionHtml(g){
+  var t = aiFromOrig();
+  var main = t[0] || {model:"",base:"",key:""};
+  var html = '<div class="ai-wrap">';
+  html += '<div class="ai-sec" id="aiMainBox">'+
+      '<div class="ai-hd"><b>首选模型</b><span class="tag m">只有 1 个</span><span>AI 优先用它；它挂了自动往后找备用</span></div>'+
+      '<div class="ai-grid">'+
+        '<input class="ai-in ai-m" id="aiMainModel" placeholder="模型名" value="'+esc(main.model)+'">'+
+        '<input class="ai-in ai-b" id="aiMainBase" placeholder="接口地址，如 https://open.bigmodel.cn/api/paas/v4" value="'+esc(main.base)+'">'+
+        '<input class="ai-in ai-k" id="aiMainKey" placeholder="API Key" value="'+esc(main.key)+'">'+
+      '</div></div>';
+  html += '<div class="ai-sec"><div class="ai-hd"><b>备用模型</b><span>可 0 个、也可几十个，按顺序兜底；点「⇅ 设为首选」可直接切换</span><span id="aiCount"></span></div>';
+  var rowsHtml = "";
+  t.slice(1).forEach(function(x){ rowsHtml += aiRowHtml(x.model, x.base, x.key); });
+  html += '<div id="aiRows">' + rowsHtml + '</div>';
+  html += '<button type="button" class="gray ai-add" id="aiAdd">＋ 添加一条备用</button>';
+  html += '<div class="ai-tip">地址/Key 留空＝自动沿用首选那一组；每条都要有模型名，否则保存时被忽略。</div>';
+  html += '<div class="detail">'+
+    '<div>每格填什么：模型名＝供应商给的原名（不能自编）；接口地址＝该平台的 OpenAI 兼容地址；Key＝该平台的密钥</div>'+
+    '<div>火山方舟：doubao-seed-2-1-turbo-260628 ｜ https://ark.cn-beijing.volces.com/api/v3 ｜ ark- 开头的 Key</div>'+
+    '<div>智谱：glm-4-flash 或 glm-4.7-flash ｜ https://open.bigmodel.cn/api/paas/v4 ｜ 32位.字母 形式</div>'+
+    '<div>跨平台混用（方舟+智谱）时，每一行的地址和 Key 都要写全，否则会把模型发到错平台报 401</div>'+
+    '<div>填错的表现：地址错＝404/连接失败；Key 错＝401；模型名错＝model not found（会自动切下一条备用）</div>'+
+    '<div>生效：保存后需点顶部「重启服务」才生效（当前进程用的是启动时读到的值）</div>'+
+  '</div>';
+  html += '</div></div>';
+  return html;
+}
+
+// 把界面读成 models 数组：第 0 个＝首选
+function aiBuild(){
+  var main = {
+    model: $("aiMainModel").value.trim(),
+    base:  $("aiMainBase").value.trim(),
+    key:   $("aiMainKey").value.trim()
+  };
+  var models = [main];
+  Array.prototype.forEach.call(document.querySelectorAll("#aiRows .ai-roww"), function(r){
+    var m = r.querySelector(".ai-m").value.trim();
+    var b = r.querySelector(".ai-b").value.trim();
+    var k = r.querySelector(".ai-k").value.trim();
+    if(!m && !b && !k) return;      // 整行空 → 忽略
+    models.push({model:m, base:b, key:k});
+  });
+  return {models: models};
+}
+
+// 摊平成 6 个键，用于判脏
+function aiJoined(){
+  var b = aiBuild().models;
+  var main = b[0] || {model:"",base:"",key:""};
+  var rest = b.slice(1);
+  return {
+    "AI_MODEL": main.model, "AI_BASE_URL": main.base, "AI_API_KEY": main.key,
+    "AI_MODEL_LIST": rest.map(function(x){return x.model;}).join(","),
+    "AI_BASE_URL_LIST": rest.map(function(x){return x.base;}).join(","),
+    "AI_API_KEY_LIST": rest.map(function(x){return x.key;}).join(",")
+  };
+}
+
+function aiMarkTouch(el){
+  var box = el.closest("#aiMainBox") || el.closest(".ai-roww");
+  if(box) box.classList.add("ai-touch");
+  updateAiCount();
+}
+
+function updateAiCount(){
+  var n = document.querySelectorAll("#aiRows .ai-roww").length;
+  var c = $("aiCount");
+  if(c) c.textContent = "（当前 " + n + " 条备用）";
+}
+
+function bindAiRow(row){
+  Array.prototype.forEach.call(row.querySelectorAll(".ai-in"), function(el){
+    el.addEventListener("input", function(){ aiMarkTouch(el); });
+  });
+  row.querySelector(".ai-del").onclick = function(){
+    row.parentNode.removeChild(row); updateAiCount();
+  };
+  row.querySelector(".ai-swap").onclick = function(){ aiSetAsMain(row); };
+}
+
+function bindAi(){
+  Array.prototype.forEach.call(document.querySelectorAll("#aiMainBox .ai-in"), function(el){
+    el.addEventListener("input", function(){ aiMarkTouch(el); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#aiRows .ai-roww"), bindAiRow);
+  var add = $("aiAdd");
+  if(add) add.onclick = function(){
+    var box = $("aiRows");
+    box.insertAdjacentHTML("beforeend", aiRowHtml("", "", ""));
+    var last = box.lastElementChild;
+    bindAiRow(last);
+    last.querySelector(".ai-m").focus();
+    updateAiCount();
+  };
+  updateAiCount();
+}
+
+// 把某条备用切成首选：原首选自动降为第 1 条备用，其余顺序不变
+function aiSetAsMain(row){
+  var models = aiBuild().models;
+  var rows = Array.prototype.slice.call(document.querySelectorAll("#aiRows .ai-roww"));
+  var pos = rows.indexOf(row) + 1;   // 0 才是首选
+  if(pos < 1 || pos >= models.length) return;
+  var pick = models[pos];
+  var rest = models.slice(1).filter(function(x, i){ return (i + 1) !== pos; });
+  aiWrite([pick, models[0]].concat(rest));
+  showMsg("ok", "已把「" + (pick.model || "空行") + "」换到首选，点『保存修改』生效");
+}
+
+// 按给定顺序整体重绘 AI 区（首选 1 条 + 备用 N 条）
+function aiWrite(models){
+  $("aiMainModel").value = models[0].model || "";
+  $("aiMainBase").value  = models[0].base  || "";
+  $("aiMainKey").value   = models[0].key   || "";
+  var box = $("aiRows");
+  box.innerHTML = "";
+  models.slice(1).forEach(function(x){ box.insertAdjacentHTML("beforeend", aiRowHtml(x.model, x.base, x.key)); });
+  Array.prototype.forEach.call(box.querySelectorAll(".ai-roww"), bindAiRow);
+  var mbox = $("aiMainBox"); if(mbox) mbox.classList.add("ai-touch");
+  Array.prototype.forEach.call(box.querySelectorAll(".ai-roww"), function(r){ r.classList.add("ai-touch"); });
+  updateAiCount();
+}
+
+/* ============ 通用渲染 ============ */
+
+/* 单行渲染（子分组共用） */
+function oneRow(f){
+  var h = '<div class="row" data-key="'+f.key+'">';
+  h += '<label><span class="dot '+(f.apply||"restart")+'" title="'+(APPLAB[f.apply]||APPLAB.restart)+'"></span>'+esc(f.label)+' <span class="k">'+esc(f.key)+'</span>';
+  if(f.secret) h += '<span class="tag s">敏感</span>';
+  if(f.required) h += '<span class="tag">必填</span>';
+  if(f.readonly) h += '<span class="tag" title="由部署决定，页面不可改">只读</span>';
+  // 值来源一眼看清：等于默认值就标"默认"，改过就标"已改"（省得怀疑"是不是只吃了默认"）
+  h += (String(f.value) === String(f.default==null?"":f.default))
+        ? '<span class="tag" style="background:#eef1f5;color:#7f8c9b;" title="当前生效值 = 默认值（代码也按这个值跑）">默认</span>'
+        : '<span class="tag" style="background:#fff3e0;color:#d35400;" title="当前生效值 = 你改过的值">已改</span>';
+  h += '</label>';
+  h += '<input data-key="'+f.key+'" value="'+esc(f.value)+'">';
+  if(f.help) h += '<div class="hint">'+esc(f.help)+'</div>';
+  if(f.detail){
+    var lines = String(f.detail).split('\n').filter(function(l){ return l && l.replace(/\s/g,'').indexOf('生效') !== 0; });
+    lines.push(AP_TXT[f.apply] || AP_TXT.restart);
+    h += '<div class="detail">'+lines.map(function(l){return '<div>'+esc(l)+'</div>';}).join('')+'</div>';
+  } else {
+    var extra = [];
+    if(f.rec) extra.push('推荐：<b>'+esc(f.rec)+'</b>');
+    if(f.range) extra.push('可填：'+esc(f.range));
+    extra.push(AP_TXT[f.apply] || AP_TXT.restart);
+    h += '<div class="hint" style="color:#8a94a1;">'+extra.join(' ｜ ')+'</div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function rowsBlock(list){
+  return '<div class="rows">' + list.map(oneRow).join('') + '</div>';
+}
+
+function render(){
+  var groups = (DATA.groups||[]).slice();
+  var vis = DATA.fields.filter(function(f){ return HIDDEN.indexOf(f.key)<0 && MOVED.indexOf(f.key)<0; });
+  var cnt = { all: vis.length, hot: 0, restart: 0, relogin: 0, none: 0 };
+  vis.forEach(function(f){ var a = f.apply || "restart"; if (cnt[a] == null) cnt[a] = 0; cnt[a]++; });
+
+  // ---- 生效方式筛选条（按类别分开看）----
+  var fb = "";
+  ["all", "hot", "restart", "relogin", "none"].forEach(function(k){
+    if(k !== "all" && !cnt[k]) return;
+    fb += '<button type="button" class="fbtn' + (FILTER === k ? " on" : "") + '" data-f="' + k + '">' +
+          (k === "all" ? "全部" : APPLAB[k]) + '<span class="n">' + (cnt[k] || 0) + '</span></button>';
+  });
+  fb += '<span class="tip">绿=立即生效 · 橙=需重启 · 红=需重新登录 · 灰=只读；点按钮只看那一类</span>';
+  $("fbar").innerHTML = fb;
+  Array.prototype.forEach.call(document.querySelectorAll("#fbar .fbtn"), function(el){
+    el.addEventListener("click", function(){
+      var k = el.getAttribute("data-f");
+      if(k === FILTER) return;
+      if(document.querySelectorAll(".row.mod").length || document.querySelectorAll(".ai-touch").length){
+        showMsg("err", "有未保存的修改，先点「保存修改」或「放弃修改」，再切换筛选");
+        return;
+      }
+      FILTER = k;
+      render();
+    });
+  });
+
+  // ---- 大类筛选条：点一个只看那一整块（比子分组粗一级，9 个按钮）----
+  var chips = [];
+  (DATA.groups||[]).forEach(function(g){
+    var n = DATA.fields.filter(function(f){
+      return f.group===g.id && HIDDEN.indexOf(f.key)<0 && MOVED.indexOf(f.key)<0 &&
+             (FILTER==="all" || (f.apply||"restart")===FILTER);
+    }).length;
+    if(n > 0) chips.push({ id: g.id, t: g.title, n: n });
+  });
+  if(!chips.some(function(c){ return c.id === SUBF; })) SUBF = "";
+  var visF = (FILTER === "all") ? vis.length : (cnt[FILTER] || 0);
+  var sb = "";
+  if(chips.length){
+    sb += '<button type="button" class="fbtn' + (SUBF === "" ? " on" : "") + '" data-s="">全部分类<span class="n">'+visF+'</span></button>';
+    chips.forEach(function(c){
+      sb += '<button type="button" class="fbtn' + (SUBF === c.id ? " on" : "") + '" data-s="'+c.id+'">'+esc(c.t)+'<span class="n">'+c.n+'</span></button>';
+    });
+    sb += '<span class="tip">按大类筛选：点一个只看这一整块，可与上面「生效方式」叠加</span>';
+  }
+  $("subbar").innerHTML = sb;
+  Array.prototype.forEach.call(document.querySelectorAll("#subbar .fbtn"), function(el){
+    el.addEventListener("click", function(){
+      var s = el.getAttribute("data-s");
+      if(s === SUBF) return;
+      if(document.querySelectorAll(".row.mod").length || document.querySelectorAll(".ai-touch").length){
+        showMsg("err", "有未保存的修改，先点「保存修改」或「放弃修改」，再切换分类");
+        return;
+      }
+      SUBF = s;
+      render();
+    });
+  });
+
+  var shown = 0;
+  var html = "";
+  groups.forEach(function(g){
+    var base = DATA.fields.filter(function(f){
+      return f.group === g.id && HIDDEN.indexOf(f.key) < 0 && MOVED.indexOf(f.key) < 0 &&
+             (FILTER === "all" || (f.apply || "restart") === FILTER);
+    });
+    // 大类筛选：只留选中的那一整块
+    var fs = base;
+    if(SUBF && g.id !== SUBF) return;
+    if(SUBF && g.id === "ai" && !base.length) return;
+    if(!fs.length) return;
+    shown += fs.length;
+    var moved = DATA.fields.filter(function(f){ return f.group===g.id && MOVED.indexOf(f.key)>=0; });
+    html += '<div class="sec"><div class="sec-h"><h2>'+esc(g.title)+'</h2><div class="desc">'+esc(g.desc||"")+'</div></div>';
+    if(moved.length){
+      html += '<div class="moved">这部分已移到 <a href="mtlogin">/mtlogin</a> 的「账户配置」：'+
+              moved.map(function(f){ return esc(f.label); }).join(" · ")+'（必填，填齐即锁定）</div>';
+    }
+    if(g.id === "ai"){
+      html += aiSectionHtml(g);
+    } else if((g.subs||[]).length){
+      // 按功能细分子分组：下载→并发/调度/断网/切块/磁盘/扫描…；块内再按子组顺序排
+      var done = {};
+      (g.subs||[]).forEach(function(s){
+        var sf = fs.filter(function(f){ return f.sub === s.id; });
+        if(!sf.length) return;
+        sf.forEach(function(f){ done[f.key] = 1; });
+        html += '<div class="sh"><span class="st">'+esc(s.title)+'</span>' +
+                (s.desc ? '<span class="sd">'+esc(s.desc)+'</span>' : '') +
+                '<span class="sn">'+sf.length+' 项</span></div>';
+        html += rowsBlock(sf);
+      });
+      var rest = fs.filter(function(f){ return !done[f.key]; });
+      if(rest.length){
+        html += '<div class="sh"><span class="st">其他</span><span class="sn">'+rest.length+' 项</span></div>';
+        html += rowsBlock(rest);
+      }
+    } else {
+      html += rowsBlock(fs);
+    }
+    html += '</div>';
+  });
+  $("pages").innerHTML = html;
+  Array.prototype.forEach.call(document.querySelectorAll(".row input[data-key]"), function(el){
+    el.addEventListener("input", function(){ markDirty(el); });
+  });
+  bindAi();
+  var subName = "";
+  chips.forEach(function(c){ if(c.id === SUBF) subName = c.t; });
+  var msgTxt;
+  if(SUBF){
+    msgTxt = "当前只看「" + subName + "」" + (FILTER === "all" ? "" : "（且为「" + (APPLAB[FILTER]||FILTER) + "」类）") + "，共 " + shown + " 项（点「全部分类」恢复）";
+  } else if(FILTER !== "all"){
+    msgTxt = "当前只看「" + (APPLAB[FILTER] || FILTER) + "」类，共 " + shown + " 项（点「全部」恢复）";
+  } else {
+    msgTxt = "已读取 " + shown + " 个可调项";
+  }
+  showMsg("ok", msgTxt + (DATA.needs_setup ? "（首次配置未完成，去 /setup）" : ""));
+}
+
+function markDirty(el){
+  var cur = curValue(el), key = el.getAttribute("data-key");
+  var row = el.closest(".row");
+  if(cur !== String(ORIG[key]==null?"":ORIG[key])) row.classList.add("mod"); else row.classList.remove("mod");
+}
+
+function curValue(el){
+  if(el.tagName === "TEXTAREA") return multiVal(el.value).join(",");
+  return el.value;
+}
+
+async function save(){
+  // ---- 先存 AI（首选 1 个 + 备用 N 个，走专用接口）----
+  var ai = aiJoined();
+  var aiDirty = false;
+  AI_KEYS.forEach(function(k){
+    if(String(ai[k]) !== String(ORIG[k]==null?"":ORIG[k])) aiDirty = true;
+  });
+  if(aiDirty){
+    if(!ai["AI_MODEL"]){
+      showMsg("err", "首选模型不能为空"); return;
+    }
+    $("btnSave").disabled = true;
+    var d0 = await post("ai/save", aiBuild());
+    if(!d0.ok){ $("btnSave").disabled = false; showMsg("err", d0.error || "AI 保存失败"); return; }
+  }
+
+  // ---- 再存其它普通项 ----
+  var vals = {}, changed = 0;
+  Array.prototype.forEach.call(document.querySelectorAll("input[data-key]"), function(el){
+    var key = el.getAttribute("data-key"), cur = curValue(el), old = String(ORIG[key]==null?"":ORIG[key]);
+    if(cur !== old && AI_KEYS.indexOf(key)<0){ vals[key] = cur; changed++; }
+  });
+
+  if(!changed){
+    $("btnSave").disabled = false;
+    if(aiDirty){ showMsg("ok", "AI 模型已保存"); await load(); }
+    else showMsg("ok", "没有改动");
+    return;
+  }
+
+  $("btnSave").disabled = true;
+  var d = await post("save", {values: vals});
+  $("btnSave").disabled = false;
+  if(!d.ok){ showMsg("err", d.error || "保存失败"); return; }
+  showMsg("ok", "已保存 "+(changed + (aiDirty?1:0))+" 项"+(d.need_restart ? "（有项需重启才生效，点顶部『重启服务』）" : ""));
+  await load();
+}
+
+async function doRestart(){
+  if(!confirm("重启服务约 5~10 秒网页会短暂打不开，继续？")) return;
+  showMsg("ok", "正在重启，请稍后刷新…");
+  var d = await post("restart", {});
+  if(!d.ok) showMsg("err", d.error || "重启失败");
+}
+
+function exportCfg(){
+  location.href = API + "export?mask=0";
+}
+
+async function doImport(){
+  var text = $("impText").value.trim();
+  if(!text){ showMsg("err", "没有内容可导入"); return; }
+  var d = await post("import", {text: text});
+  if(!d.ok){ showMsg("err", d.error || "导入失败"); return; }
+  showMsg("ok", "导入成功，已按文件内容覆盖");
+  $("impBox").style.display = "none"; $("impText").value = "";
+  await load();
+}
+
+$("btnSave").onclick = save;
+$("btnReload").onclick = function(){ load(); };
+$("btnExport").onclick = exportCfg;
+$("btnImport").onclick = function(){ var b=$("impBox"); b.style.display = (b.style.display==="block"?"none":"block"); };
+$("btnRestart").onclick = doRestart;
+$("btnDoImport").onclick = doImport;
+$("btnCancelImport").onclick = function(){ $("impBox").style.display="none"; };
+$("impFile").onchange = function(e){
+  var f = e.target.files && e.target.files[0];
+  if(!f) return;
+  var fr = new FileReader();
+  fr.onload = function(){ $("impText").value = String(fr.result||""); };
+  fr.readAsText(f, "utf-8");
+};
+
+load().catch(function(e){ showMsg("err", "加载失败："+e); });
+</script>
+</body>
+</html>
